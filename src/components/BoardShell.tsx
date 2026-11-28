@@ -1,6 +1,11 @@
 import type { ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 
+/** Ink that stays legible on the board's fixed light and dark squares. */
+function coordinateInk(x: number, y: number) {
+  return (x + y) % 2 === 0 ? '#6f4527' : '#f8e8ca'
+}
+
 export function BoardShell({
   width,
   height,
@@ -12,6 +17,7 @@ export function BoardShell({
   overlay,
   ariaLabel = 'Board',
   allowOverflow = false,
+  compactCoords = false,
 }: {
   width: number
   height: number
@@ -26,16 +32,20 @@ export function BoardShell({
   /** What a screen reader hears when it reaches the board. */
   ariaLabel?: string
   allowOverflow?: boolean
+  /** Tuck coordinates into the board squares instead of using outside gutters. */
+  compactCoords?: boolean
 }) {
   const ranks = Array.from({ length: height }, (_, i) => (flip ? i + 1 : height - i))
   const files = Array.from({ length: width }, (_, i) =>
     String.fromCharCode(97 + (flip ? width - 1 - i : i)),
   )
+  const externalLabels = showLabels && !compactCoords
+  const insideLabels = showLabels && compactCoords
 
   return (
     <div className={cn('inline-flex select-none flex-col', className)}>
       <div className="flex">
-        {showLabels && (
+        {externalLabels && (
           <div
             className="text-muted-foreground flex flex-col items-end pr-1.5 font-mono text-[10px]"
             style={{ height: height * cellSize }}
@@ -63,12 +73,54 @@ export function BoardShell({
             }}
           >
             {children}
+            {insideLabels &&
+              ranks.map((rank, dy) => {
+                const x = flip ? width - 1 : 0
+                const y = flip ? height - 1 - dy : dy
+                return (
+                  <span
+                    key={`rank-${rank}`}
+                    aria-hidden="true"
+                    className="pointer-events-none absolute z-[6] flex select-none items-start justify-start pt-[2px] pl-[3px] font-mono text-[9px] leading-none font-semibold"
+                    style={{
+                      left: 0,
+                      top: dy * cellSize,
+                      width: cellSize,
+                      height: cellSize,
+                      color: coordinateInk(x, y),
+                    }}
+                  >
+                    {rank}
+                  </span>
+                )
+              })}
+            {insideLabels &&
+              files.map((file, dx) => {
+                const x = flip ? width - 1 - dx : dx
+                const y = flip ? 0 : height - 1
+                return (
+                  <span
+                    key={`file-${file}`}
+                    aria-hidden="true"
+                    className="pointer-events-none absolute z-[6] flex select-none items-end justify-end pr-[3px] pb-[2px] font-mono text-[9px] leading-none font-semibold"
+                    style={{
+                      left: dx * cellSize,
+                      top: (height - 1) * cellSize,
+                      width: cellSize,
+                      height: cellSize,
+                      color: coordinateInk(x, y),
+                    }}
+                  >
+                    {file}
+                  </span>
+                )
+              })}
           </div>
           {overlay && (
             <div className="pointer-events-none absolute inset-0 z-40">{overlay}</div>
           )}
         </div>
-        {showLabels && (
+        {externalLabels && (
           <div
             className="text-muted-foreground flex flex-col pl-1.5 font-mono text-[10px]"
             style={{ height: height * cellSize }}
@@ -81,7 +133,7 @@ export function BoardShell({
           </div>
         )}
       </div>
-      {showLabels && (
+      {externalLabels && (
         <div className="flex">
           <div className="w-4" />
           <div
@@ -98,6 +150,7 @@ export function BoardShell({
   )
 }
 
+// oxlint-disable-next-line only-export-components -- kept here for backwards-compatible imports.
 export function tileBackground(x: number, y: number) {
   return (x + y) % 2 === 0 ? 'var(--board-light)' : 'var(--board-dark)'
 }

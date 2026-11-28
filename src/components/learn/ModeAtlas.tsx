@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { BookOpen, Play, Search, Sparkles } from 'lucide-react'
+import { BookOpen, Play, Search, Sparkles, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { TEMPLATES } from '@/engine/templates'
 import type { Terrain, Variant, VariantRule, WinConditionKind } from '@/engine/types'
@@ -221,13 +221,13 @@ function PieceShowcase({ variant }: { variant: Variant }) {
         <span
           key={piece.id}
           title={piece.name}
-          className="grid size-10 shrink-0 place-items-center rounded-sm"
+          className="grid size-8 shrink-0 place-items-center rounded-sm sm:size-10"
           style={{ backgroundColor: tileBackground(index, 0) }}
         >
           <PieceGlyph
             piece={piece}
             teamIndex={teamIndexForPiece(variant, piece.id)}
-            size={30}
+            size={26}
           />
         </span>
       ))}
@@ -364,23 +364,36 @@ export function ModeAtlas({ onLearnVariant }: { onLearnVariant?: () => void }) {
         <div className="relative w-full sm:max-w-xs">
           <Search className="text-muted-foreground pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2" />
           <Input
+            type="search"
+            enterKeyHint="search"
+            autoComplete="off"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            className="pl-9"
+            className="pl-9 pr-12"
             placeholder="Search modes, rules, terrain…"
             aria-label="Search modes"
           />
+          {search && (
+            <button
+              type="button"
+              aria-label="Clear search"
+              onClick={() => setSearch('')}
+              className="text-muted-foreground hover:text-foreground absolute right-0.5 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-md transition-colors active:scale-95 pointer-fine:size-9"
+            >
+              <X className="size-4" />
+            </button>
+          )}
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex items-center gap-2 overflow-x-auto scrollbar-none scroll-region snap-x py-0.5 sm:flex-wrap">
         {filters.map((filter) => (
           <button
             key={filter.id}
             type="button"
             onClick={() => setActiveFilter(filter.id)}
             className={cn(
-              'rounded-full border px-3 py-1.5 text-sm font-medium transition-colors',
+              'min-h-10 shrink-0 snap-start rounded-full border px-3 py-1 text-sm font-medium transition-colors active:scale-[0.98]',
               effectiveFilter === filter.id
                 ? 'border-primary bg-primary text-primary-foreground'
                 : 'bg-secondary text-secondary-foreground hover:bg-secondary/80',
@@ -390,7 +403,7 @@ export function ModeAtlas({ onLearnVariant }: { onLearnVariant?: () => void }) {
             <span className="ml-1.5 font-mono text-xs opacity-70">{filter.count}</span>
           </button>
         ))}
-        <span className="text-muted-foreground ml-auto text-xs">
+        <span className="text-muted-foreground ml-auto hidden shrink-0 text-xs sm:inline">
           {visibleItems.length} of {allItems.length} modes
         </span>
       </div>
@@ -440,7 +453,7 @@ export function ModeAtlas({ onLearnVariant }: { onLearnVariant?: () => void }) {
                     type="button"
                     size="sm"
                     variant="secondary"
-                    className="flex-1"
+                    className="min-h-11 h-11 flex-1 pointer-fine:h-8 pointer-fine:min-h-8"
                     onClick={() => learnVariant(item)}
                   >
                     <BookOpen /> Learn rules
@@ -448,7 +461,7 @@ export function ModeAtlas({ onLearnVariant }: { onLearnVariant?: () => void }) {
                   <Button
                     type="button"
                     size="sm"
-                    className="flex-1"
+                    className="min-h-11 h-11 flex-1 pointer-fine:h-8 pointer-fine:min-h-8"
                     onClick={() => playNow(item)}
                   >
                     <Play /> Play

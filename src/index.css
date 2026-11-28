@@ -92,6 +92,8 @@
 
 :root {
   --radius: 0.25rem;
+  --edge-top: #ffffff;
+  --edge-bottom: #ffffff;
   --background: #ffffff;
   --foreground: #000000;
   --card: #ffffff;
@@ -129,6 +131,8 @@
 /* ThePornDude black: pure black behind near-black cards, with the orange
    carrying every call to action. */
 .dark {
+  --edge-top: #000000;
+  --edge-bottom: #000000;
   --background: #000000;
   --foreground: #ffffff;
   --card: #1b1b1b;
@@ -161,14 +165,21 @@
 @layer base {
   * {
     @apply border-border outline-ring/50;
+    -webkit-tap-highlight-color: transparent;
+  }
+  html {
+    -webkit-text-size-adjust: 100%;
+    overscroll-behavior: none;
+    background: var(--edge-top);
   }
   html,
   body,
   #root {
-    height: 100%;
+    min-height: 100dvh;
   }
   body {
     @apply bg-background text-foreground font-sans antialiased;
+    background: var(--edge-bottom);
     font-feature-settings: 'cv11', 'ss01';
   }
   ::selection {
@@ -187,12 +198,59 @@
   [role='menuitem'],
   [role='switch'],
   [role='radio'],
+  [role='checkbox'],
   input,
   select,
   textarea,
   label {
     touch-action: manipulation;
   }
+
+  /* Controls never show text selection or iOS long-press callouts; content text stays selectable. */
+  button,
+  [role='button'],
+  [role='tab'],
+  [role='menuitem'],
+  [role='switch'],
+  [role='radio'],
+  [role='checkbox'] {
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+}
+
+/* Safari status-bar / toolbar edge tinting strips (reflow/safari-bars). */
+.edge-top::before,
+.edge-top::after,
+.edge-bottom::before,
+.edge-bottom::after {
+  content: '';
+  position: fixed;
+  left: 0;
+  right: 0;
+  z-index: 35;
+  pointer-events: none;
+}
+.edge-top::after {
+  top: -7px;
+  height: 12px;
+  background: var(--edge-top);
+}
+.edge-bottom::after {
+  bottom: -7px;
+  height: 12px;
+  background: var(--edge-bottom);
+}
+.edge-top::before {
+  top: 5px;
+  height: env(safe-area-inset-top, 0px);
+  background: linear-gradient(to bottom, var(--edge-top), transparent);
+}
+.edge-bottom::before {
+  bottom: 5px;
+  height: env(safe-area-inset-bottom, 0px);
+  background: linear-gradient(to top, var(--edge-bottom), transparent);
 }
 
 @layer utilities {
@@ -209,6 +267,19 @@
   }
   .scrollbar-none::-webkit-scrollbar {
     display: none;
+  }
+  .scroll-region {
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+  .safe-top {
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+  .safe-bottom {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  .safe-x {
+    padding-inline: max(0.75rem, env(safe-area-inset-left, 0px)) max(0.75rem, env(safe-area-inset-right, 0px));
   }
 
   /* Explosion effect for pieces with the "explosion" effect. */

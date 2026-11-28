@@ -11,7 +11,6 @@ import {
   subscribeStored,
 } from '@/lib/archiveClient'
 import { Card, CardContent, CardHeader, CardTitle } from './ui/card'
-import { Label } from './ui/label'
 import { Switch } from './ui/switch'
 
 /**
@@ -68,15 +67,15 @@ export function CommunityPanel() {
         ) : explorer && explorer.moves.length > 0 ? (
           <ul className="space-y-1">
             {explorer.moves.slice(0, 6).map((row) => (
-              <li key={row.move} className="flex items-center gap-2 font-mono text-xs">
+              <li key={row.move} className="flex min-w-0 items-center gap-2 font-mono text-xs">
                 <span className="w-14 shrink-0 font-medium">{row.move}</span>
-                <span className="bg-muted relative h-2 flex-1 overflow-hidden rounded">
+                <span className="bg-muted relative h-2 min-w-0 flex-1 overflow-hidden rounded">
                   <span
                     className="bg-primary absolute inset-y-0 left-0"
                     style={{ width: `${Math.round((row.games / Math.max(total, 1)) * 100)}%` }}
                   />
                 </span>
-                <span className="text-muted-foreground w-16 shrink-0 text-right">
+                <span className="text-muted-foreground w-14 shrink-0 text-right tabular-nums sm:w-16">
                   {row.games} · {Math.round((row.games / Math.max(total, 1)) * 100)}%
                 </span>
               </li>
@@ -100,10 +99,13 @@ export function CommunityPanel() {
             )}
           </div>
         )}
-        <div className="flex items-center justify-between gap-2 border-t pt-2">
-          <Label htmlFor="share-games" className="text-muted-foreground text-xs font-normal">
+        <label
+          htmlFor="share-games"
+          className="-mx-1 flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-md border-t px-1 pt-2 active:bg-accent/60 pointer-fine:min-h-8"
+        >
+          <span className="text-muted-foreground min-w-0 flex-1 text-xs font-normal">
             Add my finished games (moves and result only)
-          </Label>
+          </span>
           <Switch
             id="share-games"
             checked={sharing}
@@ -112,7 +114,7 @@ export function CommunityPanel() {
               saveSharing(on)
             }}
           />
-        </div>
+        </label>
       </CardContent>
     </Card>
   )

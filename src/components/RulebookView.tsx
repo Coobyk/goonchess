@@ -166,9 +166,9 @@ export function RulebookView() {
   return (
     <div className="space-y-6">
       <Card className="overflow-hidden py-0">
-        <CardContent className="relative px-5 py-6 sm:px-7 sm:py-7">
-          <div className="pointer-events-none absolute -right-20 -top-24 size-64 rounded-full bg-primary/12 blur-3xl" />
-          <div className="relative flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+        <CardContent className="relative px-4 py-4 sm:px-7 sm:py-7">
+          <div className="pointer-events-none absolute -right-20 -top-24 hidden size-64 rounded-full bg-primary/12 blur-3xl sm:block" />
+          <div className="relative flex flex-col gap-4 sm:gap-5 lg:flex-row lg:items-end lg:justify-between">
             <div className="max-w-3xl space-y-3">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.2em] text-primary">
@@ -182,7 +182,7 @@ export function RulebookView() {
               </div>
 
               <div className="space-y-1.5">
-                <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">{variant.name}</h1>
+                <h1 className="text-2xl font-semibold tracking-tight sm:text-4xl">{variant.name}</h1>
                 <p className="text-muted-foreground text-sm sm:text-base">
                   {variant.description ||
                     'Interactive rules, movement diagrams and live tactics for the current variant.'}
@@ -219,13 +219,17 @@ export function RulebookView() {
             </div>
 
             <div className="flex flex-col gap-3 lg:items-end">
-              <div className="flex flex-wrap gap-2">
-                <Button size="sm" onClick={() => setView('play')}>
+              <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+                <Button size="sm" className="h-11 w-full pointer-fine:h-8 sm:w-auto" onClick={() => setView('play')}>
                   <Swords /> Play now
+                </Button>
+                <Button size="sm" variant="outline" className="h-11 w-full pointer-fine:h-8 sm:w-auto" onClick={() => setTab('modes')}>
+                  <Layers /> Switch mode
                 </Button>
                 <Button
                   size="sm"
                   variant="secondary"
+                  className="col-span-2 h-11 w-full pointer-fine:h-8 sm:w-auto"
                   onClick={() => {
                     setMakerTab('rules')
                     setView('maker')
@@ -233,20 +237,17 @@ export function RulebookView() {
                 >
                   <Wrench /> Edit in Maker
                 </Button>
-                <Button size="sm" variant="outline" onClick={() => setTab('modes')}>
-                  <Layers /> Switch mode
-                </Button>
               </div>
 
               {pieceTypes.length > 0 && (
-                <div className="flex flex-wrap items-center gap-1.5">
+                <div className="-mx-1 flex max-w-full items-center gap-2 overflow-x-auto scrollbar-none scroll-region px-1 py-1">
                   {pieceTypes.slice(0, 8).map((piece) => (
                     <button
                       key={piece.id}
                       type="button"
                       title={`Inspect ${piece.name}`}
                       onClick={() => openPieceInLab(piece.id)}
-                      className="grid size-9 place-items-center rounded-md border bg-muted/40 transition-all hover:-translate-y-0.5 hover:border-primary/60 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className="grid size-11 shrink-0 place-items-center rounded-md border bg-muted/40 transition-all hover:-translate-y-0.5 hover:border-primary/60 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-95 sm:size-9"
                     >
                       <PieceGlyph piece={piece} teamIndex={teamForPiece(piece.id)} size={26} />
                     </button>
@@ -255,7 +256,7 @@ export function RulebookView() {
                     <button
                       type="button"
                       onClick={() => setTab('pieces')}
-                      className="text-muted-foreground hover:text-foreground rounded-md border px-2 py-1.5 font-mono text-xs transition-colors"
+                      className="text-muted-foreground hover:text-foreground h-11 min-w-11 shrink-0 rounded-md border px-2 font-mono text-xs transition-colors active:scale-95 sm:h-9 sm:min-w-9"
                     >
                       +{pieceTypes.length - 8}
                     </button>
@@ -268,27 +269,29 @@ export function RulebookView() {
       </Card>
 
       <Tabs value={tab} onValueChange={(next) => setTab(next as LearnTab)} className="space-y-6">
-        <div className="overflow-x-auto pb-1">
-          <TabsList className="h-10 w-full justify-start sm:w-fit">
-            <TabsTrigger value="overview" className="gap-1.5 px-3">
+        <div className="sticky top-[calc(3rem+env(safe-area-inset-top,0px))] z-20 -mx-2.5 bg-background/95 px-2.5 py-1.5 backdrop-blur-sm sm:static sm:mx-0 sm:bg-transparent sm:p-0 sm:backdrop-blur-none lg:top-16">
+          <div className="overflow-x-auto scrollbar-none scroll-region snap-x pb-1">
+            <TabsList className="h-11 w-max justify-start sm:h-10 sm:w-fit">
+            <TabsTrigger value="overview" className="shrink-0 snap-start gap-1.5 px-3">
               <Compass className="size-4" /> Overview
             </TabsTrigger>
-            <TabsTrigger value="pieces" className="gap-1.5 px-3">
+            <TabsTrigger value="pieces" className="shrink-0 snap-start gap-1.5 px-3">
               <Grid2x2 className="size-4" /> Pieces
               <span className="bg-background/70 text-muted-foreground ml-0.5 rounded px-1.5 py-0.5 font-mono text-[10px] leading-none">
                 {pieceTypes.length}
               </span>
             </TabsTrigger>
-            <TabsTrigger value="tactics" className="gap-1.5 px-3">
+            <TabsTrigger value="tactics" className="shrink-0 snap-start gap-1.5 px-3">
               <Puzzle className="size-4" /> Tactics
             </TabsTrigger>
-            <TabsTrigger value="modes" className="gap-1.5 px-3">
+            <TabsTrigger value="modes" className="shrink-0 snap-start gap-1.5 px-3">
               <Layers className="size-4" /> All modes
               <span className="bg-background/70 text-muted-foreground ml-0.5 rounded px-1.5 py-0.5 font-mono text-[10px] leading-none">
                 {TEMPLATES.length}
               </span>
             </TabsTrigger>
-          </TabsList>
+            </TabsList>
+          </div>
         </div>
 
         <TabsContent value="overview" className="mt-0 space-y-6">
@@ -485,10 +488,10 @@ export function RulebookView() {
                       <Grid2x2 className="text-muted-foreground size-4" /> Piece lineup
                     </CardTitle>
                     <CardDescription>
-                      Click any piece to test its movement on an interactive sandbox board.
+                      Tap any piece to test its movement on an interactive sandbox board.
                     </CardDescription>
                   </div>
-                  <Button size="sm" variant="outline" onClick={() => setTab('pieces')}>
+                  <Button size="sm" variant="outline" className="h-11 pointer-fine:h-8" onClick={() => setTab('pieces')}>
                     Open Piece Lab <ArrowRight className="size-3.5" />
                   </Button>
                 </CardHeader>
@@ -496,7 +499,7 @@ export function RulebookView() {
                   {pieceTypes.length === 0 ? (
                     <p className="text-muted-foreground text-sm">No piece types defined yet.</p>
                   ) : (
-                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                    <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3">
                       {pieceTypes.map((piece) => {
                         const count = setup.filter((s) => s.typeId === piece.id).length
                         return (
@@ -504,7 +507,7 @@ export function RulebookView() {
                             key={piece.id}
                             type="button"
                             onClick={() => openPieceInLab(piece.id)}
-                            className="group flex flex-col items-center gap-2.5 rounded-xl border bg-muted/15 p-3 text-center transition-all hover:-translate-y-0.5 hover:border-primary/60 hover:bg-muted/35 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            className="group flex min-w-0 flex-col items-center gap-2.5 rounded-xl border bg-muted/15 p-3.5 text-center transition-all hover:-translate-y-0.5 hover:border-primary/60 hover:bg-muted/35 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.98]"
                           >
                             <PieceDiagram
                               variant={variant}
@@ -565,7 +568,7 @@ export function RulebookView() {
                   </CardHeader>
                   <CardContent className="text-muted-foreground space-y-2 text-xs leading-relaxed">
                     <p>
-                      <span className="text-foreground font-medium">Controls</span> — click a piece
+                      <span className="text-foreground font-medium">Controls</span> — tap a piece
                       or drag it to any highlighted legal square.
                     </p>
                     {canCastle && (

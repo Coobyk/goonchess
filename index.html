@@ -3,8 +3,14 @@
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/icon.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content"
+    />
     <meta name="theme-color" content="#000000" />
+    <meta name="apple-mobile-web-app-title" content="Goonchess" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta
       name="description"
       content="Goonchess is a chess variant maker: design boards, terrain and pieces, then play the result."
@@ -14,6 +20,10 @@
       try {
         if (JSON.parse(localStorage.getItem('goonchess:theme') || '"dark"') === 'light') {
           document.documentElement.classList.remove('dark')
+          document.documentElement.style.setProperty('--edge-top', '#ffffff')
+          document.documentElement.style.setProperty('--edge-bottom', '#ffffff')
+          var meta = document.querySelector('meta[name="theme-color"]')
+          if (meta) meta.setAttribute('content', '#ffffff')
         }
       } catch (e) {}
     </script>

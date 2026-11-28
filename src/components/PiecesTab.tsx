@@ -10,6 +10,7 @@ import { PatternGrid } from './PatternGrid'
 import { PieceComposer } from './PieceComposer'
 import { PieceGlyph } from './PieceGlyph'
 import { Badge } from './ui/badge'
+import { ResponsivePanel } from './ui/bottom-sheet'
 import { Button } from './ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card'
 import { Checkbox } from './ui/checkbox'
@@ -42,6 +43,7 @@ export function PiecesTab() {
   const piece = variant.pieceTypes.find((p) => p.id === selectedId) ?? variant.pieceTypes[0]
   const teamIndex = 0
   const [composing, setComposing] = useState(false)
+  const [presetsOpen, setPresetsOpen] = useState(false)
 
   if (!piece) {
     return (
@@ -109,7 +111,71 @@ export function PiecesTab() {
 
   return (
     <div className="grid gap-4 xl:grid-cols-[16rem_minmax(0,1fr)]">
-      <Card className="h-fit">
+      <div className="space-y-3 xl:hidden">
+        <div className="scrollbar-none flex snap-x gap-2 overflow-x-auto pb-1">
+          {variant.pieceTypes.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              onClick={() => setSelected(p.id)}
+              className={cn(
+                'flex min-h-12 min-w-36 flex-none snap-start items-center gap-2 rounded-full border px-3 py-2 text-left text-sm transition-colors active:bg-accent',
+                p.id === piece.id ? 'border-ring bg-accent' : 'hover:bg-accent/60',
+              )}
+            >
+              <PieceGlyph piece={p} teamIndex={teamIndex} size={24} />
+              <span className="min-w-0 flex-1 truncate">{p.name}</span>
+              <Badge variant="secondary" className="font-mono">
+                {p.value}
+              </Badge>
+            </button>
+          ))}
+        </div>
+        <div className="grid grid-cols-4 gap-2">
+          <Button variant="outline" className="px-1 text-xs" onClick={() => addPieceType()}>
+            <Plus /> Blank
+          </Button>
+          <Button variant="outline" className="px-1 text-xs" onClick={() => duplicatePieceType(piece.id)}>
+            <Copy /> Copy
+          </Button>
+          <Button
+            variant="outline"
+            className="px-1 text-xs text-destructive"
+            onClick={() => deletePieceType(piece.id)}
+          >
+            <Trash2 /> Delete
+          </Button>
+          <ResponsivePanel
+            open={presetsOpen}
+            onOpenChange={setPresetsOpen}
+            trigger={
+              <Button variant="outline" className="w-full px-1 text-xs">
+                <Wand2 /> Presets
+              </Button>
+            }
+            title="Classic presets"
+            description="Quickly add one of the six classic chess pieces."
+            popoverClassName="w-72"
+          >
+            <div className="grid grid-cols-2 gap-2">
+              {TEMPLATE_PIECES.map((t) => (
+                <Button
+                  key={t.label}
+                  variant="secondary"
+                  onClick={() => {
+                    addPieceType(t.build())
+                    setPresetsOpen(false)
+                  }}
+                >
+                  {t.label}
+                </Button>
+              ))}
+            </div>
+          </ResponsivePanel>
+        </div>
+      </div>
+
+      <Card className="hidden h-fit xl:block">
         <CardHeader>
           <CardTitle className="text-sm">Piece types</CardTitle>
           <CardDescription>{variant.pieceTypes.length} defined</CardDescription>
@@ -244,7 +310,7 @@ export function PiecesTab() {
                   step={1}
                   value={[piece.value]}
                   onValueChange={([v]) => set({ value: v })}
-                  className="flex-1"
+                  className="flex-1 py-3 pointer-coarse:min-h-11"
                 />
                 <Badge variant="secondary" className="w-10 justify-center font-mono">
                   {piece.value}
@@ -354,21 +420,27 @@ export function PiecesTab() {
             <CardDescription>What this piece can and cannot do.</CardDescription>
           </CardHeader>
           <CardContent className="grid gap-3 sm:grid-cols-2">
-            {flags.map((f) => (
-              <label
-                key={f.key}
-                className="flex cursor-pointer items-start gap-3 rounded-lg border p-3"
-              >
-                <Checkbox
-                  checked={piece.flags[f.key]}
-                  onCheckedChange={(v) => set({ flags: { ...piece.flags, [f.key]: v === true } })}
-                />
-                <span className="space-y-0.5">
-                  <span className="block text-sm font-medium leading-none">{f.label}</span>
-                  <span className="block text-xs text-muted-foreground">{f.hint}</span>
-                </span>
-              </label>
-            ))}
+            {flags.map((f) => {
+              const checked = piece.flags[f.key]
+              return (
+                <label
+                  key={f.key}
+                  className={cn(
+                    'flex min-h-12 w-full cursor-pointer items-center gap-3 rounded-lg border p-3 transition-colors active:bg-accent/70',
+                    checked && 'border-ring bg-accent/50',
+                  )}
+                >
+                  <Checkbox
+                    checked={checked}
+                    onCheckedChange={(v) => set({ flags: { ...piece.flags, [f.key]: v === true } })}
+                  />
+                  <span className="space-y-0.5">
+                    <span className="block text-sm font-medium leading-none">{f.label}</span>
+                    <span className="block text-xs text-muted-foreground">{f.hint}</span>
+                  </span>
+                </label>
+              )
+            })}
           </CardContent>
         </Card>
 
@@ -396,7 +468,7 @@ export function PiecesTab() {
                         step={1}
                         value={[eff.radius]}
                         onValueChange={([v]) => setEffect(i, { kind: 'explosion', radius: v })}
-                        className="max-w-40"
+                        className="max-w-40 py-3 pointer-coarse:min-h-11"
                       />
                       <span className="font-mono text-xs">{eff.radius}</span>
                     </div>
@@ -432,6 +504,7 @@ export function PiecesTab() {
                       <div className="flex items-center gap-1">
                         <Input
                           type="number"
+                          inputMode="numeric"
                           className="h-8 w-16"
                           value={eff.offset.x}
                           onChange={(e) =>
@@ -444,6 +517,7 @@ export function PiecesTab() {
                         />
                         <Input
                           type="number"
+                          inputMode="numeric"
                           className="h-8 w-16"
                           value={eff.offset.y}
                           onChange={(e) =>

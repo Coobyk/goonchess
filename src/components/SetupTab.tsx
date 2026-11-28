@@ -45,7 +45,7 @@ export function SetupTab() {
         <CardHeader>
           <CardTitle className="text-base">Place your army</CardTitle>
           <CardDescription>
-            Drag a piece onto the board, or select one and click squares. Right-click a square to clear it.
+            Tap a piece, then tap squares on the board. Use Erase to clear squares.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -60,17 +60,17 @@ export function SetupTab() {
             }}
           >
             {variant.teams.map((t) => (
-              <ToggleGroupItem key={t.id} value={t.id}>
+              <ToggleGroupItem key={t.id} value={t.id} className="pointer-coarse:min-h-11">
                 <span className="size-2.5 rounded-full ring-1 ring-black/20" style={{ backgroundColor: t.color }} />
                 {t.name}
               </ToggleGroupItem>
             ))}
-            <ToggleGroupItem value="erase">
+            <ToggleGroupItem value="erase" className="pointer-coarse:min-h-11">
               <Eraser /> Erase
             </ToggleGroupItem>
           </ToggleGroup>
 
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+          <div className="scrollbar-none flex snap-x gap-2 overflow-x-auto pb-1 sm:grid sm:grid-cols-3 sm:overflow-visible sm:pb-0">
             {variant.pieceTypes.map((p) => {
               const active = brush.mode === 'piece' && brush.typeId === p.id && brush.team === activeTeam
               return (
@@ -89,7 +89,7 @@ export function SetupTab() {
                     setBrush({ mode: 'piece', terrain: brush.terrain, team: activeTeam, typeId: p.id })
                   }
                   className={cn(
-                    'flex items-center gap-2 rounded-lg border p-2 text-left text-sm transition-colors',
+                    'flex min-h-14 min-w-36 flex-none snap-start items-center gap-2 rounded-lg border p-2 text-left text-sm transition-colors active:bg-accent sm:min-w-0',
                     active ? 'border-ring bg-accent' : 'hover:bg-accent/60',
                   )}
                 >
@@ -110,22 +110,23 @@ export function SetupTab() {
           <CardTitle className="text-base">Layout tools</CardTitle>
           <CardDescription>Symmetry helpers for building setups quickly.</CardDescription>
         </CardHeader>
-        <CardContent className="flex flex-wrap gap-2">
-          <Button size="sm" variant="outline" onClick={() => mirrorSetup('horizontal')}>
+        <CardContent className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+          <Button size="sm" variant="outline" className="w-full sm:w-auto" onClick={() => mirrorSetup('horizontal')}>
             <FlipHorizontal /> Mirror left/right
           </Button>
-          <Button size="sm" variant="outline" onClick={() => mirrorSetup('vertical')}>
+          <Button size="sm" variant="outline" className="w-full sm:w-auto" onClick={() => mirrorSetup('vertical')}>
             <FlipVertical /> Mirror top/bottom
           </Button>
           <Button
             size="sm"
             variant="outline"
+            className="w-full sm:w-auto"
             disabled={!otherTeam}
             onClick={() => otherTeam && duplicateSide(activeTeam, otherTeam.id)}
           >
             <Copy /> Copy to {otherTeam?.name ?? 'other team'}
           </Button>
-          <Button size="sm" variant="outline" className="text-destructive" onClick={clearSetup}>
+          <Button size="sm" variant="outline" className="w-full text-destructive sm:w-auto" onClick={clearSetup}>
             <Trash2 /> Clear all
           </Button>
         </CardContent>

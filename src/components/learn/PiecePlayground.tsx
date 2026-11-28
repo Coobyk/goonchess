@@ -182,11 +182,11 @@ function PieceSandbox({
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border bg-muted/30 p-2.5">
-        <label className="flex cursor-pointer items-center gap-2 text-xs font-medium">
+        <label className="flex min-h-11 cursor-pointer items-center gap-2 text-xs font-medium pointer-fine:min-h-8">
           <Switch checked={withTargets} onCheckedChange={onTargetsChange} aria-label="Toggle target pieces" />
           Targets
         </label>
-        <div className="flex items-center gap-1.5">
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
           <span className="text-muted-foreground text-xs font-medium">Army</span>
           {variant.teams.map((team, index) => (
             <Button
@@ -194,22 +194,22 @@ function PieceSandbox({
               type="button"
               size="sm"
               variant={index === teamIndex ? 'default' : 'secondary'}
-              className="h-7 px-2 text-xs"
+              className="h-11 px-2.5 text-xs pointer-fine:h-7 pointer-fine:px-2"
               onClick={() => onTeamIndexChange(index)}
             >
               <span className="size-2 rounded-full ring-1 ring-black/20" style={{ backgroundColor: team.color }} />
-              {team.name}
+              <span className="max-w-20 truncate">{team.name}</span>
             </Button>
           ))}
         </div>
         {turning && (
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="text-muted-foreground text-xs font-medium">Rotation</span>
-            <Button type="button" size="icon-sm" variant="secondary" className="size-7" onClick={() => setOrientation(orientation - 1)} aria-label="Rotate 45 degrees counterclockwise">
+            <Button type="button" size="icon-sm" variant="secondary" className="size-11 pointer-coarse:size-11 pointer-fine:size-7" onClick={() => setOrientation(orientation - 1)} aria-label="Rotate 45 degrees counterclockwise">
               <RotateCcw />
             </Button>
             <span className="min-w-10 text-center font-mono text-xs font-semibold">{orientation * 45}°</span>
-            <Button type="button" size="icon-sm" variant="secondary" className="size-7" onClick={() => setOrientation(orientation + 1)} aria-label="Rotate 45 degrees clockwise">
+            <Button type="button" size="icon-sm" variant="secondary" className="size-11 pointer-coarse:size-11 pointer-fine:size-7" onClick={() => setOrientation(orientation + 1)} aria-label="Rotate 45 degrees clockwise">
               <RotateCw />
             </Button>
             {[0, 1, 2].map((steps) => (
@@ -218,7 +218,7 @@ function PieceSandbox({
                 type="button"
                 size="sm"
                 variant={orientation === steps ? 'default' : 'ghost'}
-                className="h-7 px-2 font-mono text-[11px]"
+                className="h-11 px-2.5 font-mono text-[11px] pointer-fine:h-7 pointer-fine:px-2"
                 onClick={() => setOrientation(steps)}
               >
                 {steps * 45}°
@@ -235,7 +235,7 @@ function PieceSandbox({
                 type="button"
                 size="sm"
                 variant={diceRoll === value ? 'default' : 'secondary'}
-                className="size-7 p-0 font-mono text-xs"
+                className="size-11 p-0 font-mono text-xs pointer-coarse:size-11 pointer-fine:size-7"
                 onClick={() => setDiceRoll(value)}
                 aria-label={`Set die roll to ${value}`}
               >
@@ -244,12 +244,12 @@ function PieceSandbox({
             ))}
           </div>
         )}
-        <Button type="button" size="sm" variant="outline" className="ml-auto h-7 text-xs" onClick={reset}>
+        <Button type="button" size="sm" variant="outline" className="ml-auto h-11 text-xs pointer-fine:h-7" onClick={reset}>
           <Undo2 /> Reset
         </Button>
       </div>
 
-      <div ref={container} className="flex w-full justify-center overflow-x-auto py-1">
+      <div ref={container} className="flex w-full min-w-0 justify-center overflow-hidden py-1">
         <BoardShell
           width={boardSize}
           height={boardSize}
@@ -271,7 +271,7 @@ function PieceSandbox({
                 role="gridcell"
                 aria-label={isDemoPiece ? `${piece.name}, selected piece` : `Sandbox square ${x + 1}, ${y + 1}`}
                 aria-selected={selected}
-                className="relative flex cursor-pointer items-center justify-center p-0 outline-none transition-[filter] hover:brightness-105 focus-visible:z-40 focus-visible:ring-2 focus-visible:ring-ring"
+                className="relative flex cursor-pointer items-center justify-center p-0 outline-none transition-[filter] hover:brightness-105 focus-visible:z-40 active:brightness-95 focus-visible:ring-2 focus-visible:ring-ring"
                 style={{ backgroundColor: tileBackground(x, y) }}
                 onClick={() => clickSquare(x, y)}
               >
@@ -367,23 +367,27 @@ export function PiecePlayground({
   const selectedCount = setupCount(variant, selectedPiece.id)
   const flags = flagCopy(selectedPiece)
   const promotionIds = selectedPiece.promotion?.typeIds.filter((id) => variant.pieceTypes.some((piece) => piece.id === id)) ?? []
+  const searchInput = variant.pieceTypes.length > 8 ? (
+    <div className="relative">
+      <Search className="text-muted-foreground pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2" />
+      <Input
+        type="search"
+        enterKeyHint="search"
+        autoComplete="off"
+        value={filter}
+        onChange={(event) => setFilter(event.target.value)}
+        placeholder="Filter pieces…"
+        aria-label="Filter pieces"
+        className="pl-9"
+      />
+    </div>
+  ) : null
 
   return (
-    <div className="grid gap-5 xl:grid-cols-[minmax(16rem,21rem)_minmax(0,1fr)]">
-      <aside className="min-w-0 space-y-3">
-        {variant.pieceTypes.length > 8 && (
-          <div className="relative">
-            <Search className="text-muted-foreground pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2" />
-            <Input
-              value={filter}
-              onChange={(event) => setFilter(event.target.value)}
-              placeholder="Filter pieces…"
-              aria-label="Filter pieces"
-              className="pl-9"
-            />
-          </div>
-        )}
-        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-2">
+    <div className="grid gap-4 sm:gap-5 xl:grid-cols-[minmax(16rem,21rem)_minmax(0,1fr)]">
+      <aside className="hidden min-w-0 space-y-3 xl:block">
+        {searchInput}
+        <div className="grid grid-cols-2 gap-2.5">
           {filteredPieces.map((piece) => {
             const selected = piece.id === selectedPiece.id
             const count = setupCount(variant, piece.id)
@@ -393,7 +397,7 @@ export function PiecePlayground({
                 type="button"
                 onClick={() => selectPiece(piece.id)}
                 className={cn(
-                  'group rounded-xl border bg-card p-2.5 text-left shadow-sm transition-all hover:-translate-y-0.5 hover:border-primary/60 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                  'group rounded-xl border bg-card p-2.5 text-left shadow-sm transition-all hover:-translate-y-0.5 hover:border-primary/60 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.98]',
                   selected && 'border-primary bg-primary/5 ring-1 ring-primary/40',
                 )}
               >
@@ -431,6 +435,38 @@ export function PiecePlayground({
         )}
       </aside>
 
+      <div className="min-w-0 space-y-3 xl:space-y-0">
+        <div className="space-y-3 xl:hidden">
+          {searchInput}
+          <div className="-mx-1 flex snap-x gap-2 overflow-x-auto scrollbar-none scroll-region px-1 py-1">
+            {filteredPieces.map((piece) => {
+              const selected = piece.id === selectedPiece.id
+              return (
+                <button
+                  key={piece.id}
+                  type="button"
+                  onClick={() => selectPiece(piece.id)}
+                  className={cn(
+                    'flex min-h-11 shrink-0 snap-start items-center gap-2 rounded-full border bg-card py-1.5 pl-1.5 pr-2.5 text-left shadow-sm transition-all hover:border-primary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.98]',
+                    selected && 'border-primary bg-primary/10 ring-1 ring-primary/40',
+                  )}
+                >
+                  <PieceGlyph piece={piece} teamIndex={safeTeamIndex} size={24} />
+                  <span className="max-w-28 truncate text-sm font-medium">{piece.name}</span>
+                  <Badge variant={selected ? 'default' : 'secondary'} className="px-1.5 font-mono text-[10px]">
+                    {piece.value} pt{piece.value === 1 ? '' : 's'}
+                  </Badge>
+                </button>
+              )
+            })}
+          </div>
+          {filteredPieces.length === 0 && (
+            <p className="text-muted-foreground rounded-lg border border-dashed py-4 text-center text-sm">
+              No pieces match this filter.
+            </p>
+          )}
+        </div>
+
       <Card className="min-w-0 self-start py-0 xl:sticky xl:top-20">
         <CardContent className="space-y-5 px-4 py-5 sm:px-5">
           <div className="flex flex-wrap items-start gap-4">
@@ -451,7 +487,7 @@ export function PiecePlayground({
               </div>
             </div>
             {onEditPiece && (
-              <Button type="button" variant="secondary" size="sm" onClick={() => onEditPiece(selectedPiece.id)}>
+              <Button type="button" variant="secondary" size="sm" className="h-11 pointer-fine:h-8" onClick={() => onEditPiece(selectedPiece.id)}>
                 <Pencil /> Edit in Maker
               </Button>
             )}
@@ -551,6 +587,7 @@ export function PiecePlayground({
           )}
         </CardContent>
       </Card>
+      </div>
     </div>
   )
 }

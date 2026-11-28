@@ -1,8 +1,13 @@
-import { Component, lazy, Suspense, useEffect, type ReactNode } from 'react'
+import { Component, lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
 import { AppHeader } from './components/AppHeader'
+import { LibraryDialog } from './components/LibraryDialog'
+import { MobileNav } from './components/MobileNav'
 import { PlayView } from './components/PlayView'
+import { ShareDialog } from './components/ShareDialog'
+import { VariantsSheet } from './components/VariantsSheet'
 import { Toaster } from './components/ui/sonner'
 import { TooltipProvider } from './components/ui/tooltip'
+import { useMediaQuery } from './lib/mediaQuery'
 import { pathFor, replaceRoute, routeFromLocation } from './lib/router'
 import { useAppStore } from './store/useAppStore'
 import { watchFinishedGames } from './lib/archiveWatcher'
@@ -64,6 +69,10 @@ const ago = (() => {
 export default function App() {
   const view = useAppStore((s) => s.view)
   const theme = useAppStore((s) => s.theme)
+  const [variantsOpen, setVariantsOpen] = useState(false)
+  const [libraryOpen, setLibraryOpen] = useState(false)
+  const [shareOpen, setShareOpen] = useState(false)
+  const isDesktop = useMediaQuery('(min-width: 1024px)')
 
   useEffect(() => {
     const sync = () => useAppStore.getState().applyRoute(routeFromLocation())
@@ -83,9 +92,15 @@ export default function App() {
 
   return (
     <TooltipProvider>
-      <div className="flex min-h-full flex-col">
-        <AppHeader />
-        <main className="mx-auto w-full max-w-[1500px] flex-1 px-4 py-6 lg:px-8">
+      <div className="edge-top" aria-hidden="true" />
+      <div className="edge-bottom" aria-hidden="true" />
+      <div className="flex min-h-dvh flex-col">
+        <AppHeader
+          onOpenVariants={() => setVariantsOpen(true)}
+          onOpenLibrary={() => setLibraryOpen(true)}
+          onOpenShare={() => setShareOpen(true)}
+        />
+        <main className="mx-auto w-full max-w-[1500px] flex-1 px-2.5 py-2.5 sm:px-4 sm:py-4 lg:px-8 lg:py-6">
           <RouteErrorBoundary>
             <Suspense fallback={<RouteLoadingFallback />}>
               {view === 'play' ? <PlayView /> : view === 'maker' ? <MakerView /> : <RulebookView />}
@@ -93,7 +108,7 @@ export default function App() {
           </RouteErrorBoundary>
         </main>
         <footer className="border-t">
-          <div className="text-muted-foreground mx-auto flex w-full max-w-[1500px] flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-4 text-xs lg:px-8">
+          <div className="text-muted-foreground mx-auto flex w-full max-w-[1500px] flex-col items-center justify-center gap-x-4 gap-y-2 px-4 pt-4 pb-[calc(4.5rem_+_env(safe-area-inset-bottom,0px))] text-center text-xs sm:flex-row sm:justify-between sm:text-left lg:px-8 lg:pb-4">
             <span>
               Goonchess · built by{' '}
               <a
@@ -105,7 +120,7 @@ export default function App() {
                 Coobyk
               </a>
             </span>
-            <span className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono">
+            <span className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 font-mono sm:justify-end">
               <span>
                 built{' '}
                 <time dateTime={__BUILD_TIME__} title={new Date(__BUILD_TIME__).toUTCString()}>
@@ -128,7 +143,26 @@ export default function App() {
             </span>
           </div>
         </footer>
-        <Toaster theme={theme} position="bottom-right" closeButton richColors />
+        <MobileNav variantsOpen={variantsOpen} onOpenVariants={() => setVariantsOpen(true)} />
+        <VariantsSheet
+          open={variantsOpen}
+          onOpenChange={setVariantsOpen}
+          onOpenLibrary={() => setLibraryOpen(true)}
+        />
+        <LibraryDialog open={libraryOpen} onOpenChange={setLibraryOpen} />
+        <ShareDialog open={shareOpen} onOpenChange={setShareOpen} />
+        <Toaster
+          theme={theme}
+          position={isDesktop ? 'bottom-right' : 'bottom-center'}
+          offset={
+            isDesktop
+              ? undefined
+              : { bottom: 'calc(4.5rem + env(safe-area-inset-bottom, 0px))' }
+          }
+          mobileOffset={{ bottom: 'calc(4.5rem + env(safe-area-inset-bottom, 0px))' }}
+          closeButton
+          richColors
+        />
       </div>
     </TooltipProvider>
   )

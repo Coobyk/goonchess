@@ -1,9 +1,10 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { TerrainOverlay } from './TerrainOverlay'
 import { BoardShell, tileBackground } from './BoardShell'
 import { PieceGlyph } from './PieceGlyph'
 import { boardCellSize, useElementWidth } from '@/lib/boardMetrics'
 import { PIECE_DRAG_TYPE } from '@/lib/dnd'
+import { useMediaQuery } from '@/lib/mediaQuery'
 import { useAppStore } from '@/store/useAppStore'
 import { cn } from '@/lib/utils'
 
@@ -19,13 +20,63 @@ export function MakerBoard({ interactive = true }: { interactive?: boolean }) {
   const setPortalPending = useAppStore((s) => s.setPortalPending)
   const [container, width] = useElementWidth<HTMLDivElement>()
   const [dropTarget, setDropTarget] = useState<string | null>(null)
+  const paintingRef = useRef(false)
+  const lastPaintedRef = useRef<string | null>(null)
 
+  const isSm = useMediaQuery('(min-width: 640px)')
   const { width: cols, height: rows } = variant.board
-  const cell = boardCellSize(width, cols, 60, 22)
+  const cell = boardCellSize(width, cols, 60, 22, isSm ? 44 : 0)
 
   const setupAt = (x: number, y: number) => variant.setup.find((s) => s.x === x && s.y === y)
   const pieceType = (id?: string) => variant.pieceTypes.find((p) => p.id === id)
   const teamIndex = (id: string) => variant.teams.findIndex((t) => t.id === id)
+
+  const paintable =
+    interactive &&
+    (brush.mode === 'erase' ||
+      (brush.mode === 'terrain' && brush.terrain !== 'portal' && brush.terrain !== 'oneway'))
+
+  const paintSquare = (x: number, y: number) => {
+    if (!paintable) return
+    if (brush.mode === 'erase') {
+      if (setupAt(x, y)) eraseSquare(x, y)
+      return
+    }
+    if (brush.mode === 'terrain' && variant.board.tiles[y]?.[x]?.terrain !== brush.terrain) {
+      paintTerrain(x, y, brush.terrain)
+    }
+  }
+
+  const startPainting = (e: React.PointerEvent<HTMLButtonElement>, x: number, y: number) => {
+    if (!paintable || !e.isPrimary || (e.pointerType === 'mouse' && e.button !== 0)) return
+    paintingRef.current = true
+    lastPaintedRef.current = `${x},${y}`
+    paintSquare(x, y)
+    e.currentTarget.setPointerCapture(e.pointerId)
+  }
+
+  const continuePainting = (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (!paintable || !paintingRef.current) return
+    const hit = document.elementFromPoint(e.clientX, e.clientY)
+    const square = hit?.closest('[data-maker-square]')
+    if (!(square instanceof HTMLElement)) return
+    const x = Number(square.dataset.x)
+    const y = Number(square.dataset.y)
+    if (!Number.isInteger(x) || !Number.isInteger(y)) return
+    const key = `${x},${y}`
+    if (lastPaintedRef.current === key) return
+    lastPaintedRef.current = key
+    paintSquare(x, y)
+  }
+
+  const stopPainting = (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (!paintingRef.current) return
+    paintingRef.current = false
+    lastPaintedRef.current = null
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId)
+    }
+  }
 
   const handleClick = (x: number, y: number) => {
     if (!interactive) return
@@ -53,8 +104,8 @@ export function MakerBoard({ interactive = true }: { interactive?: boolean }) {
   }
 
   return (
-    <div ref={container} className="w-full">
-      <BoardShell width={cols} height={rows} cellSize={cell}>
+    <div ref={container} className="flex w-full justify-center">
+      <BoardShell width={cols} height={rows} cellSize={cell} compactCoords={!isSm}>
         {Array.from({ length: rows }, (_, y) =>
           Array.from({ length: cols }, (_, x) => {
             const tile = variant.board.tiles[y]?.[x]
@@ -68,7 +119,17 @@ export function MakerBoard({ interactive = true }: { interactive?: boolean }) {
               <button
                 key={`${x}-${y}`}
                 type="button"
-                onClick={() => handleClick(x, y)}
+                data-maker-square="true"
+                data-x={x}
+                data-y={y}
+                onPointerDown={(e) => startPainting(e, x, y)}
+                onPointerMove={continuePainting}
+                onPointerUp={stopPainting}
+                onPointerCancel={stopPainting}
+                onClick={(e) => {
+                  if (paintable && e.detail !== 0) return
+                  handleClick(x, y)
+                }}
                 onContextMenu={(e) => {
                   e.preventDefault()
                   if (interactive) eraseSquare(x, y)
@@ -106,6 +167,7 @@ export function MakerBoard({ interactive = true }: { interactive?: boolean }) {
                 className={cn(
                   'relative flex items-center justify-center p-0 outline-none',
                   interactive && 'cursor-pointer hover:brightness-105',
+                  paintable && 'touch-none',
                 )}
                 style={{ backgroundColor: tileBackground(x, y) }}
               >

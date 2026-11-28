@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Eraser, Grid3x3, Paintbrush } from 'lucide-react'
+import { Eraser, Grid3x3, Minus, Paintbrush, Plus } from 'lucide-react'
 import { BOARD_MAX, BOARD_MIN } from '@/engine/types'
 import type { Terrain } from '@/engine/types'
 import { useAppStore } from '@/store/useAppStore'
@@ -14,9 +14,61 @@ const TERRAINS: { id: Terrain; label: string; hint: string }[] = [
   { id: 'normal', label: 'Open', hint: 'Ordinary square' },
   { id: 'wall', label: 'Wall', hint: 'Blocks movement and sliding' },
   { id: 'void', label: 'Void', hint: 'Empty hole, blocks everything' },
-  { id: 'portal', label: 'Portal', hint: 'Click two squares to link them both ways' },
-  { id: 'oneway', label: 'One-way', hint: 'Click source then destination' },
+  { id: 'portal', label: 'Portal', hint: 'Tap two squares to link them both ways' },
+  { id: 'oneway', label: 'One-way', hint: 'Tap source then destination' },
 ]
+
+const clampBoardDimension = (n: number) => Math.max(BOARD_MIN, Math.min(BOARD_MAX, Math.round(n)))
+
+function DimensionControl({
+  id,
+  label,
+  value,
+  onChange,
+}: {
+  id: string
+  label: string
+  value: number
+  onChange: (value: number) => void
+}) {
+  return (
+    <div className="min-w-0 flex-1 space-y-1.5">
+      <Label htmlFor={id}>{label}</Label>
+      <div className="flex items-center gap-2">
+        <Button
+          type="button"
+          variant="outline"
+          size="icon"
+          aria-label={`Decrease ${label.toLowerCase()}`}
+          disabled={value <= BOARD_MIN}
+          onClick={() => onChange(clampBoardDimension(value - 1))}
+        >
+          <Minus />
+        </Button>
+        <Input
+          id={id}
+          type="number"
+          inputMode="numeric"
+          min={BOARD_MIN}
+          max={BOARD_MAX}
+          className="min-w-0 flex-1 text-center"
+          value={value}
+          onChange={(e) => onChange(Number(e.target.value))}
+        />
+        <Button
+          type="button"
+          variant="outline"
+          size="icon"
+          aria-label={`Increase ${label.toLowerCase()}`}
+          disabled={value >= BOARD_MAX}
+          onClick={() => onChange(clampBoardDimension(value + 1))}
+        >
+          <Plus />
+        </Button>
+      </div>
+    </div>
+  )
+}
 
 function BoardSizeControls({
   width,
@@ -39,35 +91,17 @@ function BoardSizeControls({
         <CardDescription>From tiny 3×3 duels to sprawling 16×16 campaigns.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
-        <div className="flex flex-wrap items-end gap-3">
-          <div className="space-y-1.5">
-            <Label htmlFor="board-w">Columns</Label>
-            <Input
-              id="board-w"
-              type="number"
-              min={BOARD_MIN}
-              max={BOARD_MAX}
-              className="w-24"
-              value={w}
-              onChange={(e) => setW(Number(e.target.value))}
-            />
+        <div className="grid gap-3 sm:flex sm:flex-wrap sm:items-end">
+          <DimensionControl id="board-w" label="Columns" value={w} onChange={setW} />
+          <DimensionControl id="board-h" label="Rows" value={h} onChange={setH} />
+          <div className="flex items-center gap-2 max-sm:w-full">
+            <Button className="max-sm:flex-1" onClick={() => onApply(w, h)}>
+              Apply size
+            </Button>
+            <Badge variant="secondary" className="shrink-0">
+              {width} × {height}
+            </Badge>
           </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="board-h">Rows</Label>
-            <Input
-              id="board-h"
-              type="number"
-              min={BOARD_MIN}
-              max={BOARD_MAX}
-              className="w-24"
-              value={h}
-              onChange={(e) => setH(Number(e.target.value))}
-            />
-          </div>
-          <Button onClick={() => onApply(w, h)}>Apply size</Button>
-          <Badge variant="secondary">
-            {width} × {height}
-          </Badge>
         </div>
         <p className="text-xs text-muted-foreground">
           Shrinking the board trims pieces and terrain outside the new bounds.
@@ -95,25 +129,18 @@ export function BoardTab() {
 
   return (
     <div className="space-y-4">
-      <BoardSizeControls
-        key={`${variant.board.width}x${variant.board.height}`}
-        width={variant.board.width}
-        height={variant.board.height}
-        onApply={resizeBoard}
-      />
-
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
             <Paintbrush className="size-4" /> Terrain brush
           </CardTitle>
-          <CardDescription>Pick a terrain, then click squares on the board.</CardDescription>
+          <CardDescription>Pick a terrain, then tap or swipe across squares on the board.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <ToggleGroup
             type="single"
             variant="outline"
-            className="h-auto flex-wrap justify-start"
+            className="h-auto w-full flex-wrap justify-start"
             value={brush.mode === 'terrain' ? brush.terrain : ''}
             onValueChange={(v) => {
               if (!v) return
@@ -121,14 +148,19 @@ export function BoardTab() {
             }}
           >
             {TERRAINS.map((t) => (
-              <ToggleGroupItem key={t.id} value={t.id} title={t.hint} className="px-3 py-1.5">
+              <ToggleGroupItem
+                key={t.id}
+                value={t.id}
+                title={t.hint}
+                className="px-3 pointer-coarse:min-h-11 data-[state=on]:border-ring data-[state=on]:bg-accent"
+              >
                 {t.label}
               </ToggleGroupItem>
             ))}
           </ToggleGroup>
-          <div className="text-xs text-muted-foreground">
+          <div className="rounded-md bg-muted/60 px-3 py-2 text-xs text-muted-foreground">
             {portalPending
-              ? 'Portal started — click the destination square.'
+              ? 'Portal started — tap the destination square.'
               : (TERRAINS.find((t) => t.id === brush.terrain)?.hint ?? '')}
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -164,6 +196,13 @@ export function BoardTab() {
           </div>
         </CardContent>
       </Card>
+
+      <BoardSizeControls
+        key={`${variant.board.width}x${variant.board.height}`}
+        width={variant.board.width}
+        height={variant.board.height}
+        onApply={resizeBoard}
+      />
     </div>
   )
 }

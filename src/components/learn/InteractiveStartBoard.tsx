@@ -3,6 +3,7 @@ import { ArrowRight, FlipVertical2, MousePointerClick } from 'lucide-react'
 import { createInitialState, getLegalMoves, inBounds, squareName } from '@/engine/rules'
 import { vecKey, type Terrain, type Variant, type Vec } from '@/engine/types'
 import { boardCellSize, useElementWidth } from '@/lib/boardMetrics'
+import { useMediaQuery } from '@/lib/mediaQuery'
 import { cn } from '@/lib/utils'
 import { BoardShell, tileBackground } from '../BoardShell'
 import { PieceGlyph } from '../PieceGlyph'
@@ -68,9 +69,10 @@ export function InteractiveStartBoard({
     })
   }
 
+  const isSm = useMediaQuery('(min-width: 640px)')
   const initialState = useMemo(() => createInitialState(variant), [variant])
   const { width: cols, height: rows } = variant.board
-  const cell = boardCellSize(width, cols, 56, 22)
+  const cell = boardCellSize(width, cols, 56, 22, isSm ? 44 : 0)
   const spinning = !!variant.rules?.includes('spinning')
 
   const teamIndex = (teamId: string) =>
@@ -161,18 +163,20 @@ export function InteractiveStartBoard({
           type="button"
           size="sm"
           variant="outline"
+          className="h-11 pointer-fine:h-8"
           onClick={() => setFlipped((value) => !value)}
         >
           <FlipVertical2 /> Flip
         </Button>
       </div>
 
-      <div className="overflow-x-auto pb-1">
+      <div className="flex justify-center overflow-hidden pb-1">
         <BoardShell
           width={cols}
           height={rows}
           cellSize={cell}
           flip={flipped}
+          compactCoords={!isSm}
           className="mx-auto"
           ariaLabel={`${variant.name} starting position`}
           allowOverflow={variant.pieceTypes.some((piece) => (piece.lives ?? 1) > 1)}
@@ -210,10 +214,12 @@ export function InteractiveStartBoard({
                     .filter(Boolean)
                     .join(', ')}
                   onClick={() => handleSquareClick(x, y)}
-                  onMouseEnter={() => updateInteraction({ hovered: { x, y } })}
-                  onMouseLeave={() => updateInteraction({ hovered: null })}
+                  onPointerEnter={(event) => {
+                    if (event.pointerType === 'mouse') updateInteraction({ hovered: { x, y } })
+                  }}
+                  onPointerLeave={() => updateInteraction({ hovered: null })}
                   className={cn(
-                    'relative flex cursor-pointer items-center justify-center p-0 outline-none transition-[filter] hover:brightness-105 focus-visible:z-30 focus-visible:ring-2 focus-visible:ring-ring',
+                    'relative flex cursor-pointer items-center justify-center p-0 outline-none transition-[filter] hover:brightness-105 focus-visible:z-30 active:brightness-95 focus-visible:ring-2 focus-visible:ring-ring',
                     isSelected && 'z-20',
                   )}
                   style={{ backgroundColor: tileBackground(x, y) }}
@@ -302,7 +308,7 @@ export function InteractiveStartBoard({
             <Button
               type="button"
               size="sm"
-              className="ml-auto shrink-0"
+              className="h-11 w-full shrink-0 pointer-fine:h-9 sm:ml-auto sm:w-auto"
               disabled={!onInspectPiece}
               onClick={() => onInspectPiece?.(selectedPiece.type.id)}
             >
@@ -313,7 +319,7 @@ export function InteractiveStartBoard({
           <div className="flex min-h-[58px] flex-col justify-center gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="text-muted-foreground flex items-center gap-2 text-sm">
               <MousePointerClick className="size-4 shrink-0 text-primary" />
-              Click any piece on the board to preview its opening moves
+              Tap any piece on the board to preview its opening moves
             </div>
             <div className="flex flex-wrap gap-x-3 gap-y-1">
               {variant.teams.map((team) => (

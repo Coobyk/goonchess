@@ -101,26 +101,28 @@ export function ShareDialog({
         </DialogHeader>
 
         <Tabs defaultValue="link">
-          <TabsList className="w-full">
-            <TabsTrigger value="online">
-              <Users /> Play online
-            </TabsTrigger>
-            <TabsTrigger value="link">
-              <Link2 /> Link
-            </TabsTrigger>
-            <TabsTrigger value="json">
-              <FileJson /> JSON
-            </TabsTrigger>
-            <TabsTrigger value="import">
-              <Upload /> Import
-            </TabsTrigger>
-            <TabsTrigger value="fen">
-              <ClipboardType /> FEN
-            </TabsTrigger>
-            <TabsTrigger value="pgn">
-              <FileText /> PGN
-            </TabsTrigger>
-          </TabsList>
+          <div className="w-full justify-start overflow-x-auto scrollbar-none">
+            <TabsList className="justify-start" style={{ width: 'max-content', minWidth: '100%' }}>
+              <TabsTrigger value="online" className="flex-none shrink-0 px-3 pointer-coarse:min-h-11">
+                <Users /> Play online
+              </TabsTrigger>
+              <TabsTrigger value="link" className="flex-none shrink-0 px-3 pointer-coarse:min-h-11">
+                <Link2 /> Link
+              </TabsTrigger>
+              <TabsTrigger value="json" className="flex-none shrink-0 px-3 pointer-coarse:min-h-11">
+                <FileJson /> JSON
+              </TabsTrigger>
+              <TabsTrigger value="import" className="flex-none shrink-0 px-3 pointer-coarse:min-h-11">
+                <Upload /> Import
+              </TabsTrigger>
+              <TabsTrigger value="fen" className="flex-none shrink-0 px-3 pointer-coarse:min-h-11">
+                <ClipboardType /> FEN
+              </TabsTrigger>
+              <TabsTrigger value="pgn" className="flex-none shrink-0 px-3 pointer-coarse:min-h-11">
+                <FileText /> PGN
+              </TabsTrigger>
+            </TabsList>
+          </div>
 
           <TabsContent value="online" className="space-y-3 pt-3">
             <p className="text-sm text-muted-foreground">
@@ -147,7 +149,7 @@ export function ShareDialog({
               </div>
             )}
             {playError && <p className="text-destructive text-sm">{playError}</p>}
-            <Button onClick={createGame} disabled={creating || !twoTeams}>
+            <Button className="min-h-11 w-full sm:w-auto" onClick={createGame} disabled={creating || !twoTeams}>
               {creating ? <Loader2 className="animate-spin" /> : <Users />}
               {creating ? 'Making a link…' : 'Create a game link'}
             </Button>
@@ -155,9 +157,16 @@ export function ShareDialog({
 
           <TabsContent value="link" className="space-y-3 pt-3">
             <Label>Shareable link</Label>
-            <Textarea readOnly value={url} className="h-24 font-mono text-xs" />
+            <Textarea
+              readOnly
+              value={url}
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              className="h-24 max-h-[34dvh] font-mono"
+            />
             <div className="flex flex-wrap gap-2">
-              <Button onClick={() => copy(url, 'Link')}>
+              <Button className="min-h-11 w-full sm:w-auto" onClick={() => copy(url, 'Link')}>
                 <Copy /> Copy link
               </Button>
               <Button variant="outline" onClick={() => copy(json, 'JSON')}>
@@ -172,9 +181,16 @@ export function ShareDialog({
 
           <TabsContent value="json" className="space-y-3 pt-3">
             <Label>Variant JSON</Label>
-            <Textarea readOnly value={json} className="h-64 font-mono text-xs" />
+            <Textarea
+              readOnly
+              value={json}
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              className="h-48 max-h-[34dvh] font-mono"
+            />
             <div className="flex flex-wrap gap-2">
-              <Button onClick={() => copy(json, 'JSON')}>
+              <Button className="min-h-11 w-full sm:w-auto" onClick={() => copy(json, 'JSON')}>
                 <Copy /> Copy JSON
               </Button>
               <Button variant="outline" onClick={download}>
@@ -193,10 +209,14 @@ export function ShareDialog({
                 setError(null)
               }}
               placeholder='{ "schema": 1, "name": "My variant", ... }'
-              className="h-64 font-mono text-xs"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              className="h-48 max-h-[34dvh] font-mono"
             />
             {error && <p className="text-sm text-destructive">{error}</p>}
             <Button
+              className="min-h-11 w-full sm:w-auto"
               onClick={() => {
                 const result = importVariant(importText)
                 if (!result.ok) {
@@ -221,11 +241,15 @@ export function ShareDialog({
                 setFenError(null)
               }}
               placeholder="rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
-              className="h-24 font-mono text-xs"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              className="h-24 max-h-[34dvh] font-mono"
             />
             {fenError && <p className="text-sm text-destructive">{fenError}</p>}
             <div className="flex flex-wrap gap-2">
               <Button
+                className="min-h-11 w-full sm:w-auto"
                 onClick={() => {
                   const result = fromFen(fenText)
                   if (!result) {
@@ -269,11 +293,15 @@ export function ShareDialog({
                 setPgnError(null)
               }}
               placeholder={'[Event "Casual game"]\n\n1. e4 e5 2. Nf3 Nc6 3. Bb5'}
-              className="h-40 font-mono text-xs"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              className="h-32 max-h-[34dvh] font-mono"
             />
             {pgnError && <p className="text-sm text-destructive">{pgnError}</p>}
             <div className="flex flex-wrap gap-2">
               <Button
+                className="min-h-11 w-full sm:w-auto"
                 onClick={() => {
                   // The game is replayed on this variant when it can be, and
                   // on classic chess when it cannot.

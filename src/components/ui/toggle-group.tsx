@@ -13,9 +13,9 @@ const toggleGroupVariants = cva(
         outline: 'border border-input',
       },
       size: {
-        default: 'h-9',
-        sm: 'h-8',
-        lg: 'h-10',
+        default: 'min-h-9 pointer-coarse:min-h-11',
+        sm: 'min-h-8 pointer-coarse:min-h-10',
+        lg: 'min-h-10 pointer-coarse:min-h-12',
       },
     },
     defaultVariants: { variant: 'default', size: 'default' },
@@ -23,7 +23,7 @@ const toggleGroupVariants = cva(
 )
 
 const toggleGroupItemVariants = cva(
-  'inline-flex items-center justify-center gap-1.5 rounded-none px-2.5 text-sm font-medium whitespace-nowrap transition-[color,box-shadow] outline-none hover:bg-background/70 focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-sm [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*=\'size-\'])]:size-4',
+  'inline-flex items-center justify-center gap-1.5 rounded-sm px-2.5 text-sm font-medium whitespace-nowrap transition-[color,box-shadow,transform] active:scale-[0.97] outline-none hover:bg-background/70 focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-sm [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*=\'size-\'])]:size-4',
   {
     variants: {
       variant: {
@@ -32,9 +32,9 @@ const toggleGroupItemVariants = cva(
           'border border-transparent data-[state=on]:border-input data-[state=on]:bg-accent',
       },
       size: {
-        default: 'h-8 min-w-8 px-2.5',
-        sm: 'h-7 min-w-7 px-2',
-        lg: 'h-9 min-w-9 px-3',
+        default: 'h-8 min-w-8 px-2.5 pointer-coarse:min-h-10',
+        sm: 'h-7 min-w-7 px-2 pointer-coarse:min-h-9',
+        lg: 'h-9 min-w-9 px-3 pointer-coarse:min-h-11',
       },
     },
     defaultVariants: { variant: 'default', size: 'default' },

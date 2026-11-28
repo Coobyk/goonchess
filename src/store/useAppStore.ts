@@ -1360,7 +1360,13 @@ export const selectViewerSeat = (s: AppState): number | null =>
   s.online ? s.online.seat : humanSeatFor(s.variant, s.bot, s.botSide)
 
 function applyThemeToDom(theme: Theme) {
+  if (typeof document === 'undefined') return
   const root = document.documentElement
   root.classList.toggle('dark', theme === 'dark')
   root.style.colorScheme = theme
+  const edgeColor = theme === 'dark' ? '#000000' : '#ffffff'
+  root.style?.setProperty?.('--edge-top', edgeColor)
+  root.style?.setProperty?.('--edge-bottom', edgeColor)
+  const themeMeta = document.querySelector?.<HTMLMetaElement>('meta[name="theme-color"]')
+  if (themeMeta) themeMeta.content = edgeColor
 }

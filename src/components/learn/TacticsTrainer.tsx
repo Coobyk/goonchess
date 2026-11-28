@@ -16,6 +16,7 @@ import { useBotWorker } from '@/lib/bot'
 import { loadPuzzleStats, savePuzzleStats } from '@/lib/persist'
 import { playSound } from '@/lib/sound'
 import { boardCellSize, useElementWidth } from '@/lib/boardMetrics'
+import { useMediaQuery } from '@/lib/mediaQuery'
 import {
   applyMove,
   createInitialState,
@@ -101,11 +102,12 @@ function PromotionPicker({
   const chipPad = Math.max(2, Math.round(cell * 0.035))
   const linePad = Math.max(3, Math.round(cell * 0.05))
   const gap = Math.max(2, Math.round(cell * 0.045))
-  const chip = glyph + chipPad * 2 + 2
+  const chip = Math.max(44, glyph + chipPad * 2 + 2)
   const width = options.length * chip + (options.length - 1) * gap + linePad * 2 + 2
   const lift = Math.max(6, Math.round(cell * 0.1))
   const dx = flipBoard ? cols - 1 - move.finalTo.x : move.finalTo.x
   const dy = flipBoard ? rows - 1 - move.finalTo.y : move.finalTo.y
+  const belowTopEdge = dy === 0
   const center = Math.min(
     Math.max((dx + 0.5) * cell, width / 2 + 4),
     cols * cell - width / 2 - 4,
@@ -128,8 +130,8 @@ function PromotionPicker({
       className="border-border bg-popover text-popover-foreground pointer-events-auto absolute z-50 flex items-center rounded-lg border shadow-lg"
       style={{
         left: center,
-        top: dy * cell - lift,
-        transform: 'translate(-50%, -100%)',
+        top: belowTopEdge ? (dy + 1) * cell + lift : dy * cell - lift,
+        transform: belowTopEdge ? 'translate(-50%, 0)' : 'translate(-50%, -100%)',
         gap,
         padding: linePad,
       }}
@@ -144,7 +146,7 @@ function PromotionPicker({
             title={type.name}
             onClick={() => onChoose(typeId)}
             className={cn(
-              'focus-visible:ring-ring grid place-items-center rounded-[3px] border transition-colors outline-none focus-visible:ring-2',
+              'focus-visible:ring-ring grid min-w-[44px] min-h-[44px] place-items-center rounded-[3px] border transition-colors outline-none focus-visible:ring-2',
               chipTone,
             )}
             style={{ padding: chipPad }}
@@ -213,6 +215,7 @@ export function TacticsTrainer({ className }: { className?: string }) {
   const requestSeq = useRef(0)
   const variantRef = useRef(variant.id)
   const arrowId = useId().replace(/:/g, '')
+  const streakToggleId = `${arrowId}-streak`
 
   const clearAutoDeal = useCallback(() => {
     if (autoDealRef.current === null) return
@@ -416,12 +419,13 @@ export function TacticsTrainer({ className }: { className?: string }) {
     setView('play')
   }, [active, clearAutoDeal, setPuzzle, setPuzzleStart, loadPosition, setView])
 
+  const isSm = useMediaQuery('(min-width: 640px)')
   const previewState = useMemo(() => createInitialState(variant), [variant])
   const displayState = position ?? previewState
   const boardVariant = displayState.variant
   const cols = boardVariant.board.width
   const rows = boardVariant.board.height
-  const cell = boardCellSize(width, cols, 58, 22)
+  const cell = boardCellSize(width, cols, 58, 22, isSm ? 44 : 0)
   const flipBoard = active ? variant.teams.findIndex((team) => team.id === active.side) === 1 : false
   const spinning = !!boardVariant.rules?.includes('spinning')
   const turning = !!boardVariant.rules?.includes('turning')
@@ -521,14 +525,70 @@ export function TacticsTrainer({ className }: { className?: string }) {
   )
 
   return (
-    <section className={cn('grid w-full gap-5 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start', className)}>
-      <div ref={container} className="flex min-w-0 justify-center overflow-x-auto pb-1">
-        <div className="relative">
+    <section className={cn('grid w-full gap-4 sm:gap-5 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start', className)}>
+      <div className="min-w-0 space-y-3 lg:contents">
+        <div className="rounded-xl border bg-card px-3 py-2 shadow-sm lg:hidden">
+          <div className="flex min-h-9 items-center gap-2">
+            {active ? (
+              <span
+                className="border-border size-2.5 shrink-0 rounded-full border"
+                style={{ backgroundColor: sideTeam?.color ?? 'currentColor' }}
+              />
+            ) : (
+              <PuzzleIcon className="text-primary size-4 shrink-0" />
+            )}
+            <p className="min-w-0 flex-1 truncate text-xs font-medium">
+              {active
+                ? `${sideTeam?.name ?? active.side} to move · Find the best move`
+                : 'Tactics · Deal a puzzle'}
+            </p>
+            {busy && <Loader2 className="text-muted-foreground size-3.5 shrink-0 animate-spin" />}
+            <span
+              className={cn(
+                'flex shrink-0 items-center gap-1 font-mono text-xs font-medium',
+                stats.streak >= 5 ? 'text-amber-500' : 'text-muted-foreground',
+              )}
+            >
+              <Flame className="size-3.5" /> {stats.streak}
+            </span>
+            {active && (
+              <Badge
+                variant="outline"
+                className={cn(
+                  'shrink-0 px-1.5 text-[10px]',
+                  active.difficulty === 'hard' && 'border-rose-500/40 text-rose-500',
+                  active.difficulty === 'medium' && 'border-amber-500/40 text-amber-500',
+                  active.difficulty === 'easy' && 'border-emerald-500/40 text-emerald-600',
+                )}
+              >
+                {DIFFICULTY_LABEL[active.difficulty] ?? active.difficulty}
+              </Badge>
+            )}
+          </div>
+          {active && status !== 'unsolved' && (
+            <p
+              className={cn(
+                'mt-1 truncate text-[11px]',
+                status === 'solved' && 'text-emerald-600 dark:text-emerald-300',
+                status === 'wrong' && 'text-rose-600 dark:text-rose-300',
+                status === 'revealed' && 'text-muted-foreground',
+              )}
+            >
+              {status === 'solved' && `Solved! +${(active.gain / 100).toFixed(1)} pts`}
+              {status === 'wrong' && 'Not the strongest move — retry or use a hint'}
+              {status === 'revealed' && `Solution: ${solutionFrom} → ${solutionTo}`}
+            </p>
+          )}
+        </div>
+
+      <div ref={container} className="flex min-w-0 justify-center overflow-hidden pb-1">
+        <div className="relative mx-auto">
           <BoardShell
             width={cols}
             height={rows}
             cellSize={cell}
             flip={flipBoard}
+            compactCoords={!isSm}
             allowOverflow={boardVariant.pieceTypes.some((piece) => (piece.lives ?? 1) > 1)}
             overlay={boardOverlay}
             ariaLabel={active ? 'Interactive tactics puzzle board' : `${variant.name} starting position preview`}
@@ -566,7 +626,7 @@ export function TacticsTrainer({ className }: { className?: string }) {
                     onClick={() => handleSquareClick(x, y)}
                     className={cn(
                       'relative flex items-center justify-center p-0 outline-none transition-[filter]',
-                      interactive ? 'cursor-pointer hover:brightness-105' : 'cursor-default',
+                      interactive ? 'cursor-pointer hover:brightness-105 active:brightness-95' : 'cursor-default',
                       'focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-ring',
                     )}
                     style={{ backgroundColor: tileBackground(x, y) }}
@@ -630,7 +690,7 @@ export function TacticsTrainer({ className }: { className?: string }) {
           </BoardShell>
 
           {!active && (
-            <div className="pointer-events-none absolute inset-0 z-50 flex items-center justify-center p-4">
+            <div className="pointer-events-none absolute inset-0 z-50 hidden items-center justify-center p-4 lg:flex">
               <div className="bg-background/95 pointer-events-auto w-full max-w-64 rounded-xl border p-4 text-center shadow-xl backdrop-blur">
                 <div className="bg-primary/10 text-primary mx-auto mb-3 flex size-10 items-center justify-center rounded-full">
                   {busy ? <Loader2 className="size-5 animate-spin" /> : <PuzzleIcon className="size-5" />}
@@ -648,7 +708,92 @@ export function TacticsTrainer({ className }: { className?: string }) {
         </div>
       </div>
 
-      <Card className="h-fit py-4">
+        <div className="space-y-3 lg:hidden">
+          <div className="flex items-center gap-2">
+            {active && (status === 'unsolved' || status === 'wrong') && (!hint || status === 'wrong') && (
+              <Button
+                size="sm"
+                variant="secondary"
+                className="h-11 min-w-0 flex-[0.8] px-1.5 text-[13px]"
+                onClick={showHint}
+                disabled={busy}
+              >
+                <Lightbulb /> Hint
+              </Button>
+            )}
+            {active && status === 'wrong' && (
+              <Button
+                size="sm"
+                variant="secondary"
+                className="h-11 min-w-0 flex-[0.9] px-1.5 text-[13px]"
+                onClick={tryAgain}
+                disabled={busy}
+              >
+                <RotateCcw /> Retry
+              </Button>
+            )}
+            {active && status === 'unsolved' && hint && (
+              <Button
+                size="sm"
+                variant="secondary"
+                className="h-11 min-w-0 flex-[0.9] px-1.5 text-[13px]"
+                onClick={showAnswer}
+                disabled={busy}
+              >
+                <Eye /> Answer
+              </Button>
+            )}
+            <Button
+              size="sm"
+              className="h-11 min-w-0 flex-[1.3] px-1.5 text-[13px]"
+              onClick={loadPuzzle}
+              disabled={busy}
+            >
+              {busy ? <Loader2 className="animate-spin" /> : active ? <SkipForward /> : <PuzzleIcon />}
+              {busy ? 'Dealing…' : active ? 'Next puzzle' : 'Deal a puzzle'}
+            </Button>
+          </div>
+
+          {emptyMessage && (
+            <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-600 dark:text-amber-300">
+              {emptyMessage}
+            </p>
+          )}
+
+          <label
+            htmlFor={streakToggleId}
+            className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 rounded-lg border px-3 py-2"
+          >
+            <span className="flex items-center gap-1.5 text-xs font-medium">
+              <Repeat className="text-muted-foreground size-3.5" /> Streak mode
+            </span>
+            <Switch
+              id={streakToggleId}
+              aria-label="Streak mode: automatically deal the next puzzle"
+              checked={streakMode}
+              onCheckedChange={setStreakMode}
+            />
+          </label>
+          {streakMode && (
+            <p className="text-muted-foreground -mt-2 text-[10px] leading-4">
+              Solving deals the next puzzle automatically. A miss resets the streak.
+            </p>
+          )}
+          {active && (
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-11 w-full"
+              onClick={openOnPlayBoard}
+              disabled={busy}
+            >
+              <ExternalLink /> Play from here
+            </Button>
+          )}
+        </div>
+      </div>
+
+      <Card className="hidden h-fit py-4 lg:flex">
         <CardHeader className="px-4">
           <CardTitle className="flex items-center justify-between gap-2 text-sm">
             <span className="flex items-center gap-2">

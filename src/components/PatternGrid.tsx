@@ -59,7 +59,7 @@ export function PatternGrid({
 
   return (
     <div className="rounded-lg border p-3">
-      <div className="mb-2 flex items-center justify-between gap-2">
+      <div className="mb-3 flex items-center justify-between gap-2">
         <ToggleGroup
           type="single"
           value={pattern.kind}
@@ -69,18 +69,18 @@ export function PatternGrid({
           }}
           size="sm"
         >
-          <ToggleGroupItem value="leaper">Leaper</ToggleGroupItem>
-          <ToggleGroupItem value="slider">Slider</ToggleGroupItem>
+          <ToggleGroupItem value="leaper" className="pointer-coarse:min-h-10">Leaper</ToggleGroupItem>
+          <ToggleGroupItem value="slider" className="pointer-coarse:min-h-10">Slider</ToggleGroupItem>
         </ToggleGroup>
-        <Button variant="ghost" size="icon-sm" onClick={onRemove} aria-label="Remove pattern">
+        <Button variant="ghost" size="icon" onClick={onRemove} aria-label="Remove pattern">
           <Trash2 className="text-muted-foreground" />
         </Button>
       </div>
 
-      <div className="flex gap-3">
+      <div className="flex flex-col gap-4 sm:flex-row">
         <div
-          className="grid shrink-0 gap-px rounded-md bg-border p-px"
-          style={{ gridTemplateColumns: `repeat(${SIZE}, 18px)` }}
+          className="mx-auto grid w-full max-w-[288px] shrink-0 gap-px rounded-md bg-border p-px sm:mx-0 sm:w-[198px]"
+          style={{ gridTemplateColumns: `repeat(${SIZE}, minmax(0, 1fr))` }}
         >
           {cells.map(({ x, y }) => {
             const active = isActive(x, y)
@@ -93,19 +93,21 @@ export function PatternGrid({
                 onClick={() => toggle({ x, y })}
                 title={pattern.kind === 'leaper' ? `dx ${x}, dy ${y}` : `direction ${sign(x)},${sign(y)}`}
                 className={cn(
-                  'size-[18px] rounded-[2px] transition-colors',
+                  'flex aspect-square w-full items-center justify-center rounded-[2px] transition-all active:scale-90',
                   center
-                    ? 'bg-foreground'
+                    ? 'bg-background'
                     : active
-                      ? 'bg-primary'
-                      : 'bg-background hover:bg-muted',
+                      ? 'bg-primary shadow-[inset_0_0_0_1px_var(--primary-foreground)]'
+                      : 'bg-background hover:bg-muted active:bg-accent',
                 )}
-              />
+              >
+                {center && <span className="size-2 rounded-full bg-foreground" />}
+              </button>
             )
           })}
         </div>
 
-        <div className="flex flex-1 flex-col gap-3 text-xs">
+        <div className="flex min-w-0 flex-1 flex-col gap-3 text-xs">
           {pattern.kind === 'slider' ? (
             <label className="space-y-2">
               <span className="text-muted-foreground">
@@ -117,22 +119,23 @@ export function PatternGrid({
                 step={1}
                 value={[pattern.maxRange]}
                 onValueChange={([v]) => onChange({ ...pattern, maxRange: v })}
+                className="py-3 pointer-coarse:min-h-11"
               />
             </label>
           ) : null}
           <p className="text-muted-foreground leading-relaxed">
             {pattern.kind === 'leaper'
-              ? 'Click squares to add jump destinations. This piece leaps exactly to those offsets.'
-              : 'Click a square to aim a ray in that direction; the piece slides until blocked.'}
+              ? 'Tap squares to add jump destinations. This piece leaps exactly to those offsets.'
+              : 'Tap a square to aim a ray in that direction; the piece slides until blocked.'}
           </p>
-          <label className="flex cursor-pointer items-center gap-2">
+          <label className="flex min-h-12 w-full cursor-pointer items-center gap-2 rounded-md px-1 transition-colors active:bg-accent/70">
             <Checkbox
               checked={!!pattern.firstMoveOnly}
               onCheckedChange={(v) => onChange({ ...pattern, firstMoveOnly: v === true })}
             />
             <span className="text-muted-foreground">Only before this piece first moves</span>
           </label>
-          <div className="text-muted-foreground font-mono">
+          <div className="break-words text-muted-foreground font-mono">
             {pattern.vectors.length
               ? pattern.vectors.map((v) => `(${v.x},${v.y})`).join(' ')
               : 'none'}

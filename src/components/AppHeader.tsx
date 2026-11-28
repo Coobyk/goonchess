@@ -1,4 +1,4 @@
-import { useState, type MouseEvent } from 'react'
+import { type MouseEvent } from 'react'
 import { toast } from 'sonner'
 import {
   BookOpen,
@@ -6,7 +6,6 @@ import {
   ChevronRight,
   FileJson,
   Library,
-  Menu,
   Plus,
   Swords,
   Volume2,
@@ -19,7 +18,7 @@ import { useAppStore } from '@/store/useAppStore'
 import { SOUND_PACKS, findPack } from '@/lib/soundPacks'
 import { playSound } from '@/lib/sound'
 import { Button } from './ui/button'
-import { Popover, PopoverContent, PopoverTrigger } from './ui/popover'
+import { ResponsivePanel } from './ui/bottom-sheet'
 import { Separator } from './ui/separator'
 import { Switch } from './ui/switch'
 import { cn } from '@/lib/utils'
@@ -33,8 +32,6 @@ import {
 } from './ui/dropdown-menu'
 import { ToggleGroup, ToggleGroupItem } from './ui/toggle-group'
 import { ThemeToggle } from './ThemeToggle'
-import { LibraryDialog } from './LibraryDialog'
-import { ShareDialog } from './ShareDialog'
 
 type Template = (typeof TEMPLATES)[number]
 
@@ -57,25 +54,22 @@ function LibrarySectionLabel({ children, count }: { children: string; count?: nu
  * however long the names are.
  */
 function LibraryMenuItems({
-  columns = 2,
   library,
   onPlayTemplate,
   onPlaySaved,
   onManage,
 }: {
-  columns?: 1 | 2
   library: SavedVariant[]
   onPlayTemplate: (template: Template) => void
   onPlaySaved: (entry: SavedVariant) => void
   onManage: () => void
 }) {
-  const itemClass =
-    'group items-start gap-2 rounded-sm px-2 py-1.5 focus:bg-accent/80'
+  const itemClass = 'group items-start gap-2 rounded-sm px-2 py-1.5 focus:bg-accent/80'
 
   return (
     <>
       <LibrarySectionLabel count={TEMPLATES.length}>Variants</LibrarySectionLabel>
-      <div className={cn('grid gap-0.5', columns === 2 ? 'grid-cols-2' : 'grid-cols-1')}>
+      <div className="grid grid-cols-2 gap-0.5">
         {TEMPLATES.map((template) => (
           <DropdownMenuItem
             key={template.id}
@@ -135,18 +129,89 @@ function LibraryMenuItems({
   )
 }
 
+function SoundSettings() {
+  const soundEnabled = useAppStore((s) => s.soundEnabled)
+  const setSoundEnabled = useAppStore((s) => s.setSoundEnabled)
+  const soundPack = useAppStore((s) => s.soundPack)
+  const setSoundPack = useAppStore((s) => s.setSoundPack)
+
+  return (
+    <div className="space-y-3">
+      <div className="flex min-h-11 items-center justify-between gap-3">
+        <div>
+          <p className="text-sm font-medium">Sounds</p>
+          <p className="text-muted-foreground text-xs">{soundEnabled ? 'On' : 'Muted'}</p>
+        </div>
+        <Switch aria-label="Enable sounds" checked={soundEnabled} onCheckedChange={setSoundEnabled} />
+      </div>
+      <Separator />
+      <div className="space-y-2">
+        <p className="text-sm font-medium">Sound pack</p>
+        {SOUND_PACKS.map((pack) => (
+          <button
+            key={pack.id}
+            type="button"
+            onClick={() => {
+              setSoundPack(pack.id)
+              playSound('move')
+            }}
+            className={cn(
+              'flex min-h-11 w-full flex-col items-start justify-center gap-0.5 rounded-lg border px-3 py-2 text-left transition-all active:scale-[0.98]',
+              soundPack === pack.id ? 'border-primary bg-primary/10' : 'hover:bg-muted',
+            )}
+          >
+            <span className="text-sm font-medium">{pack.name}</span>
+            <span className="text-muted-foreground text-xs">{pack.description}</span>
+          </button>
+        ))}
+        <p className="text-muted-foreground pt-1 text-[11px]">{findPack(soundPack).credit}</p>
+      </div>
+    </div>
+  )
+}
+
+function SoundPanel() {
+  const soundEnabled = useAppStore((s) => s.soundEnabled)
+
+  return (
+    <ResponsivePanel
+      trigger={
+        <Button variant="ghost" size="icon" aria-label="Sound settings" title="Sound settings">
+          {soundEnabled ? <Volume2 /> : <VolumeX />}
+        </Button>
+      }
+      title="Sound settings"
+      description="Turn move sounds on or off and choose the sound pack."
+      popoverAlign="end"
+      popoverClassName="w-72"
+      sheetClassName="max-h-[78dvh]"
+    >
+      <SoundSettings />
+    </ResponsivePanel>
+  )
+}
+
 const BLANK_BOARDS: { size: number; toast: string }[] = [
   { size: 8, toast: 'Blank board' },
   { size: 12, toast: 'Blank 12×12' },
 ]
 
-export function AppHeader() {
+export function AppHeader({
+  onOpenVariants,
+  onOpenLibrary,
+  onOpenShare,
+}: {
+  onOpenVariants: () => void
+  onOpenLibrary: () => void
+  onOpenShare: () => void
+}) {
   const view = useAppStore((s) => s.view)
   const setView = useAppStore((s) => s.setView)
   const setMakerTab = useAppStore((s) => s.setMakerTab)
   const loadVariantIntoMaker = useAppStore((s) => s.loadVariantIntoMaker)
   const playVariant = useAppStore((s) => s.playVariant)
   const library = useAppStore((s) => s.library)
+  const variant = useAppStore((s) => s.variant)
 
   /**
    * The logo is home: the root, with no game code and no variant hash left on
@@ -162,13 +227,6 @@ export function AppHeader() {
     window.history.pushState(null, '', '/')
     window.scrollTo({ top: 0 })
   }
-  const variant = useAppStore((s) => s.variant)
-  const soundEnabled = useAppStore((s) => s.soundEnabled)
-  const setSoundEnabled = useAppStore((s) => s.setSoundEnabled)
-  const soundPack = useAppStore((s) => s.soundPack)
-  const setSoundPack = useAppStore((s) => s.setSoundPack)
-  const [libraryOpen, setLibraryOpen] = useState(false)
-  const [shareOpen, setShareOpen] = useState(false)
 
   const loadTemplate = (build: () => ReturnType<typeof blankVariant>, name: string) => {
     loadVariantIntoMaker(build())
@@ -189,198 +247,84 @@ export function AppHeader() {
       library={library}
       onPlayTemplate={(template) => playTemplate(template.build, template.name)}
       onPlaySaved={(entry) => playVariant(entry.variant)}
-      onManage={() => setLibraryOpen(true)}
-    />
-  )
-
-  /** A single-column version for the narrow-screen overflow menu. */
-  const compactLibraryItems = (
-    <LibraryMenuItems
-      columns={1}
-      library={library}
-      onPlayTemplate={(template) => playTemplate(template.build, template.name)}
-      onPlaySaved={(entry) => playVariant(entry.variant)}
-      onManage={() => setLibraryOpen(true)}
+      onManage={onOpenLibrary}
     />
   )
 
   return (
-    <>
-      <header className="bg-background/80 sticky top-0 z-40 border-b backdrop-blur-xl">
-        <div className="mx-auto flex h-16 w-full max-w-[1500px] items-center gap-1.5 px-3 sm:px-4 lg:px-8">
-          <div className="flex min-w-0 shrink-0 items-center gap-3">
-            <a
-              href="/"
-              aria-label="Goonchess home"
-              onClick={goHome}
-              className="flex shrink-0 items-center text-xl font-extrabold tracking-tight transition-opacity hover:opacity-90"
-            >
-              Goon
-              <span className="ml-1 rounded-md bg-primary px-1.5 py-0.5 text-primary-foreground">
-                chess
-              </span>
-            </a>
-            <div className="hidden min-w-0 sm:block">
-              <p className="text-muted-foreground hidden max-w-56 truncate text-xs lg:block">
-                {variant.name}
-              </p>
-            </div>
+    <header className="bg-background/80 safe-top sticky top-0 z-40 border-b backdrop-blur-xl">
+      <div className="mx-auto flex h-12 w-full max-w-[1500px] items-center gap-1 px-2 sm:px-4 lg:h-16 lg:gap-1.5 lg:px-8">
+        <div className="flex min-w-0 flex-1 items-center gap-2 lg:flex-none lg:gap-3">
+          <a
+            href="/"
+            aria-label="Goonchess home"
+            onClick={goHome}
+            className="flex h-11 shrink-0 items-center text-base font-extrabold tracking-tight transition-opacity hover:opacity-90 active:scale-[0.98] lg:text-xl"
+          >
+            Goon
+            <span className="ml-1 rounded-md bg-primary px-1.5 py-0.5 text-primary-foreground">
+              chess
+            </span>
+          </a>
+          <button
+            type="button"
+            onClick={onOpenVariants}
+            aria-haspopup="dialog"
+            aria-label={`Choose a variant. Current: ${variant.name}`}
+            className="flex h-11 min-w-0 max-w-[38vw] items-center gap-1 rounded-full border bg-muted/50 px-3 text-xs font-medium transition-all active:scale-95 lg:hidden"
+          >
+            <span className="truncate">{variant.name}</span>
+            <ChevronDown className="size-3.5 shrink-0 opacity-60" />
+          </button>
+          <div className="hidden min-w-0 lg:block">
+            <p className="text-muted-foreground max-w-56 truncate text-xs">{variant.name}</p>
           </div>
+        </div>
 
-          <div className="flex items-center gap-1.5 lg:mx-auto">
-            <ToggleGroup
-              type="single"
-              value={view}
-              onValueChange={(v) => {
-                if (v) setView(v as 'play' | 'maker' | 'rulebook')
-              }}
+        <div className="hidden items-center gap-1.5 lg:flex lg:mx-auto">
+          <ToggleGroup
+            type="single"
+            value={view}
+            onValueChange={(v) => {
+              if (v) setView(v as 'play' | 'maker' | 'rulebook')
+            }}
+          >
+            <ToggleGroupItem
+              value="play"
+              aria-label="Play"
+              className="gap-1.5 px-3 py-1.5 data-[state=on]:bg-primary data-[state=on]:text-primary-foreground data-[state=on]:shadow-none"
             >
-              <ToggleGroupItem
-                value="play"
-                aria-label="Play"
-                className="gap-1.5 px-3 py-1.5 data-[state=on]:bg-primary data-[state=on]:text-primary-foreground data-[state=on]:shadow-none"
-              >
-                <Swords /> <span className="hidden sm:inline">Play</span>
-              </ToggleGroupItem>
-              <ToggleGroupItem
-                value="maker"
-                aria-label="Maker"
-                className="gap-1.5 px-3 py-1.5 data-[state=on]:bg-primary data-[state=on]:text-primary-foreground data-[state=on]:shadow-none"
-              >
-                <Wrench /> <span className="hidden sm:inline">Maker</span>
-              </ToggleGroupItem>
-              <ToggleGroupItem
-                value="rulebook"
-                aria-label="Learn"
-                className="gap-1.5 px-3 py-1.5 data-[state=on]:bg-primary data-[state=on]:text-primary-foreground data-[state=on]:shadow-none"
-              >
-                <BookOpen /> <span className="hidden sm:inline">Learn</span>
-              </ToggleGroupItem>
-            </ToggleGroup>
-          </div>
+              <Swords /> <span className="hidden sm:inline">Play</span>
+            </ToggleGroupItem>
+            <ToggleGroupItem
+              value="maker"
+              aria-label="Maker"
+              className="gap-1.5 px-3 py-1.5 data-[state=on]:bg-primary data-[state=on]:text-primary-foreground data-[state=on]:shadow-none"
+            >
+              <Wrench /> <span className="hidden sm:inline">Maker</span>
+            </ToggleGroupItem>
+            <ToggleGroupItem
+              value="rulebook"
+              aria-label="Learn"
+              className="gap-1.5 px-3 py-1.5 data-[state=on]:bg-primary data-[state=on]:text-primary-foreground data-[state=on]:shadow-none"
+            >
+              <BookOpen /> <span className="hidden sm:inline">Learn</span>
+            </ToggleGroupItem>
+          </ToggleGroup>
+        </div>
 
-          <div className="ml-auto flex shrink-0 items-center gap-1 lg:ml-0">
-            <div className="hidden items-center gap-1 lg:flex">
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="sm" className="gap-1.5" aria-label="New variant">
-                    <Plus />
-                    <span className="hidden md:inline">New</span>
-                    <ChevronDown className="opacity-60" />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-56">
-                  <DropdownMenuLabel>New</DropdownMenuLabel>
-                  {BLANK_BOARDS.map(({ size, toast }) => (
-                    <DropdownMenuItem
-                      key={size}
-                      onClick={() => loadTemplate(() => blankVariant(size, size), toast)}
-                    >
-                      <Plus className="text-muted-foreground" />
-                      Blank {size}×{size} board
-                    </DropdownMenuItem>
-                  ))}
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem onClick={() => setLibraryOpen(true)}>
-                    <Library className="text-muted-foreground" />
-                    Save the current variant
-                  </DropdownMenuItem>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem
-                    onClick={() => {
-                      setMakerTab('board')
-                      setView('maker')
-                    }}
-                  >
-                    <Wrench className="text-muted-foreground" />
-                    Open the Maker
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="sm" className="gap-1.5" aria-label="Library">
-                    <Library />
-                    <span className="hidden md:inline">Library</span>
-                    <ChevronDown className="opacity-60" />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-[27rem] p-1.5">
-                  {libraryItems}
-                </DropdownMenuContent>
-              </DropdownMenu>
-              <Button variant="ghost" size="sm" className="gap-1.5" aria-label="Share and import" onClick={() => setShareOpen(true)}>
-                <FileJson />
-                <span className="hidden md:inline">Share</span>
-              </Button>
-            </div>
-
-            <Popover>
-              <PopoverTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-label="Sound settings"
-                  title="Sound settings"
-                >
-                  {soundEnabled ? <Volume2 /> : <VolumeX />}
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent align="end" className="w-72">
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between gap-3">
-                    <div>
-                      <p className="text-sm font-medium">Sounds</p>
-                      <p className="text-muted-foreground text-xs">
-                        {soundEnabled ? 'On' : 'Muted'}
-                      </p>
-                    </div>
-                    <Switch
-                      aria-label="Enable sounds"
-                      checked={soundEnabled}
-                      onCheckedChange={setSoundEnabled}
-                    />
-                  </div>
-                  <Separator />
-                  <div className="space-y-1.5">
-                    <p className="text-sm font-medium">Sound pack</p>
-                    {SOUND_PACKS.map((pack) => (
-                      <button
-                        key={pack.id}
-                        type="button"
-                        onClick={() => {
-                          setSoundPack(pack.id)
-                          playSound('move')
-                        }}
-                        className={cn(
-                          'flex w-full flex-col items-start gap-0.5 rounded-lg border px-2.5 py-2 text-left transition-colors',
-                          soundPack === pack.id
-                            ? 'border-primary bg-primary/10'
-                            : 'hover:bg-muted',
-                        )}
-                      >
-                        <span className="text-sm font-medium">{pack.name}</span>
-                        <span className="text-muted-foreground text-xs">{pack.description}</span>
-                      </button>
-                    ))}
-                    <p className="text-muted-foreground pt-1 text-[11px]">
-                      {findPack(soundPack).credit}
-                    </p>
-                  </div>
-                </div>
-              </PopoverContent>
-            </Popover>
-            <ThemeToggle />
-
+        <div className="ml-auto flex shrink-0 items-center gap-0.5 lg:ml-0 lg:gap-1">
+          <div className="hidden items-center gap-1 lg:flex">
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="icon" className="lg:hidden" aria-label="More actions">
-                  <Menu />
+                <Button variant="ghost" size="sm" className="gap-1.5" aria-label="New variant">
+                  <Plus />
+                  <span className="hidden md:inline">New</span>
+                  <ChevronDown className="opacity-60" />
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-[calc(100vw-1.5rem)] max-w-sm p-1.5">
-                <LibrarySectionLabel>New</LibrarySectionLabel>
+              <DropdownMenuContent align="end" className="w-56">
+                <DropdownMenuLabel>New</DropdownMenuLabel>
                 {BLANK_BOARDS.map(({ size, toast }) => (
                   <DropdownMenuItem
                     key={size}
@@ -390,6 +334,12 @@ export function AppHeader() {
                     Blank {size}×{size} board
                   </DropdownMenuItem>
                 ))}
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={onOpenLibrary}>
+                  <Library className="text-muted-foreground" />
+                  Save the current variant
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
                 <DropdownMenuItem
                   onClick={() => {
                     setMakerTab('board')
@@ -399,21 +349,46 @@ export function AppHeader() {
                   <Wrench className="text-muted-foreground" />
                   Open the Maker
                 </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                {compactLibraryItems}
-                <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={() => setShareOpen(true)}>
-                  <FileJson className="text-muted-foreground" />
-                  Share &amp; import
-                </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
-          </div>
-        </div>
-      </header>
 
-      <LibraryDialog open={libraryOpen} onOpenChange={setLibraryOpen} />
-      <ShareDialog open={shareOpen} onOpenChange={setShareOpen} />
-    </>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="sm" className="gap-1.5" aria-label="Library">
+                  <Library />
+                  <span className="hidden md:inline">Library</span>
+                  <ChevronDown className="opacity-60" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-[27rem] p-1.5">
+                {libraryItems}
+              </DropdownMenuContent>
+            </DropdownMenu>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="gap-1.5"
+              aria-label="Share and import"
+              onClick={onOpenShare}
+            >
+              <FileJson />
+              <span className="hidden md:inline">Share</span>
+            </Button>
+          </div>
+
+          <Button
+            variant="ghost"
+            size="icon"
+            className="lg:hidden"
+            aria-label="Share and import"
+            onClick={onOpenShare}
+          >
+            <FileJson />
+          </Button>
+          <SoundPanel />
+          <ThemeToggle />
+        </div>
+      </div>
+    </header>
   )
 }

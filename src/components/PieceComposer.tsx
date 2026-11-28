@@ -99,7 +99,7 @@ export function PieceComposer({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-3xl">
+      <DialogContent className="min-w-0 max-w-full overflow-x-hidden sm:max-w-3xl">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Layers className="size-4" /> Piece composer
@@ -110,12 +110,11 @@ export function PieceComposer({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="grid gap-4 sm:grid-cols-[auto_1fr]">
+        <div className="grid min-w-0 gap-4 sm:grid-cols-[auto_minmax(0,1fr)]">
           {/* The picture being worked on. */}
-          <div className="space-y-2">
+          <div className="flex items-center justify-center gap-3 sm:flex-col sm:items-start sm:gap-2">
             <div
-              className="flex cursor-grab touch-none items-center justify-center rounded-lg bg-[#ebe9e3] active:cursor-grabbing"
-              style={{ width: PREVIEW, height: PREVIEW }}
+              className="flex size-[156px] cursor-grab touch-none items-center justify-center rounded-lg bg-[#ebe9e3] active:cursor-grabbing sm:size-[190px]"
               onPointerDown={onPointerDown}
               role="presentation"
             >
@@ -125,10 +124,11 @@ export function PieceComposer({
                 width={PREVIEW - 20}
                 height={PREVIEW - 20}
                 draggable={false}
+                className="size-[136px] sm:size-[170px]"
                 style={{ pointerEvents: 'none' }}
               />
             </div>
-            <div className="flex items-center justify-center gap-2">
+            <div className="flex flex-col items-center justify-center gap-2 sm:flex-row sm:self-center">
               <div
                 className="flex items-center justify-center rounded bg-[#ebe9e3]"
                 style={{ width: 44, height: 44 }}
@@ -144,7 +144,7 @@ export function PieceComposer({
             </div>
           </div>
 
-          <div className="space-y-4">
+          <div className="min-w-0 space-y-4">
             {/* The collection of premade pieces. */}
             <div className="space-y-1.5">
               <Label>Collection</Label>
@@ -181,7 +181,7 @@ export function PieceComposer({
                   <div
                     key={`${l.shape}-${i}`}
                     className={cn(
-                      'flex items-center gap-2 rounded-md border px-2 py-1 text-sm',
+                      'flex min-h-11 cursor-pointer items-center gap-2 rounded-md border px-2 py-1 text-sm transition-colors active:bg-accent/80',
                       i === index
                         ? 'border-foreground/40 bg-accent'
                         : 'border-transparent bg-muted/40',
@@ -196,14 +196,13 @@ export function PieceComposer({
                       draggable={false}
                       className="rounded bg-[#ebe9e3]"
                     />
-                    <span className="flex-1">{ART_SHAPE_LABELS[l.shape]}</span>
+                    <span className="min-w-0 flex-1 truncate">{ART_SHAPE_LABELS[l.shape]}</span>
                     {l.crown && (
                       <span className="text-[10px] text-muted-foreground">crown only</span>
                     )}
                     <Button
                       variant="ghost"
                       size="icon"
-                      className="size-6"
                       disabled={layers.length <= 1}
                       onClick={(e) => {
                         e.stopPropagation()
@@ -212,7 +211,8 @@ export function PieceComposer({
                       aria-label={`Remove the ${ART_SHAPE_LABELS[l.shape]}`}
                     >
                       <Trash2 className="size-3.5" />
-                    </Button>                  </div>
+                    </Button>
+                  </div>
                 ))}
               </div>
               <div className="flex flex-wrap gap-1.5 pt-1">
@@ -221,7 +221,7 @@ export function PieceComposer({
                     key={shape}
                     size="sm"
                     variant="outline"
-                    className="h-7 text-xs"
+                    className="h-7 text-xs pointer-coarse:min-h-10"
                     aria-label={`Add a ${ART_SHAPE_LABELS[shape]}`}
                     onClick={() => addLayer(shape)}
                   >
@@ -244,7 +244,7 @@ export function PieceComposer({
                       step={0.5}
                       value={[layer.x]}
                       onValueChange={([v]) => update({ x: v })}
-                      className="flex-1"
+                      className="flex-1 py-3 pointer-coarse:min-h-11"
                     />
                     <span className="w-12 text-right font-mono text-xs">{layer.x}</span>
                   </div>
@@ -256,7 +256,7 @@ export function PieceComposer({
                       step={0.5}
                       value={[layer.y]}
                       onValueChange={([v]) => update({ y: v })}
-                      className="flex-1"
+                      className="flex-1 py-3 pointer-coarse:min-h-11"
                     />
                     <span className="w-12 text-right font-mono text-xs">{layer.y}</span>
                   </div>
@@ -268,7 +268,7 @@ export function PieceComposer({
                       step={0.02}
                       value={[layer.scale]}
                       onValueChange={([v]) => update({ scale: v })}
-                      className="flex-1"
+                      className="flex-1 py-3 pointer-coarse:min-h-11"
                     />
                     <span className="w-12 text-right font-mono text-xs">
                       {Math.round(layer.scale * 100)}%
@@ -294,11 +294,13 @@ export function PieceComposer({
           <p className="text-muted-foreground max-w-sm text-[11px]">
             Chess pieces by Colin M. L. Burnett, shared under CC BY-SA 3.0.
           </p>
-          <div className="flex gap-2">
-            <Button variant="outline" onClick={() => onOpenChange(false)}>
+          <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+            <Button variant="outline" className="w-full sm:w-auto" onClick={() => onOpenChange(false)}>
               Close
             </Button>
-            <Button onClick={() => onOpenChange(false)}>Use this piece</Button>
+            <Button className="w-full sm:w-auto" onClick={() => onOpenChange(false)}>
+              Use this piece
+            </Button>
           </div>
         </DialogFooter>
       </DialogContent>

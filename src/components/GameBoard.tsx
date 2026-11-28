@@ -3,6 +3,7 @@ import { TerrainOverlay } from './TerrainOverlay'
 import { BoardShell, tileBackground } from './BoardShell'
 import { PieceGlyph } from './PieceGlyph'
 import { boardCellSize, useElementWidth } from '@/lib/boardMetrics'
+import { useMediaQuery } from '@/lib/mediaQuery'
 import { EvalBar } from './EvalBar'
 import { MoveAnimationLayer } from './MoveAnimationLayer'
 import { Spin } from './Spin'
@@ -134,11 +135,11 @@ function PromotionPicker({
   const gap = Math.max(2, Math.round(cell * 0.045))
   // Each button is the glyph plus its padding and border; the line adds the
   // gaps, its own padding and its border. The sum keeps the line on the board.
-  const chip = glyph + chipPad * 2 + 2
+  const chip = Math.max(44, glyph + chipPad * 2 + 2)
   const width = options.length * chip + (options.length - 1) * gap + linePad * 2 + 2
   const lift = Math.max(6, Math.round(cell * 0.1))
   // The piece has already walked to the promotion square, so the line opens
-  // above that square.
+  // above that square — or below it on the top rank, where above would clip.
   const dx = flipBoard ? cols - 1 - move.finalTo.x : move.finalTo.x
   const dy = flipBoard ? rows - 1 - move.finalTo.y : move.finalTo.y
   // Keep the line on the board when the piece stands on an edge file.
@@ -166,8 +167,8 @@ function PromotionPicker({
       className="border-border bg-popover text-popover-foreground pointer-events-auto absolute z-30 flex items-center rounded-lg border shadow-lg"
       style={{
         left: center,
-        top: dy * cell - lift,
-        transform: 'translate(-50%, -100%)',
+        top: dy === 0 ? (dy + 1) * cell + lift : dy * cell - lift,
+        transform: dy === 0 ? 'translate(-50%, 0)' : 'translate(-50%, -100%)',
         gap,
         padding: linePad,
       }}
@@ -182,7 +183,7 @@ function PromotionPicker({
             title={type.name}
             onClick={() => onChoose(typeId)}
             className={cn(
-              'grid place-items-center rounded-[3px] border transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring',
+              'grid min-h-[44px] min-w-[44px] place-items-center rounded-[3px] border transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring',
               chipTone,
             )}
             style={{ padding: chipPad }}
@@ -308,20 +309,30 @@ export function GameBoard() {
   const [container, width] = useElementWidth<HTMLDivElement>()
   const { variant, board, pieceTypes, turn } = game
   const { width: cols, height: rows } = variant.board
-  const cell = boardCellSize(width, cols, 64, 24)
+  const isSm = useMediaQuery('(min-width: 640px)')
+  const evalActive =
+    (analysisMode === 'engine' || analysisMode === 'computer') && (!!analysisResult || !!game.winner)
+  const cell = boardCellSize(width, cols, 64, 24, isSm ? (evalActive ? 72 : 44) : 0)
   // The square the keyboard cursor is on. Arrow keys move it, Enter plays.
   const [cursor, setCursor] = useState<{ x: number; y: number } | null>(() => ({
     x: 0,
     y: Math.max(0, rows - 1),
   }))
 
-  const [drag, setDrag] = useState<{ pieceId: string; clientX: number; clientY: number } | null>(null)
+  const [drag, setDrag] = useState<{
+    pieceId: string
+    clientX: number
+    clientY: number
+    pointerType: string
+    target: { dx: number; dy: number } | null
+  } | null>(null)
   const dragRef = useRef<{
     pointerId: number
     grid: HTMLElement
     startX: number
     startY: number
     pieceId: string
+    pointerType: string
     moved: boolean
   } | null>(null)
   const suppressClickUntil = useRef(0)
@@ -340,6 +351,7 @@ export function GameBoard() {
       startX: e.clientX,
       startY: e.clientY,
       pieceId,
+      pointerType: e.pointerType,
       moved: false,
     }
     try {
@@ -357,7 +369,18 @@ export function GameBoard() {
       if (Math.hypot(e.clientX - dragState.startX, e.clientY - dragState.startY) < DRAG_THRESHOLD) return
       dragState.moved = true
     }
-    setDrag({ pieceId: dragState.pieceId, clientX: e.clientX, clientY: e.clientY })
+    const rect = dragState.grid.getBoundingClientRect()
+    const rawX = Math.floor((e.clientX - rect.left) / cell)
+    const rawY = Math.floor((e.clientY - rect.top) / cell)
+    const target =
+      rawX >= 0 && rawY >= 0 && rawX < cols && rawY < rows ? { dx: rawX, dy: rawY } : null
+    setDrag({
+      pieceId: dragState.pieceId,
+      clientX: e.clientX,
+      clientY: e.clientY,
+      pointerType: dragState.pointerType,
+      target,
+    })
   }
 
   const endDrag = (e: ReactPointerEvent<HTMLButtonElement>) => {
@@ -571,8 +594,8 @@ export function GameBoard() {
   }
 
   return (
-    <div ref={container} className="relative flex w-full items-stretch justify-center gap-2">
-      {(analysisMode === 'engine' || analysisMode === 'computer') && (analysisResult || game.winner) && (
+    <div ref={container} className="relative flex w-full flex-col items-center gap-2 sm:flex-row sm:items-stretch sm:justify-center">
+      {evalActive && (
         <EvalBar score={
             game.winner
               ? game.winner === 'draw'
@@ -581,7 +604,9 @@ export function GameBoard() {
                   ? 1000
                   : -1000
               : (analysisResult?.score ?? 0)
-          } />
+          }
+          orientation={isSm ? 'vertical' : 'horizontal'}
+        />
       )}
       <BoardShell
         allowOverflow={variant.pieceTypes.some((p) => (p.lives ?? 1) > 1)}
@@ -589,6 +614,7 @@ export function GameBoard() {
         height={rows}
         cellSize={cell}
         flip={flipBoard}
+        compactCoords={!isSm}
         overlay={
           <>
             {Array.from({ length: rows }, (_, y) => Array.from({ length: cols }, (_, x) => {
@@ -681,6 +707,7 @@ export function GameBoard() {
               : -1
             const inBlast = !!blast && blastDistance <= blast.radius
             const pieceThreat = pieceId && threats ? threats.pieces.get(pieceId) : undefined
+            const isDropTarget = drag?.target?.dx === dx && drag.target.dy === dy
             const covered =
               !!threats && threatSettings.coverage && threats.coverage.has(`${x},${y}`)
 
@@ -709,8 +736,9 @@ export function GameBoard() {
                 onPointerMove={moveDrag}
                 onPointerUp={endDrag}
                 onPointerCancel={cancelDrag}
-                onMouseEnter={() => setHover({ x, y })}
-                onMouseLeave={() => setHover(null)}
+                onPointerEnter={(e) => {
+                  if (e.pointerType === 'mouse') setHover({ x, y })
+                }}
                 onPointerLeave={() => setHover(null)}
                 className={cn(
                   'relative flex cursor-pointer items-center justify-center p-0 transition-[filter] outline-none touch-none',
@@ -781,6 +809,9 @@ export function GameBoard() {
                   <span className="pointer-events-none absolute inset-[10%] z-20 rounded-sm border-2 border-amber-300/75" />
                 )}
                 {inCheck && <span className="absolute inset-0 z-20 ring-2 ring-inset ring-rose-500" />}
+                {isDropTarget && (
+                  <span className="pointer-events-none absolute inset-0 z-30 ring-2 ring-inset ring-primary/90" />
+                )}
               </button>
             )
           }),
@@ -793,7 +824,10 @@ export function GameBoard() {
         if (!inst || !type) return null
         return (
           <div
-            className="pointer-events-none fixed z-[60] -translate-x-1/2 -translate-y-1/2"
+            className={cn(
+              'pointer-events-none fixed z-[60] -translate-x-1/2',
+              drag.pointerType === 'touch' ? '-translate-y-[125%]' : '-translate-y-1/2',
+            )}
             style={{ left: drag.clientX, top: drag.clientY }}
           >
             <span className="piece-dragging inline-flex drop-shadow-2xl">

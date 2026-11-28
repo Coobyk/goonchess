@@ -12,10 +12,12 @@ import { mateIn } from '@/engine/ai/score'
 export function EvalBar({
   score,
   className,
+  orientation = 'vertical',
 }: {
   /** The score in centipawns, from the first army's point of view. */
   score: number
   className?: string
+  orientation?: 'vertical' | 'horizontal'
 }) {
   const inMoves = mateIn(score)
   // A pawn is a long way; anything past that is mate.
@@ -24,6 +26,28 @@ export function EvalBar({
   const share = 50 + clamped * 5
   const label =
     inMoves !== null ? `M${inMoves}` : `${score >= 0 ? '+' : '−'}${Math.abs(clamped).toFixed(1)}`
+
+  if (orientation === 'horizontal') {
+    return (
+      <div
+        className={cn(
+          'relative h-5 w-full shrink-0 overflow-hidden rounded-sm border bg-zinc-800',
+          className,
+        )}
+        title={`${label} for the first army`}
+        aria-label={`The position stands at ${label}`}
+      >
+        {/* The first army's share, filled from the left. */}
+        <div
+          className="absolute inset-y-0 left-0 bg-zinc-100 transition-[width] duration-500"
+          style={{ width: `${share}%` }}
+        />
+        <span className="absolute inset-0 grid place-items-center text-center font-mono text-[10px] leading-none font-semibold tabular-nums mix-blend-difference text-white">
+          {label}
+        </span>
+      </div>
+    )
+  }
 
   return (
     <div

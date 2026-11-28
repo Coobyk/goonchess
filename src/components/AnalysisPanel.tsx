@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { BrainCircuit, LineChart, Loader2, ShieldAlert } from 'lucide-react'
 import { useAppStore, selectLatestGame } from '@/store/useAppStore'
 import { useBotWorker, type BotResult } from '@/lib/bot'
@@ -8,10 +8,33 @@ import { threatSummary, threatsFor } from '@/engine/threats'
 import { AnalysisGraph } from './AnalysisGraph'
 import { Button } from './ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from './ui/card'
-import { Label } from './ui/label'
 import { Separator } from './ui/separator'
 import { Switch } from './ui/switch'
 import { ToggleGroup, ToggleGroupItem } from './ui/toggle-group'
+
+
+/** A settings row whose whole width is the tap target, not only the switch. */
+function SwitchRow({
+  id,
+  label,
+  checked,
+  onCheckedChange,
+}: {
+  id: string
+  label: ReactNode
+  checked: boolean
+  onCheckedChange: (checked: boolean) => void
+}) {
+  return (
+    <label
+      htmlFor={id}
+      className="-mx-1 flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-md px-1 active:bg-accent/60 pointer-fine:min-h-8"
+    >
+      <span className="min-w-0 flex-1 text-xs">{label}</span>
+      <Switch id={id} checked={checked} onCheckedChange={onCheckedChange} />
+    </label>
+  )
+}
 
 /**
  * The analysis panel.
@@ -56,6 +79,7 @@ export function AnalysisPanel() {
   // The live analysis of the position on the board.
   useEffect(() => {
     if (mode !== 'engine' || game.winner) {
+      // oxlint-disable-next-line set-state-in-effect -- leaving engine mode clears the worker-backed result.
       setResult(null)
       setBusy(false)
       setAnalysisResult(null)
@@ -166,14 +190,12 @@ export function AnalysisPanel() {
                         for {variant.teams.find((t) => t.id === firstTeam?.id)?.name ?? 'the first army'}
                       </span>
                     </div>
-                    <div className="flex items-center justify-between gap-3">
-                      <Label className="text-xs">Best-move arrow</Label>
-                      <Switch
-                        aria-label="Show best-move arrow"
-                        checked={analysis.showArrow}
-                        onCheckedChange={(showArrow) => setAnalysis({ showArrow })}
-                      />
-                    </div>
+                    <SwitchRow
+                      id="analysis-best-arrow"
+                      label="Best-move arrow"
+                      checked={analysis.showArrow}
+                      onCheckedChange={(showArrow) => setAnalysis({ showArrow })}
+                    />
                     <div className="flex items-center justify-between gap-2">
                   {analysis.showLine ? (
                     <p className="text-muted-foreground font-mono text-[11px] leading-relaxed">
@@ -185,7 +207,7 @@ export function AnalysisPanel() {
                   <Button
                     variant="ghost"
                     size="sm"
-                    className="h-6 px-2 text-[11px]"
+                    className="min-h-6 px-2 text-[11px] pointer-coarse:min-h-11"
                     onClick={() => setAnalysis({ showLine: !analysis.showLine })}
                   >
                     {analysis.showLine ? 'Hide the line' : 'Show the line'}
@@ -234,16 +256,16 @@ export function AnalysisPanel() {
 
         {/* The threat visualiser. */}
         <div className="space-y-2">
-          <div className="flex items-center justify-between gap-3">
-            <span className="flex items-center gap-2 text-sm">
-              <ShieldAlert className="text-muted-foreground size-4" /> Threats
-            </span>
-            <Switch
-              aria-label="Show threats"
-              checked={threatSettings.show}
-              onCheckedChange={(show) => setThreats({ show })}
-            />
-          </div>
+          <SwitchRow
+            id="analysis-threats"
+            label={
+              <span className="flex items-center gap-2 text-sm">
+                <ShieldAlert className="text-muted-foreground size-4" /> Threats
+              </span>
+            }
+            checked={threatSettings.show}
+            onCheckedChange={(show) => setThreats({ show })}
+          />
           {threatSettings.show && (
             <div className="space-y-2">
               <div className="flex items-center justify-between gap-3 text-xs">
@@ -253,38 +275,30 @@ export function AnalysisPanel() {
                   {summary ? ` · ${summary.hanging} hanging` : ''}
                 </span>
               </div>
-              <div className="flex items-center justify-between gap-3">
-                <Label className="text-xs">Threat arrows</Label>
-                <Switch
-                  aria-label="Show threat arrows"
-                  checked={threatSettings.arrows}
-                  onCheckedChange={(arrows) => setThreats({ arrows })}
-                />
-              </div>
-              <div className="flex items-center justify-between gap-3">
-                <Label className="text-xs">Attacked squares</Label>
-                <Switch
-                  aria-label="Show attacked squares"
-                  checked={threatSettings.coverage}
-                  onCheckedChange={(coverage) => setThreats({ coverage })}
-                />
-              </div>
-              <div className="flex items-center justify-between gap-3">
-                <Label className="text-xs">Hanging pieces</Label>
-                <Switch
-                  aria-label="Show hanging pieces"
-                  checked={threatSettings.hanging}
-                  onCheckedChange={(hanging) => setThreats({ hanging })}
-                />
-              </div>
-              <div className="flex items-center justify-between gap-3">
-                <Label className="text-xs">Defended pieces</Label>
-                <Switch
-                  aria-label="Show defended pieces"
-                  checked={threatSettings.defended}
-                  onCheckedChange={(defended) => setThreats({ defended })}
-                />
-              </div>
+              <SwitchRow
+                id="analysis-threat-arrows"
+                label="Threat arrows"
+                checked={threatSettings.arrows}
+                onCheckedChange={(arrows) => setThreats({ arrows })}
+              />
+              <SwitchRow
+                id="analysis-attacked-squares"
+                label="Attacked squares"
+                checked={threatSettings.coverage}
+                onCheckedChange={(coverage) => setThreats({ coverage })}
+              />
+              <SwitchRow
+                id="analysis-hanging-pieces"
+                label="Hanging pieces"
+                checked={threatSettings.hanging}
+                onCheckedChange={(hanging) => setThreats({ hanging })}
+              />
+              <SwitchRow
+                id="analysis-defended-pieces"
+                label="Defended pieces"
+                checked={threatSettings.defended}
+                onCheckedChange={(defended) => setThreats({ defended })}
+              />
               <div className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
                 {threatSettings.arrows && (
                   <span className="flex items-center gap-1.5">

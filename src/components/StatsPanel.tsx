@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { BarChart3, Flame } from 'lucide-react'
 import { useAppStore, selectViewerSeat } from '@/store/useAppStore'
@@ -50,7 +50,7 @@ export function StatsPanel() {
   const viewerSeat = useAppStore(selectViewerSeat)
   const [stats, setStats] = useState<Stats>(() => loadStats())
   const [streak, setStreak] = useState<PlayStreak>(() => loadStreak())
-  const [recorded, setRecorded] = useState<string | null>(null)
+  const recorded = useRef<string | null>(null)
   const today = useToday()
 
   // Note the result once the game is over. A finished game — win, loss or
@@ -58,8 +58,8 @@ export function StatsPanel() {
   useEffect(() => {
     if (!game.winner) return
     const key = `${variant.id}:${game.moveHistory.length}:${game.winner}`
-    if (recorded === key) return
-    setRecorded(key)
+    if (recorded.current === key) return
+    recorded.current = key
     // Games the viewer only watched — a spectated room, or bots playing each
     // other — record nothing: there is no "you" in them.
     if (viewerSeat === null && (online || useAppStore.getState().bot.mode === 'all')) return
@@ -70,6 +70,7 @@ export function StatsPanel() {
       game.winner === 'draw' ? ('draw' as const) : game.winner === you ? ('win' as const) : ('loss' as const)
     const next = recordResult(loadStats(), variant.id, result)
     saveStats(next)
+    // oxlint-disable-next-line set-state-in-effect -- the finished game is external data written before refreshing its view.
     setStats(next)
     const finishedToday = dayKey(new Date())
     const nextStreak = recordPlayDay(loadStreak(), finishedToday)
@@ -87,7 +88,7 @@ export function StatsPanel() {
         })
       }
     }
-  }, [game, variant, online, viewerSeat, recorded, streak])
+  }, [game, variant, online, viewerSeat, streak])
 
   const row = stats[variant.id]
   const others = Object.entries(stats).filter(([id]) => id !== variant.id)
@@ -100,7 +101,7 @@ export function StatsPanel() {
           <BarChart3 className="text-muted-foreground size-4" /> Games played
         </CardTitle>
       </CardHeader>
-      <CardContent className="space-y-2 px-4 text-sm">
+      <CardContent className="min-w-0 space-y-2 px-4 text-sm">
         {!row && others.length === 0 && (
           <p className="text-muted-foreground text-xs">
             No finished games yet. The tally is kept in this browser only.
@@ -109,7 +110,7 @@ export function StatsPanel() {
         {row && (
           <div className="space-y-1">
             <p className="text-sm font-medium">{variant.name}</p>
-            <p className="text-muted-foreground font-mono text-xs">
+            <p className="text-muted-foreground font-mono text-xs leading-relaxed break-words">
               {row.games} played · {row.wins} won · {row.losses} lost · {row.draws} drawn
             </p>
           </div>
@@ -117,7 +118,7 @@ export function StatsPanel() {
         {others.length > 0 && (
           <div className="space-y-1 border-t pt-2">
             {others.slice(0, 4).map(([id, value]) => (
-              <p key={id} className="text-muted-foreground font-mono text-[11px]">
+              <p key={id} className="text-muted-foreground font-mono text-[11px] leading-relaxed break-words">
                 {id}: {value.games} played · {value.wins} won
               </p>
             ))}

@@ -1,4 +1,4 @@
-import { RotateCcw } from 'lucide-react'
+import { Minus, Plus, RotateCcw } from 'lucide-react'
 import { DEFAULT_POINT_TARGET } from '@/engine/types'
 import { useAppStore } from '@/store/useAppStore'
 import { Badge } from './ui/badge'
@@ -9,6 +9,7 @@ import { Input } from './ui/input'
 import { Label } from './ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select'
 import { Separator } from './ui/separator'
+import { cn } from '@/lib/utils'
 
 const WIN_CONDITIONS: { kind: 'checkmate' | 'kingCapture' | 'elimination' | 'points'; label: string; hint: string }[] = [
   { kind: 'checkmate', label: 'Checkmate', hint: 'Win by trapping the opponent royal with no legal moves.' },
@@ -26,6 +27,11 @@ export function RulesTab() {
   const resetGame = useAppStore((s) => s.resetGame)
 
   const points = variant.winConditions.find((w) => w.kind === 'points')
+  const pointTarget = Math.max(1, points?.threshold ?? DEFAULT_POINT_TARGET)
+  const setClampedPointTarget = (n: number) => {
+    if (!Number.isFinite(n)) return
+    setPointThreshold(Math.max(1, Math.round(n)))
+  }
 
   return (
     <div className="space-y-4">
@@ -61,34 +67,36 @@ export function RulesTab() {
         </CardHeader>
         <CardContent className="space-y-4">
           {variant.teams.map((team) => (
-            <div key={team.id} className="grid gap-3 sm:grid-cols-[1fr_auto_auto]">
-              <div className="space-y-1.5">
+            <div key={team.id} className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
+              <div className="min-w-0 space-y-1.5">
                 <Label>Name</Label>
                 <Input value={team.name} onChange={(e) => updateTeam(team.id, { name: e.target.value })} />
               </div>
-              <div className="space-y-1.5">
-                <Label>Color</Label>
-                <input
-                  type="color"
-                  value={team.color}
-                  onChange={(e) => updateTeam(team.id, { color: e.target.value })}
-                  className="h-9 w-16 cursor-pointer rounded-md border bg-transparent"
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label>Advances</Label>
-                <Select
-                  value={team.forward}
-                  onValueChange={(v) => updateTeam(team.id, { forward: v as 'up' | 'down' })}
-                >
-                  <SelectTrigger className="w-32">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="up">Up</SelectItem>
-                    <SelectItem value="down">Down</SelectItem>
-                  </SelectContent>
-                </Select>
+              <div className="grid grid-cols-2 gap-3 sm:contents">
+                <div className="min-w-0 space-y-1.5">
+                  <Label>Color</Label>
+                  <input
+                    type="color"
+                    value={team.color}
+                    onChange={(e) => updateTeam(team.id, { color: e.target.value })}
+                    className="h-11 w-full cursor-pointer rounded-md border bg-transparent sm:w-16"
+                  />
+                </div>
+                <div className="min-w-0 space-y-1.5">
+                  <Label>Advances</Label>
+                  <Select
+                    value={team.forward}
+                    onValueChange={(v) => updateTeam(team.id, { forward: v as 'up' | 'down' })}
+                  >
+                    <SelectTrigger className="w-full sm:w-32">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="up">Up</SelectItem>
+                      <SelectItem value="down">Down</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
               </div>
             </div>
           ))}
@@ -106,7 +114,10 @@ export function RulesTab() {
             return (
               <label
                 key={wc.kind}
-                className="flex cursor-pointer items-start gap-3 rounded-lg border p-3"
+                className={cn(
+                  'flex min-h-12 w-full cursor-pointer items-center gap-3 rounded-lg border p-3 transition-colors active:bg-accent/50',
+                  checked && 'border-ring bg-accent/40',
+                )}
               >
                 <Checkbox checked={checked} onCheckedChange={() => toggleWinCondition(wc.kind)} />
                 <span className="space-y-0.5">
@@ -117,16 +128,38 @@ export function RulesTab() {
             )
           })}
           {points && (
-            <div className="flex items-center gap-3 rounded-lg border p-3">
-              <Label htmlFor="points-threshold">Points to win</Label>
-              <Input
-                id="points-threshold"
-                type="number"
-                min={1}
-                className="w-24"
-                value={points.threshold ?? DEFAULT_POINT_TARGET}
-                onChange={(e) => setPointThreshold(Number(e.target.value))}
-              />
+            <div className="flex flex-wrap items-center gap-3 rounded-lg border p-3">
+              <Label htmlFor="points-threshold" className="flex-1">Points to win</Label>
+              <div className="flex items-center gap-2 max-sm:w-full">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon"
+                  aria-label="Decrease points to win"
+                  disabled={pointTarget <= 1}
+                  onClick={() => setClampedPointTarget(pointTarget - 1)}
+                >
+                  <Minus />
+                </Button>
+                <Input
+                  id="points-threshold"
+                  type="number"
+                  inputMode="numeric"
+                  min={1}
+                  className="w-20 flex-1 text-center"
+                  value={pointTarget}
+                  onChange={(e) => setClampedPointTarget(Number(e.target.value))}
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon"
+                  aria-label="Increase points to win"
+                  onClick={() => setClampedPointTarget(pointTarget + 1)}
+                >
+                  <Plus />
+                </Button>
+              </div>
             </div>
           )}
         </CardContent>
@@ -146,7 +179,7 @@ export function RulesTab() {
             </Badge>
           </div>
           <Separator />
-          <Button size="sm" variant="outline" onClick={resetGame}>
+          <Button size="sm" variant="outline" className="w-full sm:w-auto" onClick={resetGame}>
             <RotateCcw /> Restart game from this setup
           </Button>
         </CardContent>

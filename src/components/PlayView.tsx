@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react"
 import { toast } from 'sonner'
-import { Bot, ClipboardCopy, Download, FileText, Film, ImageIcon, Loader2, RotateCcw, Undo2, Trophy, FlipHorizontal2, Timer } from 'lucide-react'
+import { Bot, ChevronLeft, ChevronRight, ClipboardCopy, Download, FileText, Film, ImageIcon, Loader2, RotateCcw, Undo2, Trophy, FlipHorizontal2, Timer } from 'lucide-react'
 import { GameBoard } from './GameBoard'
 import { AnalysisPanel } from './AnalysisPanel'
 import { LiveAnnouncer } from './LiveAnnouncer'
@@ -15,7 +15,7 @@ import { Card, CardContent, CardHeader, CardTitle } from './ui/card'
 import { Separator } from './ui/separator'
 import { Alert, AlertDescription, AlertTitle } from './ui/alert'
 import { Label } from './ui/label'
-import { Popover, PopoverContent, PopoverTrigger } from './ui/popover'
+import { ResponsivePanel } from './ui/bottom-sheet'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from './ui/dialog'
 import { Textarea } from './ui/textarea'
 import { ToggleGroup, ToggleGroupItem } from './ui/toggle-group'
@@ -33,6 +33,8 @@ import { toPgn } from '@/lib/pgn'
 import { downloadBlob, fileNameFor, positionName, renderBoardImage } from '@/lib/image'
 import { playSound } from '@/lib/sound'
 import { isPocketSquare, type GameState, type TeamConfig, type Variant } from '@/engine/types'
+
+const ACTION_BUTTON_CLASS = 'h-11 min-h-11 w-full flex-col gap-0.5 px-1 text-[10px] md:h-8 md:min-h-8 md:w-auto md:flex-row md:gap-1.5 md:px-2.5 md:text-xs'
 
 const STATUS_TEXT: Partial<Record<GameState['status'], string>> = {
   checkmate: 'Checkmate',
@@ -90,22 +92,26 @@ function TeamPlate({
   return (
     <div
       className={cn(
-        'flex w-full max-w-xl items-center gap-3 rounded-lg border px-3 py-2',
-        game.turn === team.id && !game.winner ? 'border-foreground bg-secondary' : 'bg-card',
+        'flex w-full max-w-xl items-center gap-2 rounded-lg border px-2.5 py-1.5 sm:gap-3 sm:px-3 sm:py-2',
+        game.turn === team.id && !game.winner
+          ? 'border-foreground bg-secondary ring-1 ring-foreground/15'
+          : 'bg-card',
       )}
     >
       <span
         className="size-2.5 rounded-full ring-1 ring-black/20"
         style={{ backgroundColor: team.color }}
       />
-      <span className="text-sm font-medium">{team.name}</span>
+      <span className="min-w-0 truncate text-sm font-medium">{team.name}</span>
       {threeCheck && (
         <span className="text-muted-foreground text-xs tabular-nums" title="Checks given">
           {game.checks?.[team.id] ?? 0}/3 checks
         </span>
       )}
-      <ClockFor team={team.id} />
-      <div className="flex flex-1 flex-wrap items-center justify-end gap-0">
+      <span className="shrink-0 font-semibold [&>span]:text-sm sm:[&>span]:text-base">
+        <ClockFor team={team.id} />
+      </span>
+      <div className="scrollbar-none flex min-w-0 flex-1 items-center justify-end gap-1 overflow-x-auto">
         {crazyhouse ? (
           pocket.length === 0 ? (
             <span className="text-muted-foreground text-xs">Pocket empty</span>
@@ -124,7 +130,7 @@ function TeamPlate({
                   onClick={() => selectPocket(typeId)}
                   disabled={!canDrop}
                   className={cn(
-                    'flex items-center gap-0.5 rounded-md border px-1 py-0.5 transition-colors',
+                    'flex min-h-10 min-w-10 items-center justify-center gap-0.5 rounded-md border px-2 py-1 transition-colors pointer-coarse:min-h-11 pointer-coarse:min-w-11',
                     held ? 'border-foreground bg-secondary' : 'border-transparent hover:bg-muted',
                     !canDrop && 'opacity-60',
                   )}
@@ -223,7 +229,7 @@ function MoveHistoryCard() {
       </CardHeader>
       <CardContent className="px-4">
         <Separator className="mb-2" />
-        <div ref={moveHistoryRef} className="h-48 overflow-y-auto pr-2">
+        <div ref={moveHistoryRef} className="scroll-region h-48 overflow-y-auto pr-1">
           {fullMoves.length === 0 ? (
             <p className="text-xs text-muted-foreground">No moves yet.</p>
           ) : (
@@ -233,7 +239,7 @@ function MoveHistoryCard() {
                   type="button"
                   onClick={() => jumpToPly(0)}
                   className={cn(
-                    'flex w-full items-baseline gap-2 rounded px-1 py-0.5 text-left font-mono text-[11px] transition-colors hover:bg-accent',
+                    'flex min-h-10 w-full items-baseline gap-2 rounded px-2.5 py-2 text-left font-mono text-xs transition-colors hover:bg-accent',
                     currentPly === 0 && 'bg-accent',
                   )}
                 >
@@ -252,7 +258,7 @@ function MoveHistoryCard() {
                       onClick={() => jumpToPly(ply)}
                       title="Go to this position"
                       className={cn(
-                        'flex w-full items-baseline gap-2 rounded px-1 py-0.5 text-left font-mono text-[11px] transition-colors hover:bg-accent',
+                        'flex min-h-10 w-full items-baseline gap-2 rounded px-2.5 py-2 text-left font-mono text-xs transition-colors hover:bg-accent',
                         current && 'bg-accent',
                         i % 2 === 0 ? 'dark:bg-white/5' : 'bg-black/5 dark:bg-transparent',
                       )}
@@ -271,6 +277,95 @@ function MoveHistoryCard() {
         </div>
       </CardContent>
     </Card>
+  )
+}
+
+
+/** A one-row move strip for phones: step with the arrows or tap a move chip. */
+function MoveTicker() {
+  const game = useAppStore((s) => s.game)
+  const undoStack = useAppStore((s) => s.undoStack)
+  const jumpToPly = useAppStore((s) => s.jumpToPly)
+  const fullMoves = undoStack[undoStack.length - 1]?.moveHistory ?? game.moveHistory
+  const currentPly = game.moveHistory.length
+  const stripRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    const strip = stripRef.current
+    const chip = strip?.querySelector<HTMLElement>('[data-current="true"]')
+    if (!strip || !chip) return
+    strip.scrollTo({
+      left: chip.offsetLeft - strip.clientWidth / 2 + chip.clientWidth / 2,
+      behavior: 'smooth',
+    })
+  }, [currentPly, fullMoves.length])
+
+  return (
+    <div className="flex w-full max-w-xl items-center gap-2 lg:hidden" aria-label="Move navigation">
+      <Button
+        type="button"
+        variant="outline"
+        size="icon"
+        className="size-11 shrink-0"
+        aria-label="Previous move"
+        disabled={currentPly === 0}
+        onClick={() => jumpToPly(currentPly - 1)}
+      >
+        <ChevronLeft />
+      </Button>
+      <div
+        ref={stripRef}
+        className="scroll-region scrollbar-none flex min-w-0 flex-1 items-center gap-1 overflow-x-auto rounded-xl border bg-card px-1.5 py-1"
+      >
+        {fullMoves.length === 0 ? (
+          <span className="text-muted-foreground flex min-h-10 items-center px-2 text-xs">No moves yet.</span>
+        ) : (
+          <>
+            <button
+              type="button"
+              data-current={currentPly === 0}
+              onClick={() => jumpToPly(0)}
+              className={cn(
+                'min-h-10 shrink-0 rounded-md px-2.5 font-mono text-xs transition-colors hover:bg-accent',
+                currentPly === 0 ? 'bg-accent font-semibold' : 'text-muted-foreground',
+              )}
+            >
+              Start
+            </button>
+            {fullMoves.map((rec, index) => {
+              const ply = index + 1
+              const current = ply === currentPly
+              return (
+                <button
+                  key={index}
+                  type="button"
+                  data-current={current}
+                  title={`Go to move ${ply}: ${rec.notation}`}
+                  onClick={() => jumpToPly(ply)}
+                  className={cn(
+                    'min-h-10 shrink-0 rounded-md px-2.5 font-mono text-xs transition-colors hover:bg-accent',
+                    current ? 'bg-accent font-semibold' : 'text-muted-foreground',
+                  )}
+                >
+                  {rec.notation}
+                </button>
+              )
+            })}
+          </>
+        )}
+      </div>
+      <Button
+        type="button"
+        variant="outline"
+        size="icon"
+        className="size-11 shrink-0"
+        aria-label="Next move"
+        disabled={currentPly >= fullMoves.length}
+        onClick={() => jumpToPly(currentPly + 1)}
+      >
+        <ChevronRight />
+      </Button>
+    </div>
   )
 }
 
@@ -307,6 +402,7 @@ export function PlayView() {
   const clock = useAppStore((s) => s.clock)
   const setClock = useAppStore((s) => s.setClock)
   const botThinking = useAppStore((s) => s.botThinking)
+  const opponentOpen = useAppStore((s) => s.opponentOpen)
   const setOpponentOpen = useAppStore((s) => s.setOpponentOpen)
   const undoStack = useAppStore((s) => s.undoStack)
   const soundPack = useAppStore((s) => s.soundPack)
@@ -338,7 +434,7 @@ export function PlayView() {
   const wide = useMediaQuery('(min-width: 1024px)')
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-6">
       <WinConfetti />
       <BotPlayer />
       <ClockTicker />
@@ -364,11 +460,11 @@ export function PlayView() {
               id="export-pgn"
               readOnly
               value={pgnExport?.text ?? ''}
-              className="h-64 max-h-[40vh] min-h-24 field-sizing-fixed font-mono text-xs"
+              className="h-64 max-h-[34dvh] min-h-24 field-sizing-fixed font-mono text-xs"
             />
             <div className="flex flex-wrap gap-2">
               <Button
-                className="min-h-11"
+                className="min-h-11 w-full sm:w-auto"
                 onClick={async () => {
                   if (!pgnExport) return
                   await copyText(pgnExport.text, 'PGN')
@@ -378,7 +474,7 @@ export function PlayView() {
               </Button>
               <Button
                 variant="outline"
-                className="min-h-11"
+                className="min-h-11 w-full sm:w-auto"
                 onClick={() => {
                   if (!pgnExport) return
                   downloadBlob(
@@ -394,7 +490,7 @@ export function PlayView() {
           </div>
         </DialogContent>
       </Dialog>
-      <div className="flex flex-col items-center gap-4">
+      <div className="flex min-w-0 flex-col items-center gap-2.5 lg:gap-4">
         <OnlineBar />
         {game.winner && (
           <Alert className="w-full max-w-xl">
@@ -433,7 +529,9 @@ export function PlayView() {
           pocketPick={pocketPick}
           dark={theme === 'dark'}
         />
-        <GameBoard />
+        <div className="max-sm:-mx-4 max-sm:w-[calc(100%+2rem)] sm:w-full">
+          <GameBoard />
+        </div>
         <TeamPlate
           team={variant.teams[bottomTeamIndex]}
           other={variant.teams[topTeamIndex]}
@@ -444,22 +542,25 @@ export function PlayView() {
           pocketPick={pocketPick}
           dark={theme === 'dark'}
         />
-        <div className="flex flex-wrap items-center justify-center gap-2">
+        <MoveTicker />
+        <div className={cn('w-full max-w-xl gap-2 md:flex md:w-auto md:flex-wrap md:items-center md:justify-center', online ? 'flex' : 'grid grid-cols-6')}>
           {!online && (
             <>
-              <Button variant="outline" size="sm" onClick={resetGame}>
+              <Button variant="outline" size="sm" className={cn('order-2 md:order-none', ACTION_BUTTON_CLASS)} onClick={resetGame}>
                 <RotateCcw /> Restart
               </Button>
-              <Button variant="outline" size="sm" onClick={undo} disabled={!canUndo}>
+              <Button variant="outline" size="sm" className={cn('order-1 md:order-none', ACTION_BUTTON_CLASS)} onClick={undo} disabled={!canUndo}>
                 <Undo2 /> Undo
               </Button>
             </>
           )}
 
           {!online && (
-          <Popover onOpenChange={setOpponentOpen}>
-            <PopoverTrigger asChild>
-              <Button variant={bot.mode === 'off' ? 'outline' : 'secondary'} size="sm">
+          <ResponsivePanel
+              open={opponentOpen}
+              onOpenChange={setOpponentOpen}
+              trigger={
+                <Button variant={bot.mode === 'off' ? 'outline' : 'secondary'} size="sm" className={cn('order-3 md:order-none', ACTION_BUTTON_CLASS)}>
                 {botThinking ? (
                   <Loader2 className="animate-spin" />
                 ) : (
@@ -473,8 +574,11 @@ export function PlayView() {
                         : `Bot · ${variant.teams.find((t) => t.id === bot.side)?.name ?? ''}`
                       : 'Opponent'}
               </Button>
-            </PopoverTrigger>
-            <PopoverContent className="w-80" align="center">
+              }
+              title="Opponent"
+              description="Choose whether you play a friend, one bot, or watch bots play."
+              popoverClassName="w-80"
+            >
               <div className="space-y-4">
                 <div className="space-y-2">
                   <Label className="text-sm">Opponent</Label>
@@ -610,19 +714,20 @@ export function PlayView() {
                     : "The bot plays with Goonchess's own rules engine, so it works in every variant — custom pieces, portals, blasts and all."}
                 </p>
               </div>
-            </PopoverContent>
-          </Popover>
+          </ResponsivePanel>
           )}
 
-          <Popover open={exportOpen} onOpenChange={setExportOpen}>
-            <PopoverTrigger asChild>
-              <Button ref={exportTriggerRef} variant="outline" size="sm">
+          <ResponsivePanel
+              open={exportOpen}
+              onOpenChange={setExportOpen}
+              trigger={
+                <Button ref={exportTriggerRef} variant="outline" size="sm" className={cn('order-6 md:order-none', ACTION_BUTTON_CLASS)}>
                 <Download /> Export
               </Button>
-            </PopoverTrigger>
-            <PopoverContent
-              className="w-72"
-              align="center"
+              }
+              title="Export"
+              description="Save or copy this position and game."
+              popoverClassName="w-72"
               onCloseAutoFocus={(event) => {
                 if (pgnExport) event.preventDefault()
               }}
@@ -712,17 +817,19 @@ export function PlayView() {
                   <ClipboardCopy /> Copy position as FEN
                 </Button>
               </div>
-            </PopoverContent>
-          </Popover>
+          </ResponsivePanel>
 
           {!online && (
-          <Popover>
-            <PopoverTrigger asChild>
-              <Button variant={clockIsOn(clock) ? 'secondary' : 'outline'} size="sm">
+          <ResponsivePanel
+              trigger={
+                <Button variant={clockIsOn(clock) ? 'secondary' : 'outline'} size="sm" className={cn('order-4 md:order-none', ACTION_BUTTON_CLASS)}>
                 <Timer /> Clock
               </Button>
-            </PopoverTrigger>
-            <PopoverContent className="w-80" align="center">
+              }
+              title="Clock"
+              description="Minutes per side, with seconds added after every move."
+              popoverClassName="w-80"
+            >
               <div className="space-y-3">
                 <div>
                   <p className="text-sm font-medium">Time control</p>
@@ -751,17 +858,19 @@ export function PlayView() {
                   Changing the time control restarts the clock.
                 </p>
               </div>
-            </PopoverContent>
-          </Popover>
+          </ResponsivePanel>
           )}
 
-          <Popover>
-            <PopoverTrigger asChild>
-              <Button variant={turnView !== 'off' ? 'secondary' : 'outline'} size="sm">
+          <ResponsivePanel
+              trigger={
+                <Button variant={turnView !== 'off' ? 'secondary' : 'outline'} size="sm" className={cn('order-5 md:order-none', ACTION_BUTTON_CLASS)}>
                 <FlipHorizontal2 /> Turn view
               </Button>
-            </PopoverTrigger>
-            <PopoverContent className="w-80" align="center">
+              }
+              title="Turn view"
+              description="For two players sharing one screen."
+              popoverClassName="w-80"
+            >
               <div className="space-y-3">
                 <div>
                   <p className="text-sm font-medium">Turn view</p>
@@ -794,12 +903,11 @@ export function PlayView() {
                   handy when the opponent sits across an iPad.
                 </p>
               </div>
-            </PopoverContent>
-          </Popover>
+          </ResponsivePanel>
         </div>
       </div>
 
-      <aside className="flex flex-col gap-4">
+      <aside className="flex min-w-0 flex-col gap-3 lg:gap-4">
         <LiveAnnouncer />
         {wide ? (
           <>
