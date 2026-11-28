@@ -3,6 +3,7 @@ import * as DialogPrimitive from '@radix-ui/react-dialog'
 import { XIcon } from 'lucide-react'
 import { Popover, PopoverContent, PopoverTrigger } from './popover'
 import { useMediaQuery } from '@/lib/mediaQuery'
+import { useSwipeToDismiss } from '@/lib/useSwipeToDismiss'
 import { cn } from '@/lib/utils'
 
 interface SheetDragContextValue {
@@ -65,90 +66,40 @@ function BottomSheetContent({
   showCloseButton?: boolean
 }) {
   const ctx = React.useContext(SheetDragContext)
-  const panelRef = React.useRef<HTMLDivElement>(null)
-  const dragRef = React.useRef<{
-    pointerId: number
-    startY: number
-    lastY: number
-    lastTime: number
-    velocity: number
-  } | null>(null)
-  const [dragY, setDragY] = React.useState(0)
-  const [dragging, setDragging] = React.useState(false)
-  const [sheetHeight, setSheetHeight] = React.useState(360)
+  const [panelEl, setPanelEl] = React.useState<HTMLDivElement | null>(null)
+  const [overlayEl, setOverlayEl] = React.useState<HTMLDivElement | null>(null)
 
-  const onHandlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (e.button !== 0 || !e.isPrimary) return
-    e.currentTarget.setPointerCapture(e.pointerId)
-    setSheetHeight(Math.max(240, panelRef.current?.getBoundingClientRect().height ?? 360))
-    dragRef.current = {
-      pointerId: e.pointerId,
-      startY: e.clientY,
-      lastY: e.clientY,
-      lastTime: performance.now(),
-      velocity: 0,
-    }
-    setDragging(true)
-  }
-
-  const onHandlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    const state = dragRef.current
-    if (!state || state.pointerId !== e.pointerId) return
-    const now = performance.now()
-    const dt = Math.max(1, now - state.lastTime)
-    state.velocity = (e.clientY - state.lastY) / dt
-    state.lastY = e.clientY
-    state.lastTime = now
-    const delta = Math.max(0, e.clientY - state.startY)
-    setDragY(delta)
-  }
-
-  const finishDrag = (e: React.PointerEvent<HTMLDivElement>) => {
-    const state = dragRef.current
-    if (!state || state.pointerId !== e.pointerId) return
-    dragRef.current = null
-    setDragging(false)
-    const height = panelRef.current?.getBoundingClientRect().height ?? sheetHeight
-    const delta = Math.max(0, e.clientY - state.startY)
-    if (delta > height * 0.32 || state.velocity > 0.55) {
-      setDragY(0)
-      ctx?.onRequestClose()
-    } else {
-      setDragY(0)
-    }
-  }
-
-  const backdropFactor = dragging ? Math.max(0.15, 1 - dragY / sheetHeight) : 1
+  useSwipeToDismiss({
+    enabled: Boolean(ctx),
+    panelEl,
+    overlayEl,
+    onDismiss: () => ctx?.onRequestClose(),
+  })
 
   return (
     <DialogPrimitive.Portal data-slot="bottom-sheet-portal">
       <DialogPrimitive.Overlay
+        ref={setOverlayEl}
         data-slot="bottom-sheet-overlay"
-        className="data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 fixed inset-0 z-50 bg-black/60 transition-opacity duration-150"
-        style={dragging ? { opacity: backdropFactor } : undefined}
+        className="data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 fixed inset-0 z-50 bg-black/60"
       />
       <DialogPrimitive.Content
-        ref={panelRef}
+        ref={setPanelEl}
         data-slot="bottom-sheet-content"
         className={cn(
           'bg-background text-foreground fixed inset-x-0 bottom-0 z-50 flex max-h-[88dvh] w-full flex-col rounded-t-2xl border-t border-border shadow-2xl outline-none',
           'data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom duration-200 ease-out',
-          !dragging && 'transition-transform duration-200 ease-out',
           className,
         )}
-        style={dragY > 0 ? { transform: `translate3d(0, ${dragY}px, 0)` } : undefined}
         {...props}
       >
-        {/* Drag handle: touch-action: none stays strictly on the handle so sheet body scrolls normally. */}
+        {/* Drag handle: swipe down here, on the header, or anywhere in the body when scrolled to top. */}
         <div
-          className="flex shrink-0 cursor-grab touch-none items-center justify-center pt-2.5 pb-2 active:cursor-grabbing"
-          onPointerDown={onHandlePointerDown}
-          onPointerMove={onHandlePointerMove}
-          onPointerUp={finishDrag}
-          onPointerCancel={finishDrag}
+          data-sheet-drag-handle="true"
+          className="flex shrink-0 cursor-grab touch-none items-center justify-center pt-3 pb-2.5 active:cursor-grabbing"
           aria-hidden="true"
         >
-          <span className="h-[5px] w-9 rounded-full bg-muted-foreground/35" />
+          <span className="h-[5px] w-10 rounded-full bg-muted-foreground/35" />
         </div>
 
         {showCloseButton && (
@@ -173,7 +124,8 @@ function BottomSheetHeader({ className, ...props }: React.ComponentProps<'div'>)
   return (
     <div
       data-slot="bottom-sheet-header"
-      className={cn('flex shrink-0 flex-col gap-1 pr-10 pb-3 text-left', className)}
+      data-sheet-drag-handle="true"
+      className={cn('flex shrink-0 cursor-grab flex-col gap-1 pr-10 pb-3 text-left active:cursor-grabbing', className)}
       {...props}
     />
   )

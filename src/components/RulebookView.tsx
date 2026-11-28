@@ -43,6 +43,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs'
 
 type LearnTab = 'overview' | 'pieces' | 'tactics' | 'modes'
+type MobileOverviewPane = 'rules' | 'board'
 
 const RULE_ICON: Record<VariantRule, ComponentType<{ className?: string }>> = {
   atomic: Bomb,
@@ -122,6 +123,7 @@ export function RulebookView() {
   const setSelectedPieceType = useAppStore((s) => s.setSelectedPieceType)
 
   const [tab, setTab] = useState<LearnTab>('overview')
+  const [mobileOverviewPane, setMobileOverviewPane] = useState<MobileOverviewPane>('rules')
   const [selectedPieceId, setSelectedPieceId] = useState<string | null>(null)
 
   const { board, teams, pieceTypes, setup, winConditions } = variant
@@ -164,11 +166,42 @@ export function RulebookView() {
   }
 
   return (
-    <div className="space-y-6">
-      <Card className="overflow-hidden py-0">
-        <CardContent className="relative px-4 py-4 sm:px-7 sm:py-7">
-          <div className="pointer-events-none absolute -right-20 -top-24 hidden size-64 rounded-full bg-primary/12 blur-3xl sm:block" />
-          <div className="relative flex flex-col gap-4 sm:gap-5 lg:flex-row lg:items-end lg:justify-between">
+    <div className="space-y-3 lg:space-y-6">
+      {/* Mobile compact Learn header — keeps tabs and content in the first viewport without a tall hero wall. */}
+      <div className="flex items-center justify-between gap-2 lg:hidden">
+        <div className="min-w-0">
+          <h1 className="truncate text-lg font-semibold leading-tight tracking-tight">
+            {variant.name}
+          </h1>
+          <p className="text-muted-foreground truncate font-mono text-[11px]">
+            {board.width}×{board.height} · {pieceTypes.length} piece
+            {pieceTypes.length === 1 ? '' : 's'} · {teams.length} armies
+          </p>
+        </div>
+        <div className="flex shrink-0 items-center gap-1.5">
+          <Button
+            size="sm"
+            variant="secondary"
+            aria-label="Edit in Maker"
+            className="size-10 p-0 pointer-fine:size-8"
+            onClick={() => {
+              setMakerTab('rules')
+              setView('maker')
+            }}
+          >
+            <Wrench className="size-4" />
+          </Button>
+          <Button size="sm" className="h-10 px-3 pointer-fine:h-8" onClick={() => setView('play')}>
+            <Swords className="size-4" /> Play
+          </Button>
+        </div>
+      </div>
+
+      {/* Desktop rich hero card */}
+      <Card className="hidden overflow-hidden py-0 lg:block">
+        <CardContent className="relative px-7 py-7">
+          <div className="pointer-events-none absolute -right-20 -top-24 size-64 rounded-full bg-primary/12 blur-3xl" />
+          <div className="relative flex flex-row items-end justify-between gap-5">
             <div className="max-w-3xl space-y-3">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.2em] text-primary">
@@ -182,8 +215,8 @@ export function RulebookView() {
               </div>
 
               <div className="space-y-1.5">
-                <h1 className="text-2xl font-semibold tracking-tight sm:text-4xl">{variant.name}</h1>
-                <p className="text-muted-foreground text-sm sm:text-base">
+                <h1 className="text-4xl font-semibold tracking-tight">{variant.name}</h1>
+                <p className="text-muted-foreground text-base">
                   {variant.description ||
                     'Interactive rules, movement diagrams and live tactics for the current variant.'}
                 </p>
@@ -218,18 +251,17 @@ export function RulebookView() {
               </div>
             </div>
 
-            <div className="flex flex-col gap-3 lg:items-end">
-              <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
-                <Button size="sm" className="h-11 w-full pointer-fine:h-8 sm:w-auto" onClick={() => setView('play')}>
+            <div className="flex flex-col items-end gap-3">
+              <div className="flex flex-wrap gap-2">
+                <Button size="sm" onClick={() => setView('play')}>
                   <Swords /> Play now
                 </Button>
-                <Button size="sm" variant="outline" className="h-11 w-full pointer-fine:h-8 sm:w-auto" onClick={() => setTab('modes')}>
+                <Button size="sm" variant="outline" onClick={() => setTab('modes')}>
                   <Layers /> Switch mode
                 </Button>
                 <Button
                   size="sm"
                   variant="secondary"
-                  className="col-span-2 h-11 w-full pointer-fine:h-8 sm:w-auto"
                   onClick={() => {
                     setMakerTab('rules')
                     setView('maker')
@@ -240,14 +272,14 @@ export function RulebookView() {
               </div>
 
               {pieceTypes.length > 0 && (
-                <div className="-mx-1 flex max-w-full items-center gap-2 overflow-x-auto scrollbar-none scroll-region px-1 py-1">
+                <div className="flex flex-wrap items-center gap-1.5">
                   {pieceTypes.slice(0, 8).map((piece) => (
                     <button
                       key={piece.id}
                       type="button"
                       title={`Inspect ${piece.name}`}
                       onClick={() => openPieceInLab(piece.id)}
-                      className="grid size-11 shrink-0 place-items-center rounded-md border bg-muted/40 transition-all hover:-translate-y-0.5 hover:border-primary/60 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-95 sm:size-9"
+                      className="grid size-9 shrink-0 place-items-center rounded-md border bg-muted/40 transition-all hover:-translate-y-0.5 hover:border-primary/60 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-95"
                     >
                       <PieceGlyph piece={piece} teamIndex={teamForPiece(piece.id)} size={26} />
                     </button>
@@ -256,7 +288,7 @@ export function RulebookView() {
                     <button
                       type="button"
                       onClick={() => setTab('pieces')}
-                      className="text-muted-foreground hover:text-foreground h-11 min-w-11 shrink-0 rounded-md border px-2 font-mono text-xs transition-colors active:scale-95 sm:h-9 sm:min-w-9"
+                      className="text-muted-foreground hover:text-foreground h-9 min-w-9 shrink-0 rounded-md border px-2 font-mono text-xs transition-colors active:scale-95"
                     >
                       +{pieceTypes.length - 8}
                     </button>
@@ -268,34 +300,233 @@ export function RulebookView() {
         </CardContent>
       </Card>
 
-      <Tabs value={tab} onValueChange={(next) => setTab(next as LearnTab)} className="space-y-6">
-        <div className="sticky top-[calc(3rem+env(safe-area-inset-top,0px))] z-20 -mx-2.5 bg-background/95 px-2.5 py-1.5 backdrop-blur-sm sm:static sm:mx-0 sm:bg-transparent sm:p-0 sm:backdrop-blur-none lg:top-16">
-          <div className="overflow-x-auto scrollbar-none scroll-region snap-x pb-1">
-            <TabsList className="h-11 w-max justify-start sm:h-10 sm:w-fit">
-            <TabsTrigger value="overview" className="shrink-0 snap-start gap-1.5 px-3">
-              <Compass className="size-4" /> Overview
-            </TabsTrigger>
-            <TabsTrigger value="pieces" className="shrink-0 snap-start gap-1.5 px-3">
-              <Grid2x2 className="size-4" /> Pieces
-              <span className="bg-background/70 text-muted-foreground ml-0.5 rounded px-1.5 py-0.5 font-mono text-[10px] leading-none">
-                {pieceTypes.length}
-              </span>
-            </TabsTrigger>
-            <TabsTrigger value="tactics" className="shrink-0 snap-start gap-1.5 px-3">
-              <Puzzle className="size-4" /> Tactics
-            </TabsTrigger>
-            <TabsTrigger value="modes" className="shrink-0 snap-start gap-1.5 px-3">
-              <Layers className="size-4" /> All modes
-              <span className="bg-background/70 text-muted-foreground ml-0.5 rounded px-1.5 py-0.5 font-mono text-[10px] leading-none">
-                {TEMPLATES.length}
-              </span>
-            </TabsTrigger>
-            </TabsList>
-          </div>
-        </div>
+      <Tabs value={tab} onValueChange={(next) => setTab(next as LearnTab)} className="space-y-3 lg:space-y-6">
+        <TabsList className="grid h-11 w-full grid-cols-4 sm:h-10 lg:inline-flex lg:w-fit">
+          <TabsTrigger value="overview" className="gap-1 px-1.5 text-xs sm:gap-1.5 sm:px-3 sm:text-sm">
+            <Compass className="size-3.5 sm:size-4" />
+            <span className="truncate">Overview</span>
+          </TabsTrigger>
+          <TabsTrigger value="pieces" className="gap-1 px-1.5 text-xs sm:gap-1.5 sm:px-3 sm:text-sm">
+            <Grid2x2 className="size-3.5 sm:size-4" />
+            <span className="truncate">Pieces</span>
+            <span className="bg-background/70 text-muted-foreground hidden rounded px-1.5 py-0.5 font-mono text-[10px] leading-none sm:inline">
+              {pieceTypes.length}
+            </span>
+          </TabsTrigger>
+          <TabsTrigger value="tactics" className="gap-1 px-1.5 text-xs sm:gap-1.5 sm:px-3 sm:text-sm">
+            <Puzzle className="size-3.5 sm:size-4" />
+            <span className="truncate">Tactics</span>
+          </TabsTrigger>
+          <TabsTrigger value="modes" className="gap-1 px-1.5 text-xs sm:gap-1.5 sm:px-3 sm:text-sm">
+            <Layers className="size-3.5 sm:size-4" />
+            <span className="truncate">Modes</span>
+            <span className="bg-background/70 text-muted-foreground hidden rounded px-1.5 py-0.5 font-mono text-[10px] leading-none sm:inline">
+              {TEMPLATES.length}
+            </span>
+          </TabsTrigger>
+        </TabsList>
 
-        <TabsContent value="overview" className="mt-0 space-y-6">
-          <div className="grid gap-6 xl:grid-cols-[minmax(0,25rem)_minmax(0,1fr)]">
+        <TabsContent value="overview" className="mt-0 space-y-3 lg:space-y-6">
+          {/* Mobile Overview: compact Rules / Start board switcher instead of a 2,400px vertical card wall. */}
+          <div className="space-y-3 lg:hidden">
+            <div className="grid grid-cols-2 gap-1.5 rounded-lg bg-muted/60 p-1">
+              <button
+                type="button"
+                onClick={() => setMobileOverviewPane('rules')}
+                className={
+                  mobileOverviewPane === 'rules'
+                    ? 'bg-background text-foreground flex h-9 items-center justify-center gap-1.5 rounded-md text-xs font-semibold shadow-xs transition-all active:scale-[0.98]'
+                    : 'text-muted-foreground flex h-9 items-center justify-center gap-1.5 rounded-md text-xs font-medium transition-all active:scale-[0.98]'
+                }
+              >
+                <Flag className="size-3.5" /> Rules &amp; goals
+              </button>
+              <button
+                type="button"
+                onClick={() => setMobileOverviewPane('board')}
+                className={
+                  mobileOverviewPane === 'board'
+                    ? 'bg-background text-foreground flex h-9 items-center justify-center gap-1.5 rounded-md text-xs font-semibold shadow-xs transition-all active:scale-[0.98]'
+                    : 'text-muted-foreground flex h-9 items-center justify-center gap-1.5 rounded-md text-xs font-medium transition-all active:scale-[0.98]'
+                }
+              >
+                <Map className="size-3.5" /> Starting board
+              </button>
+            </div>
+
+            {mobileOverviewPane === 'board' ? (
+              <InteractiveStartBoard variant={variant} onInspectPiece={openPieceInLab} />
+            ) : (
+              <div className="space-y-3">
+                {variant.description && (
+                  <p className="text-muted-foreground px-0.5 text-sm leading-snug">
+                    {variant.description}
+                  </p>
+                )}
+
+                {rules.length > 0 && (
+                  <div className="space-y-2">
+                    <p className="text-primary flex items-center gap-1.5 px-0.5 text-xs font-semibold uppercase tracking-wider">
+                      <Sparkles className="size-3.5" /> Special rules
+                    </p>
+                    <div className="space-y-1.5">
+                      {rules.map((rule) => {
+                        const copy = RULE_COPY[rule]
+                        const Icon = RULE_ICON[rule] ?? Sparkles
+                        return (
+                          <div
+                            key={rule}
+                            className="flex items-start gap-2.5 rounded-lg border border-primary/25 bg-primary/5 px-3 py-2.5"
+                          >
+                            <span className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-md bg-primary/15 text-primary">
+                              <Icon className="size-3.5" />
+                            </span>
+                            <div className="min-w-0">
+                              <p className="text-sm font-semibold leading-tight">{copy?.name ?? rule}</p>
+                              <p className="text-muted-foreground mt-0.5 text-xs leading-relaxed">
+                                {copy?.hint ?? 'A custom rule of this variant.'}
+                              </p>
+                            </div>
+                          </div>
+                        )
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                <div className="space-y-2">
+                  <p className="text-muted-foreground flex items-center gap-1.5 px-0.5 text-xs font-semibold uppercase tracking-wider">
+                    <Flag className="size-3.5" /> How to win
+                  </p>
+                  {winConditions.length === 0 ? (
+                    <p className="text-muted-foreground rounded-lg border bg-muted/20 px-3 py-2.5 text-xs">
+                      No win condition is enabled — play freely until you restart.
+                    </p>
+                  ) : (
+                    <div className="space-y-1.5">
+                      {winConditions.map((condition) => {
+                        const copy = WIN_COPY[condition.kind]
+                        const Icon = WIN_ICON[condition.kind] ?? Flag
+                        return (
+                          <div
+                            key={condition.id}
+                            className="flex items-start gap-2.5 rounded-lg border bg-muted/20 px-3 py-2.5"
+                          >
+                            <span className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-md bg-primary/12 text-primary">
+                              <Icon className="size-3.5" />
+                            </span>
+                            <div className="min-w-0">
+                              <p className="text-sm font-medium leading-tight">
+                                {copy?.name ?? condition.kind}
+                                {condition.kind === 'points' && (
+                                  <span className="text-muted-foreground ml-1 font-mono text-xs">
+                                    ({condition.threshold ?? 20} pts)
+                                  </span>
+                                )}
+                              </p>
+                              <p className="text-muted-foreground mt-0.5 text-xs leading-relaxed">
+                                {copy?.hint ?? 'Custom win condition.'}
+                              </p>
+                            </div>
+                          </div>
+                        )
+                      })}
+                    </div>
+                  )}
+
+                  {randomPieces.length > 0 && (
+                    <div className="flex items-start gap-2.5 rounded-lg border border-amber-500/35 bg-amber-500/8 px-3 py-2.5">
+                      <Sparkles className="mt-0.5 size-4 shrink-0 text-amber-500" />
+                      <p className="text-muted-foreground text-xs leading-relaxed">
+                        <span className="text-foreground font-medium">Rainbow pieces</span> ({randomPieces.join(', ')}) transform after every move.
+                      </p>
+                    </div>
+                  )}
+
+                  {dicePieces.length > 0 && (
+                    <div className="flex items-start gap-2.5 rounded-lg border border-sky-500/35 bg-sky-500/8 px-3 py-2.5">
+                      <Dices className="mt-0.5 size-4 shrink-0 text-sky-500" />
+                      <p className="text-muted-foreground text-xs leading-relaxed">
+                        <span className="text-foreground font-medium">Dice pieces</span> ({dicePieces.join(', ')}) roll a die to choose their move pattern.
+                      </p>
+                    </div>
+                  )}
+                </div>
+
+                {pieceTypes.length > 0 && (
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between px-0.5">
+                      <p className="text-muted-foreground text-xs font-semibold uppercase tracking-wider">
+                        Pieces ({pieceTypes.length})
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => setTab('pieces')}
+                        className="text-primary inline-flex items-center gap-1 text-xs font-medium active:opacity-80"
+                      >
+                        Piece Lab <ArrowRight className="size-3" />
+                      </button>
+                    </div>
+                    <div className="-mx-1 flex snap-x gap-2 overflow-x-auto scrollbar-none scroll-region px-1 py-0.5">
+                      {pieceTypes.map((piece) => (
+                        <button
+                          key={piece.id}
+                          type="button"
+                          onClick={() => openPieceInLab(piece.id)}
+                          className="flex h-11 shrink-0 snap-start items-center gap-2 rounded-lg border bg-card px-2.5 text-left transition-all active:scale-95"
+                        >
+                          <PieceGlyph piece={piece} teamIndex={teamForPiece(piece.id)} size={24} />
+                          <span className="max-w-24 truncate text-xs font-medium">{piece.name}</span>
+                          <span className="text-muted-foreground font-mono text-[10px]">
+                            {piece.value}p
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                <div className="grid grid-cols-2 gap-2">
+                  {teams.map((team, index) => (
+                    <ArmyRow
+                      key={team.id}
+                      team={team}
+                      teamIndex={index}
+                      count={teamPieces(variant, team.id)}
+                    />
+                  ))}
+                </div>
+
+                {specialTerrain.length > 0 && (
+                  <div className="flex flex-wrap gap-2 rounded-lg border bg-muted/20 px-3 py-2 text-xs">
+                    {specialTerrain.map((terrain) => (
+                      <span key={terrain} className="inline-flex items-center gap-1.5">
+                        <TerrainSwatch terrain={terrain} />
+                        <span className="font-medium">{TERRAIN_COPY[terrain].name}</span>
+                        <span className="text-muted-foreground font-mono">×{terrainCounts[terrain]}</span>
+                      </span>
+                    ))}
+                  </div>
+                )}
+
+                <details className="rounded-lg border bg-muted/15 px-3 py-2 text-xs">
+                  <summary className="flex min-h-8 cursor-pointer items-center justify-between font-medium">
+                    <span>Quick reference &amp; draw rules</span>
+                  </summary>
+                  <div className="text-muted-foreground mt-2 space-y-1.5 border-t pt-2 leading-relaxed">
+                    <p>Tap a piece or drag it to any highlighted legal square.</p>
+                    <p>Stalemate and threefold repetition are draws.</p>
+                    {canCastle && <p>Castling works across clear, unattacked squares.</p>}
+                    {hasEffects && <p>Explosions, swaps, and spawns trigger right after landing.</p>}
+                    {specialTerrain.length > 0 && <p>Portals teleport on arrival; walls and voids block movement.</p>}
+                  </div>
+                </details>
+              </div>
+            )}
+          </div>
+
+          {/* Desktop full two-column overview */}
+          <div className="hidden gap-6 lg:grid xl:grid-cols-[minmax(0,25rem)_minmax(0,1fr)]">
             <aside className="space-y-4 xl:sticky xl:top-20 xl:self-start">
               <Card className="py-4">
                 <CardHeader className="px-4 pb-2">

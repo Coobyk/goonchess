@@ -114,6 +114,7 @@ export function PieceComposer({
           {/* The picture being worked on. */}
           <div className="flex items-center justify-center gap-3 sm:flex-col sm:items-start sm:gap-2">
             <div
+              data-no-sheet-drag="true"
               className="flex size-[156px] cursor-grab touch-none items-center justify-center rounded-lg bg-[#ebe9e3] active:cursor-grabbing sm:size-[190px]"
               onPointerDown={onPointerDown}
               role="presentation"

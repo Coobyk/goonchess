@@ -154,6 +154,7 @@ export default function App() {
         <Toaster
           theme={theme}
           position={isDesktop ? 'bottom-right' : 'bottom-center'}
+          swipeDirections={['bottom', 'right', 'left']}
           offset={
             isDesktop
               ? undefined

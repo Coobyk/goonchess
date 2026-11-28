@@ -347,9 +347,9 @@ export function ModeAtlas({ onLearnVariant }: { onLearnVariant?: () => void }) {
     (!!item.template && (variant.id === item.template.id || variant.name === item.template.name))
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div className="space-y-2">
+    <div className="space-y-3 sm:space-y-5">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
+        <div className="hidden space-y-2 sm:block">
           <div className="flex items-center gap-2 text-[11px] font-medium uppercase tracking-[0.22em] text-primary">
             <Sparkles className="size-4" /> Mode atlas
           </div>
@@ -409,14 +409,14 @@ export function ModeAtlas({ onLearnVariant }: { onLearnVariant?: () => void }) {
       </div>
 
       {visibleItems.length > 0 ? (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="-mx-2.5 flex snap-x snap-mandatory gap-3 overflow-x-auto scrollbar-none scroll-region px-2.5 pb-1 sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-4 sm:overflow-visible sm:px-0 sm:pb-0 lg:grid-cols-3">
           {visibleItems.map((item) => {
             const current = isCurrent(item)
             const chips = featureChips(item.variant)
             return (
               <Card
                 key={item.key}
-                className="flex h-full flex-col gap-0 overflow-hidden py-0 transition-colors hover:border-primary/60"
+                className="flex h-full w-[84vw] max-w-[320px] shrink-0 snap-center flex-col gap-0 overflow-hidden py-0 transition-colors hover:border-primary/60 sm:w-auto sm:max-w-none"
               >
                 <CardHeader className="px-4 pt-4">
                   <div className="flex flex-wrap items-start justify-between gap-2">

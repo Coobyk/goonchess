@@ -338,6 +338,7 @@ export function PiecePlayground({
   const [teamIndex, setTeamIndex] = useState(0)
   const [withTargets, setWithTargets] = useState(true)
   const [filter, setFilter] = useState('')
+  const [mobilePane, setMobilePane] = useState<'sandbox' | 'details'>('sandbox')
   const safeTeamIndex = variant.teams.length ? Math.min(teamIndex, variant.teams.length - 1) : 0
 
   const filteredPieces = useMemo(() => {
@@ -468,41 +469,74 @@ export function PiecePlayground({
         </div>
 
       <Card className="min-w-0 self-start py-0 xl:sticky xl:top-20">
-        <CardContent className="space-y-5 px-4 py-5 sm:px-5">
-          <div className="flex flex-wrap items-start gap-4">
-            <div className="grid size-16 shrink-0 place-items-center rounded-xl border bg-muted/30">
-              <PieceGlyph piece={selectedPiece} teamIndex={safeTeamIndex} size={52} lives={selectedPiece.lives} />
+        <CardContent className="space-y-3 px-3 py-3 sm:space-y-5 sm:px-5 sm:py-5">
+          <div className="flex items-center gap-3 sm:flex-wrap sm:items-start sm:gap-4">
+            <div className="grid size-11 shrink-0 place-items-center rounded-lg border bg-muted/30 sm:size-16 sm:rounded-xl">
+              <PieceGlyph piece={selectedPiece} teamIndex={safeTeamIndex} size={34} lives={selectedPiece.lives} />
             </div>
-            <div className="min-w-0 flex-1 space-y-2">
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-2xl font-semibold tracking-tight">{selectedPiece.name}</h2>
-                <Badge className="font-mono">{selectedPiece.value} pt{selectedPiece.value === 1 ? '' : 's'}</Badge>
+            <div className="min-w-0 flex-1 space-y-1 sm:space-y-2">
+              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                <h2 className="truncate text-lg font-semibold tracking-tight sm:text-2xl">{selectedPiece.name}</h2>
+                <Badge className="font-mono text-[10px] sm:text-xs">{selectedPiece.value} pt{selectedPiece.value === 1 ? '' : 's'}</Badge>
                 {(selectedPiece.lives ?? 1) > 1 && <Badge variant="secondary">{selectedPiece.lives} lives</Badge>}
-                <Badge variant="secondary">×{selectedCount} in setup</Badge>
+                <Badge variant="secondary" className="hidden sm:inline-flex">×{selectedCount} in setup</Badge>
               </div>
-              <div className="flex flex-wrap gap-1.5">
+              <div className="hidden flex-wrap gap-1.5 sm:flex">
                 {selectedPiece.flags.royal && <Badge variant="outline" className="border-amber-500/40 text-amber-600 dark:text-amber-300"><Crown /> Royal</Badge>}
                 {selectedPiece.presentation === 'boss' && <Badge variant="outline" className="border-rose-500/40 text-rose-600 dark:text-rose-300">Boss</Badge>}
                 {selectedPiece.flags.random && <Badge variant="outline" className="border-primary/40 text-primary">Random</Badge>}
               </div>
             </div>
             {onEditPiece && (
-              <Button type="button" variant="secondary" size="sm" className="h-11 pointer-fine:h-8" onClick={() => onEditPiece(selectedPiece.id)}>
-                <Pencil /> Edit in Maker
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                aria-label={`Edit ${selectedPiece.name} in Maker`}
+                className="h-10 shrink-0 px-2.5 pointer-fine:h-8 sm:px-3"
+                onClick={() => onEditPiece(selectedPiece.id)}
+              >
+                <Pencil className="size-4" /> <span className="hidden sm:inline">Edit in Maker</span>
               </Button>
             )}
           </div>
 
-          <PieceSandbox
-            key={`${variant.id}|${selectedPiece.id}|${safeTeamIndex}|${withTargets ? 'targets' : 'empty'}`}
-            variant={variant}
-            piece={selectedPiece}
-            teamIndex={safeTeamIndex}
-            withTargets={withTargets}
-            onTargetsChange={setWithTargets}
-            onTeamIndexChange={setTeamIndex}
-          />
+          <div className="grid grid-cols-2 gap-1.5 rounded-lg bg-muted/60 p-1 lg:hidden">
+            <button
+              type="button"
+              onClick={() => setMobilePane('sandbox')}
+              className={cn(
+                'h-9 rounded-md text-xs font-medium transition-all active:scale-[0.98]',
+                mobilePane === 'sandbox' ? 'bg-background text-foreground font-semibold shadow-xs' : 'text-muted-foreground',
+              )}
+            >
+              Sandbox
+            </button>
+            <button
+              type="button"
+              onClick={() => setMobilePane('details')}
+              className={cn(
+                'h-9 rounded-md text-xs font-medium transition-all active:scale-[0.98]',
+                mobilePane === 'details' ? 'bg-background text-foreground font-semibold shadow-xs' : 'text-muted-foreground',
+              )}
+            >
+              Moves &amp; rules
+            </button>
+          </div>
 
+          <div className={cn(mobilePane === 'details' && 'hidden lg:block')}>
+            <PieceSandbox
+              key={`${variant.id}|${selectedPiece.id}|${safeTeamIndex}|${withTargets ? 'targets' : 'empty'}`}
+              variant={variant}
+              piece={selectedPiece}
+              teamIndex={safeTeamIndex}
+              withTargets={withTargets}
+              onTargetsChange={setWithTargets}
+              onTeamIndexChange={setTeamIndex}
+            />
+          </div>
+
+          <div className={cn('space-y-3', mobilePane === 'sandbox' && 'hidden lg:block')}>
           <div className="grid gap-3 lg:grid-cols-2">
             <section className="rounded-xl border bg-muted/20 p-3.5">
               <h3 className="flex items-center gap-2 text-sm font-semibold">
@@ -585,6 +619,7 @@ export function PiecePlayground({
               </div>
             </section>
           )}
+          </div>
         </CardContent>
       </Card>
       </div>
