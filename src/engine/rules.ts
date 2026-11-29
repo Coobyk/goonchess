@@ -862,6 +862,43 @@ function slaysPredator(state: GameState, move: Move): boolean {
   return takesPredator(state, move)
 }
 
+function moveIsLegal(
+  state: GameState,
+  beforeTurn: GameState,
+  move: Move,
+  teamId: string,
+): boolean {
+  const free = takesPredator(state, move)
+  const atomic = state.variant.rules?.includes('atomic')
+  const loyalty = state.variant.rules?.includes('loyalty')
+  if (
+    isInCheck(beforeTurn, teamId) &&
+    !free &&
+    !(loyalty && queenFindsKing(beforeTurn, teamId)) &&
+    !(atomic && wonByBlast(state, beforeTurn, teamId))
+  ) return false
+  if (state.variant.rules?.includes('noCheck') && !free && isInCheck(beforeTurn, beforeTurn.turn)) return false
+  return true
+}
+
+function applyMoveForLegality(
+  state: GameState,
+  move: Move,
+  teamId: string,
+  search: boolean,
+): GameState | null {
+  let beforeTurn: GameState | undefined
+  const next = applyMove(state, move, {
+    compute: false,
+    search,
+    inspectBeforeTurn: (inspection) => {
+      beforeTurn = inspection
+    },
+  })
+  const judging = state.variant.rules?.includes('turning') ? beforeTurn : next
+  return judging && moveIsLegal(state, judging, move, teamId) ? next : null
+}
+
 function legalOptions(state: GameState, x: number, y: number): MoveOption[] {
   const pieceId = state.board[y]?.[x]
   if (!pieceId) return []
@@ -873,15 +910,6 @@ function legalOptions(state: GameState, x: number, y: number): MoveOption[] {
   // moves that answer a check: the hunt cannot be resisted.
   const predatorOnly = predatorForcedCaptures(state, inst.team)
   const predatorKeys = predatorOnly ? new Set(predatorOnly.map(predatorKey)) : null
-  // Racing Kings: a move that checks the opponent is against the rules as
-  // much as one that leaves your own king in check.
-  const noCheck = state.variant.rules?.includes('noCheck')
-  // Atomic: a blast can remove a blocker as well as a king, so every move is
-  // put through the proper check rather than the fast one.
-  const atomic = state.variant.rules?.includes('atomic')
-  // Loyalty: the king may stand in the enemy queen's sight on purpose — the
-  // gaze that finds him blows her king up, so walking into it can win.
-  const loyalty = state.variant.rules?.includes('loyalty')
   for (const move of movesFor(state, x, y)) {
     if (predatorKeys) {
       if (!predatorKeys.has(predatorKey(move)) && !slaysPredator(state, move)) continue
@@ -890,15 +918,8 @@ function legalOptions(state: GameState, x: number, y: number): MoveOption[] {
     }
     if (forced && !move.capturedId) continue
     if (!castlingIsLegal(state, move, inst)) continue
-    const next = applyMove(state, move, { compute: false })
-    const free = takesPredator(state, move)
-    if (
-      isInCheck(next, inst.team) &&
-      !free &&
-      !(loyalty && queenFindsKing(next, inst.team)) &&
-      !(atomic && wonByBlast(state, next, inst.team))
-    ) continue
-    if (noCheck && !free && isInCheck(next, next.turn)) continue
+    const next = applyMoveForLegality(state, move, inst.team, false)
+    if (!next) continue
     options.push({ move, next })
   }
   return options
@@ -1117,9 +1138,8 @@ function collectDrops(
           states.push(build(move))
           continue
         }
-        const next = applyMove(state, move, { compute: false, search })
-        if (isInCheck(next, teamId)) continue
-        if (noCheck && isInCheck(next, next.turn)) continue
+        const next = applyMoveForLegality(state, move, teamId, search)
+        if (!next) continue
         moves.push(move)
         states.push(wantStates ? next : null)
       }
@@ -1213,17 +1233,19 @@ function collectTeamMoves(
   // Atomic: a blast can remove a blocker as well as a king, so the fast path
   // cannot follow what a capture does to the board.
   const atomic = state.variant.rules?.includes('atomic')
-  // Loyalty: the enemy queen's gaze is a check worth standing in — it takes
-  // her king down, not yours.
-  const loyalty = state.variant.rules?.includes('loyalty')
-  const attacked = takeScratch(size)
-  if (enemyTeams.size) fillAttackedSquares(state, enemyTeams, attacked)
+  const turning = state.variant.rules?.includes('turning')
   const royalIds = new Set(royals.map((r) => r.id))
-  const inCheck = royals.some((r) => attacked[r.at.y * state.variant.board.width + r.at.x] > 0)
-  giveScratch()
-  // With several royal pieces it is not worth guessing — check every move.
-  const exposed = inCheck || noCheck || atomic || royals.length !== 1 ? null : takeScratch(size)
-  if (exposed) exposedSquares(state, royals[0].at, teamId, enemyTeams, exposed)
+  let inCheck = false
+  let exposed: Uint8Array | null = null
+  if (!turning) {
+    const attacked = takeScratch(size)
+    if (enemyTeams.size) fillAttackedSquares(state, enemyTeams, attacked)
+    inCheck = royals.some((r) => attacked[r.at.y * state.variant.board.width + r.at.x] > 0)
+    giveScratch()
+    // With several royal pieces it is not worth guessing — check every move.
+    exposed = inCheck || noCheck || atomic || royals.length !== 1 ? null : takeScratch(size)
+    if (exposed) exposedSquares(state, royals[0].at, teamId, enemyTeams, exposed)
+  }
 
   for (let y = 0; y < state.board.length; y++) {
     const row = state.board[y]
@@ -1260,15 +1282,8 @@ function collectTeamMoves(
           continue
         }
         // This move has to be looked at properly, so the state is built now.
-        const next = applyMove(state, move, { compute: false, search })
-        const free = takesPredator(state, move)
-        if (
-          isInCheck(next, inst.team) &&
-          !free &&
-          !(loyalty && queenFindsKing(next, inst.team)) &&
-          !(atomic && wonByBlast(state, next, teamId))
-        ) continue
-        if (noCheck && !free && isInCheck(next, next.turn)) continue
+        const next = applyMoveForLegality(state, move, teamId, search)
+        if (!next) continue
         moves.push(move)
         states.push(next)
       }
@@ -1378,6 +1393,7 @@ export interface ApplyOptions {
    * they are left out.
    */
   search?: boolean
+  inspectBeforeTurn?: (state: GameState) => void
 }
 
 export function applyMove(
@@ -1782,8 +1798,6 @@ export function applyMove(
     }
   }
 
-  turnPieces(next)
-
   const record: MoveRecord = {
     move: { ...move, promotionTypeId },
     team: state.turn,
@@ -1796,11 +1810,24 @@ export function applyMove(
           capturedPiece,
           promotionTypeId ? next.pieceTypes[promotionTypeId]?.name : undefined,
         ),
-    san: options.san ? sanFor(state, move, next) : undefined,
+    san: undefined,
     capturedName: options.search ? undefined : capturedPiece?.name,
     blasts: blasts.length ? blasts : undefined,
     origin: options.origin,
   }
+
+  if (next.variant.rules?.includes('turning') && options.inspectBeforeTurn) {
+    const order = next.variant.teams.map((team) => team.id)
+    const idx = order.indexOf(next.turn)
+    options.inspectBeforeTurn({
+      ...next,
+      turn: order[(idx + 1) % order.length],
+      moveHistory: [...next.moveHistory, record],
+    })
+  }
+
+  turnPieces(next)
+  if (options.san) record.san = sanFor(state, move, next)
   return finishMove(next, record, options, {
     capturedRoyal: !hit && !hasSwap && !!capturedPiece?.flags.royal,
     royalTeams: [...royalTeams],

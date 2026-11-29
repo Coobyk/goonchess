@@ -1,14 +1,33 @@
 import { describe, expect, it } from 'vitest'
-import { applyMove, cloneState, createInitialState, getLegalMoves, legalMovesForTeam } from './rules'
+import {
+  applyMove,
+  cloneState,
+  createInitialState,
+  getLegalMoves,
+  hasAnyLegalMove,
+  isInCheck,
+  legalMovesForTeam,
+  legalOptionsForTeam,
+} from './rules'
 import { turnChess } from './templates'
 import type { GameState } from './types'
 import { positionKey } from './repetition'
+import { nextSeed } from './rand'
 import { replayMoves } from '@/lib/replay'
 
 type State = ReturnType<typeof createInitialState>
 
+function fixedTurnChess(seed: number) {
+  const variant = turnChess(seed)
+  const ids = new Map<string, string>()
+  for (const type of variant.pieceTypes) ids.set(type.id, type.name.toLowerCase())
+  for (const type of variant.pieceTypes) type.id = ids.get(type.id)!
+  for (const setup of variant.setup) setup.typeId = ids.get(setup.typeId) ?? setup.typeId
+  return variant
+}
+
 function bare(seed = 123): State {
-  const game = createInitialState(turnChess(seed))
+  const game = createInitialState(fixedTurnChess(seed))
   for (const row of game.board) row.fill(null)
   game.pieces = {}
   return game
@@ -24,6 +43,25 @@ function place(game: GameState, name: string, team: string, x: number, y: number
 
 function targets(game: GameState, x: number, y: number): string[] {
   return getLegalMoves(game, x, y).map((move) => `${move.finalTo.x},${move.finalTo.y}`)
+}
+
+
+function reducedRxd8(seed = 1) {
+  const game = bare(seed)
+  place(game, 'King', 'white', 7, 7)
+  place(game, 'Queen', 'white', 4, 0)
+  const rookId = place(game, 'Rook', 'white', 3, 4)
+  place(game, 'King', 'black', 2, 0)
+  place(game, 'Rook', 'black', 3, 0)
+  place(game, 'Queen', 'black', 1, 6)
+  place(game, 'Pawn', 'black', 1, 1)
+  place(game, 'Pawn', 'black', 2, 1)
+  game.turn = 'white'
+  const capture = getLegalMoves(game, 3, 4).find(
+    (move) => move.finalTo.x === 3 && move.finalTo.y === 0,
+  )
+  expect(capture).toBeTruthy()
+  return { game, capture: capture!, rookId }
 }
 
 function firstMove(game: State) {
@@ -216,6 +254,83 @@ describe('turn chess', () => {
     expect(moves).toContain('4,5')
     expect(moves).toContain('5,4')
     expect(moves).not.toContain('5,5')
+  })
+
+  it('does not let a future turn forbid black moves after the reduced Rxd8 position', () => {
+    // The legacy PGN does not carry orientations, so this is the reduced final
+    // position rather than a replay of the reported game.
+    const { game, capture, rookId } = reducedRxd8()
+    const next = applyMove(game, capture)
+
+    expect(next.pieces[rookId]?.orientation ?? 0).toBe(7)
+    expect(isInCheck(next, 'black')).toBe(false)
+    expect(next.status).toBe('active')
+    expect(hasAnyLegalMove(next, 'black')).toBe(true)
+
+    const queenMove = getLegalMoves(next, 1, 6).find(
+      (move) => move.finalTo.x === 1 && move.finalTo.y === 7,
+    )
+    expect(queenMove).toBeTruthy()
+
+    const after = applyMove(next, queenMove!)
+    expect((after.pieces[rookId]?.orientation ?? 0) % 2).toBe(0)
+    expect(isInCheck(after, 'black')).toBe(true)
+  })
+
+  it('makes team move generation agree with the per-piece oracle after Rxd8', () => {
+    const { game, capture } = reducedRxd8()
+    const next = applyMove(game, capture)
+    const key = (move: { pieceId: string; finalTo: { x: number; y: number }; capturedId?: string }) =>
+      `${move.pieceId}|${move.finalTo.x},${move.finalTo.y}|${move.capturedId ?? ''}`
+    const slow: string[] = []
+    for (let y = 0; y < next.board.length; y++) {
+      for (let x = 0; x < next.board[y].length; x++) {
+        const id = next.board[y][x]
+        if (!id || next.pieces[id]?.team !== 'black') continue
+        slow.push(...getLegalMoves(next, x, y).map(key))
+      }
+    }
+    expect(legalMovesForTeam(next, 'black').map(key).sort()).toEqual(slow.sort())
+  })
+
+  it('turns the pieces exactly once for an accepted move', () => {
+    const { game, capture } = reducedRxd8()
+    const survivors = new Set(Object.keys(game.pieces))
+    survivors.delete(capture.capturedId!)
+    let seed = (game.randomSeed ?? game.variant.randomSeed ?? 1) >>> 0
+    for (const _ of [...survivors].sort()) seed = nextSeed(seed)
+
+    const next = applyMove(game, capture)
+    expect(next.randomSeed).toBe(seed)
+    expect(Object.keys(next.pieces).sort()).toEqual([...survivors].sort())
+
+    const generated = legalOptionsForTeam(game, 'white').find(
+      (option) => option.move.pieceId === capture.pieceId && option.move.finalTo.x === capture.finalTo.x && option.move.finalTo.y === capture.finalTo.y,
+    )
+    expect(generated?.next.randomSeed).toBe(next.randomSeed)
+    for (const id of Object.keys(next.pieces)) {
+      expect(generated?.next.pieces[id]?.orientation ?? 0).toBe(next.pieces[id].orientation ?? 0)
+    }
+  })
+
+  it('judges a noCheck move before the turn that would move the rook away', () => {
+    const game = bare(2)
+    game.variant.rules = [...(game.variant.rules ?? []), 'noCheck']
+    place(game, 'King', 'white', 7, 7)
+    place(game, 'King', 'black', 0, 0)
+    const rookId = place(game, 'Rook', 'black', 1, 6)
+    game.turn = 'black'
+
+    expect(targets(game, 1, 6)).not.toContain('7,6')
+
+    game.variant.rules = game.variant.rules.filter((rule) => rule !== 'noCheck')
+    const checking = getLegalMoves(game, 1, 6).find(
+      (move) => move.finalTo.x === 7 && move.finalTo.y === 6,
+    )
+    expect(checking).toBeTruthy()
+    const next = applyMove(game, checking!)
+    expect((next.pieces[rookId]?.orientation ?? 0) % 2).toBe(1)
+    expect(isInCheck(next, 'white')).toBe(false)
   })
 
   it('replays the same random turns from the game seed', () => {
