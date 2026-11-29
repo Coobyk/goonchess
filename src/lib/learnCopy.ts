@@ -103,7 +103,7 @@ export const RULE_COPY: Record<VariantRule, { name: string; hint: string }> = {
   },
   turning: {
     name: 'Turning pieces',
-    hint: 'After every move, each piece randomly turns 45° left, 45° right, or stays put. Its movement turns with it, rounded to the squares of the board: a rook can become a bishop, a bishop a rook, a horse walks two square steps diagonally, and a pawn can start walking sideways.',
+    hint: 'After every move, each piece that has entered play randomly turns 45° left, 45° right, or stays put. Its movement turns with it, rounded to the squares of the board: a rook can become a bishop, a bishop a rook, a horse walks two square steps diagonally, and a pawn can start walking sideways. Turning in place is not a move — a piece that has yet to move still faces forward, so a pawn always keeps its two-square opening step.',
   },
 }
 

@@ -53,19 +53,59 @@ describe('turn chess', () => {
     expect(seen).toEqual(new Set([0, 1, 7]))
   })
 
-  it('turns every surviving piece independently after a move', () => {
-    let sawMixed = false
+  it('never turns a piece that has not moved', () => {
     for (let seed = 1; seed <= 30; seed++) {
       const game = createInitialState(turnChess(seed))
       const move = getLegalMoves(game, 4, 6).find((candidate) => candidate.finalTo.x === 4 && candidate.finalTo.y === 4)
       expect(move).toBeTruthy()
       const next = applyMove(game, move!)
-      const orientations = Object.values(next.pieces).map((piece) => piece.orientation ?? 0)
-      expect(orientations).toHaveLength(32)
-      expect(orientations.every((orientation) => orientation === 0 || orientation === 1 || orientation === 7)).toBe(true)
-      if (new Set(orientations).size > 1) sawMixed = true
+      expect(Object.keys(next.pieces)).toHaveLength(32)
+      for (const [id, piece] of Object.entries(next.pieces)) {
+        if (id === move!.pieceId) continue
+        expect(piece.orientation ?? 0).toBe(0)
+      }
     }
+  })
+
+  it('turns every piece that has entered play independently after a move', () => {
+    let sawTurned = false
+    let sawMixed = false
+    for (let seed = 1; seed <= 30; seed++) {
+      const game = bare(seed)
+      place(game, 'King', 'white', 7, 0)
+      place(game, 'King', 'black', 0, 7)
+      // Two rooks that have already entered play, one that is yet to move.
+      const active1 = place(game, 'Rook', 'white', 2, 4)
+      const active2 = place(game, 'Rook', 'white', 5, 4)
+      const waiting = place(game, 'Rook', 'white', 4, 6)
+      for (const id of [active1, active2]) game.pieces[id] = { ...game.pieces[id], hasMoved: true }
+      const move = getLegalMoves(game, 2, 4)[0]
+      expect(move).toBeTruthy()
+      const next = applyMove(game, move!)
+      // The moved rook itself plus the other active rook both take part in
+      // the turning; the rook that never moved keeps facing forward.
+      for (const id of [active1, active2]) {
+        const orientation = next.pieces[id]?.orientation ?? 0
+        expect(orientation === 0 || orientation === 1 || orientation === 7).toBe(true)
+        if (orientation !== 0) sawTurned = true
+      }
+      if ((next.pieces[active1]?.orientation ?? 0) !== (next.pieces[active2]?.orientation ?? 0)) sawMixed = true
+      expect(next.pieces[waiting].orientation ?? 0).toBe(0)
+    }
+    expect(sawTurned).toBe(true)
     expect(sawMixed).toBe(true)
+  })
+
+  it('keeps the double pawn step available on a pawn’s first move', () => {
+    for (let seed = 1; seed <= 30; seed++) {
+      let game = createInitialState(turnChess(seed))
+      // White opens, then black's untouched e7 pawn must still open normally.
+      const white = legalMovesForTeam(game, game.turn)[0]
+      game = applyMove(game, white!)
+      const targets = getLegalMoves(game, 4, 1).map((move) => `${move.finalTo.x},${move.finalTo.y}`)
+      expect(targets).toContain('4,2')
+      expect(targets).toContain('4,3')
+    }
   })
 
   it('turns a rook’s orthogonal slide into a diagonal slide', () => {

@@ -777,10 +777,15 @@ function turnPieces(state: GameState): void {
   for (const id in state.pieces) pieces[id] = state.pieces[id]
   for (const id of ids) {
     seed = nextSeed(seed)
+    const inst = pieces[id]
+    // Turning in place is not a move: a piece that has never moved keeps
+    // facing the way its army faces, so first-move privileges — a pawn's
+    // two-square opening step, castling, and the like — always work. The
+    // wheel only catches up with a piece once it has actually moved.
+    if (!inst.hasMoved) continue
     const roll = mulberry32(seed)()
     const delta = roll < 1 / 3 ? -1 : roll < 2 / 3 ? 1 : 0
     if (!delta) continue
-    const inst = pieces[id]
     pieces[id] = {
       ...inst,
       orientation: (((inst.orientation ?? 0) + delta) % 8 + 8) % 8,
