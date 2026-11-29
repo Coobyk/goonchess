@@ -3,7 +3,7 @@ import { cn } from '@/lib/utils'
 
 /** Ink that stays legible on the board's fixed light and dark squares. */
 function coordinateInk(x: number, y: number) {
-  return (x + y) % 2 === 0 ? '#5b311b' : '#ffdca6'
+  return (x + y) % 2 === 0 ? '#5b311b' : '#fff4dc'
 }
 
 export function BoardShell({

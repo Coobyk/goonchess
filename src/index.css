@@ -647,12 +647,12 @@ h3,
 /* Buttons are little cartridge labels: hard edge, hard shadow, hard press.
    Ghost buttons stay quiet so dense menus do not turn into a wall of boxes. */
 [data-slot='button'] {
-  border: 2px solid transparent;
+  border-width: 2px;
+  border-style: solid;
   text-transform: uppercase;
 }
 
 [data-slot='button']:not([data-variant='ghost']):not([data-variant='link']) {
-  border-color: var(--pixel-edge);
   box-shadow: 3px 3px 0 var(--pixel-shadow);
   background-image: repeating-linear-gradient(
     0deg,
@@ -671,6 +671,40 @@ h3,
   box-shadow: 1px 1px 0 var(--pixel-shadow);
 }
 
+/* Pixel edges are the default material, but live in the components layer so
+   semantic utilities such as border-primary and border-destructive can still
+   win where a component asks for them. */
+@layer components {
+  [data-slot='button']:not([data-variant='ghost']):not([data-variant='link']),
+  [data-slot='card'],
+  [data-slot='alert'],
+  [data-slot='badge'],
+  [data-slot='dialog-content'],
+  [data-slot='bottom-sheet-content'],
+  [data-slot='popover-content'],
+  [data-slot='dropdown-menu-content'],
+  [data-slot='dropdown-menu-sub-content'],
+  [data-slot='select-content'],
+  [data-slot='tooltip-content'],
+  [data-slot='input'],
+  [data-slot='textarea'],
+  [data-slot='select-trigger'],
+  [data-slot='toggle-group'],
+  [data-slot='tabs-list'],
+  [data-slot='switch'],
+  [data-slot='switch-thumb'],
+  [data-slot='slider-thumb'],
+  [data-slot='slider-track'],
+  .pixel-inset-panel {
+    border-color: var(--pixel-edge);
+  }
+
+  [data-slot='button'][data-variant='ghost'],
+  [data-slot='button'][data-variant='link'] {
+    border-color: transparent;
+  }
+}
+
 /* Panels, cards and overlays carry the same ordered-grain paper. */
 [data-slot='card'],
 [data-slot='alert'],
@@ -683,7 +717,6 @@ h3,
 [data-slot='select-content'],
 [data-slot='tooltip-content'] {
   border-width: 2px;
-  border-color: var(--pixel-edge);
   box-shadow: 5px 5px 0 var(--pixel-shadow);
   background-image: repeating-conic-gradient(
     var(--pixel-grain) 0% 25%,
@@ -708,7 +741,6 @@ h3,
 [data-slot='textarea'],
 [data-slot='select-trigger'] {
   border-width: 2px;
-  border-color: var(--pixel-edge);
   box-shadow: inset 2px 2px 0 rgb(0 0 0 / 0.12);
   background-image: repeating-conic-gradient(
     var(--pixel-grain) 0% 25%,
@@ -727,7 +759,8 @@ h3,
 
 /* Toggle groups become segmented control strips from an old game menu. */
 [data-slot='toggle-group'] {
-  border: 2px solid var(--pixel-edge);
+  border-width: 2px;
+  border-style: solid;
   box-shadow: 3px 3px 0 var(--pixel-shadow);
 }
 
@@ -743,7 +776,8 @@ h3,
 
 /* Tabs use the same hardware-button language. */
 [data-slot='tabs-list'] {
-  border: 2px solid var(--pixel-edge);
+  border-width: 2px;
+  border-style: solid;
   box-shadow: 3px 3px 0 var(--pixel-shadow);
 }
 
@@ -758,18 +792,21 @@ h3,
 
 /* Switches and sliders are blocky machine parts. */
 [data-slot='switch'] {
-  border: 2px solid var(--pixel-edge);
+  border-width: 2px;
+  border-style: solid;
   box-shadow: 2px 2px 0 var(--pixel-shadow);
 }
 
 [data-slot='switch-thumb'],
 [data-slot='slider-thumb'] {
-  border: 2px solid var(--pixel-edge);
+  border-width: 2px;
+  border-style: solid;
   box-shadow: 2px 2px 0 rgb(0 0 0 / 0.25);
 }
 
 [data-slot='slider-track'] {
-  border: 1px solid var(--pixel-edge);
+  border-width: 1px;
+  border-style: solid;
 }
 
 /* The board itself is a framed cartridge sprite: no glass, no blur, and a
@@ -822,15 +859,16 @@ h3,
 }
 
 @media (prefers-reduced-motion: reduce) {
-  [data-slot='button']:not(:disabled):hover,
-  [data-slot='button']:not(:disabled):active {
+  [data-slot='button']:not([data-variant='ghost']):not([data-variant='link']):not(:disabled):hover,
+  [data-slot='button']:not([data-variant='ghost']):not([data-variant='link']):not(:disabled):active {
     transform: none;
   }
 }
 
 /* Custom surfaces that are not shadcn cards use the same framed material. */
 .pixel-inset-panel {
-  border: 2px solid var(--pixel-edge);
+  border-width: 2px;
+  border-style: solid;
   box-shadow: 4px 4px 0 var(--pixel-shadow);
   background-image: repeating-conic-gradient(
     var(--pixel-grain) 0% 25%,

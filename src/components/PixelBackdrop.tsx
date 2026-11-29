@@ -51,8 +51,12 @@ export function PixelDitherEdge({
     <span
       aria-hidden="true"
       className={cn(
-        'pointer-events-none absolute inset-x-0 block h-1.5',
-        edge === 'bottom' ? 'bottom-0' : 'top-0',
+        'pointer-events-none absolute block',
+        edge === 'top' || edge === 'bottom' ? 'inset-x-0 h-1.5' : 'inset-y-0 w-1.5',
+        edge === 'bottom' && 'bottom-0',
+        edge === 'top' && 'top-0',
+        edge === 'left' && 'left-0',
+        edge === 'right' && 'right-0',
         className,
       )}
       style={fillStyle('gradient', {
