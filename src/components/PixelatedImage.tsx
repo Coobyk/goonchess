@@ -32,21 +32,7 @@ async function renderPixelated(src: string, resolution: number): Promise<string>
   return canvas ? canvas.toDataURL('image/png') : src
 }
 
-/**
- * An image forced through a tiny ordered-dithered canvas. The browser scales
- * the small result back up with nearest-neighbour pixels, so smooth chess SVG
- * art becomes intentionally chunky instead of merely sharp.
- */
-export function PixelatedImage({
-  src,
-  alt,
-  width,
-  height,
-  draggable,
-  style,
-  className,
-  resolution,
-}: {
+type PixelatedImageProps = {
   src: string
   alt: string
   width: number
@@ -56,7 +42,51 @@ export function PixelatedImage({
   className?: string
   /** Width and height of the intermediate pixel canvas. */
   resolution?: number
-}) {
+  smooth?: boolean
+}
+
+function SmoothImage({
+  src,
+  alt,
+  width,
+  height,
+  draggable,
+  style,
+  className,
+}: PixelatedImageProps) {
+  return (
+    <img
+      src={src}
+      alt={alt}
+      width={width}
+      height={height}
+      draggable={draggable}
+      className={className}
+      style={{ imageRendering: 'auto', ...style }}
+    />
+  )
+}
+
+/**
+ * An image forced through a tiny ordered-dithered canvas. The browser scales
+ * the small result back up with nearest-neighbour pixels, so smooth chess SVG
+ * art becomes intentionally chunky instead of merely sharp.
+ */
+export function PixelatedImage(props: PixelatedImageProps) {
+  if (props.smooth) return <SmoothImage {...props} />
+  return <PixelatedImageInner {...props} />
+}
+
+function PixelatedImageInner({
+  src,
+  alt,
+  width,
+  height,
+  draggable,
+  style,
+  className,
+  resolution,
+}: PixelatedImageProps) {
   const pixelResolution = resolution ?? Math.max(12, Math.round(width * 0.5))
   const key = useMemo(() => `${pixelResolution}:${sourceHash(src)}`, [pixelResolution, src])
   const [completed, setCompleted] = useState<{ key: string; url: string } | null>(null)

@@ -1,4 +1,6 @@
+import { useContext } from 'react'
 import { SAN_LETTERS, type PieceType } from '@/engine/types'
+import { SmoothBoardPiecesContext } from '@/lib/boardPieceRendering'
 import { RAINBOW, SHAPE_OF_ICON, artToUri, rainbowUri } from '@/lib/pieceArt'
 import { BossAssembly } from './BossAssembly'
 import { PixelatedImage } from './PixelatedImage'
@@ -12,6 +14,7 @@ export function PieceGlyph({
   staggered = false,
   hit = false,
   contained = false,
+  smooth,
 }: {
   piece?: PieceType | null
   teamIndex: number
@@ -22,7 +25,10 @@ export function PieceGlyph({
   hit?: boolean
   /** Keep oversized presentations (like Boss) scaled inside the `size × size` box for thumbnails & chips. */
   contained?: boolean
+  smooth?: boolean
 }) {
+  const smoothOnBoard = useContext(SmoothBoardPiecesContext)
+  const smoothImage = smooth ?? smoothOnBoard
   if (!piece) return null
   const code = SAN_LETTERS[piece.icon]
   // A random piece is drawn in the colours of a rainbow: it changes its kind
@@ -49,6 +55,7 @@ export function PieceGlyph({
       width={size}
       height={size}
       draggable={false}
+      smooth={smoothImage}
       style={{ display: 'block', width: size, height: size }}
     />
   ) : piece.flags?.random ? (
@@ -76,6 +83,7 @@ export function PieceGlyph({
       width={size}
       height={size}
       draggable={false}
+      smooth={smoothImage}
       style={{
         display: 'block',
         width: size,
@@ -91,6 +99,7 @@ export function PieceGlyph({
       width={size}
       height={size}
       draggable={false}
+      smooth={smoothImage}
       style={{ display: 'block', width: size, height: size }}
     />
   ) : piece.icon !== 'custom' && code ? (
@@ -100,6 +109,7 @@ export function PieceGlyph({
       width={size}
       height={size}
       draggable={false}
+      smooth={smoothImage}
       style={{ display: 'block', width: size, height: size }}
     />
   ) : (

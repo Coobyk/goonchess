@@ -136,10 +136,10 @@
   --pixel-edge: #18130a;
   --pixel-shadow: rgb(24 19 10 / 0.82);
   --pixel-grain: rgb(24 19 10 / 0.045);
-  /* The board keeps its brown chess-club colours in both themes, deepened for
-     the pixel palette. */
-  --board-light: #edc983;
-  --board-dark: #9a5d35;
+  /* The board of Lichess: the brown one. It is the same in light and dark
+     mode, the way it is there. */
+  --board-light: #f0d9b5;
+  --board-dark: #b58863;
 }
 
 /* ThePornDude black: pure black behind near-black cards, with the orange
@@ -196,7 +196,7 @@
   }
   body {
     @apply bg-background text-foreground font-sans antialiased;
-    background: var(--edge-bottom);
+    background: var(--background);
     font-feature-settings: 'cv11', 'ss01';
   }
   ::selection {
@@ -809,35 +809,9 @@ h3,
   border-style: solid;
 }
 
-/* The board itself is a framed cartridge sprite: no glass, no blur, and a
-   fine ordered checker bite inside every square. */
+/* The board keeps its softer chessboard material inside the pixel interface. */
 .board-grid-shadow {
-  outline: 3px solid var(--pixel-edge);
-  outline-offset: 3px;
-  box-shadow:
-    7px 7px 0 var(--pixel-shadow),
-    inset 0 0 0 2px rgb(255 255 255 / 0.12);
-}
-
-.board-grid-shadow > button {
-  background-image:
-    repeating-conic-gradient(rgb(0 0 0 / 0.055) 0% 25%, transparent 0% 50%),
-    repeating-linear-gradient(0deg, transparent 0 3px, rgb(255 255 255 / 0.045) 3px 4px);
-  background-size: 5px 5px, 4px 4px;
-  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.08);
-}
-
-.board-grid-shadow > button:hover {
-  filter: contrast(1.08) brightness(1.04);
-}
-
-/* Fallback texture for the WebGL backdrop before its first frame or where
-   WebGL is unavailable. */
-.pixel-backdrop-fallback {
-  background-image:
-    repeating-conic-gradient(rgb(255 144 0 / 0.06) 0% 25%, transparent 0% 50%),
-    repeating-linear-gradient(45deg, transparent 0 9px, rgb(255 144 0 / 0.035) 9px 10px);
-  background-size: 10px 10px, 18px 18px;
+  border-radius: 0.25rem;
 }
 
 /* Chunky scrollbars keep even overflow regions in the same material. */
@@ -890,40 +864,27 @@ h3,
   background-size: 4px 4px !important;
 }
 
-/* Terrain marks use stepped rings and ordered speckle rather than soft glows. */
+/* Terrain marks keep the board's softer washes rather than ordered speckle. */
 .terrain-wall {
-  background-color: rgb(0 0 0 / 0.24);
+  background-color: color-mix(in oklab, var(--foreground) 25%, transparent);
   background-image: repeating-linear-gradient(
     45deg,
     transparent 0,
     transparent 5px,
-    rgb(0 0 0 / 0.32) 5px,
-    rgb(0 0 0 / 0.32) 7px
+    rgb(0 0 0 / 0.25) 5px,
+    rgb(0 0 0 / 0.25) 7px
   );
 }
 
 .terrain-void {
-  background-color: rgb(0 0 0 / 0.78);
-  background-image: repeating-conic-gradient(
-    rgb(255 255 255 / 0.055) 0% 25%,
-    transparent 0% 50%
-  );
-  background-size: 5px 5px;
+  background-color: rgb(0 0 0 / 0.75);
 }
 
 .terrain-portal {
-  background-image:
-    repeating-conic-gradient(rgb(56 189 248 / 0.2) 0% 25%, transparent 0% 50%),
-    radial-gradient(
-      circle at center,
-      rgb(56 189 248 / 0.58) 0%,
-      rgb(56 189 248 / 0.58) 24%,
-      rgb(56 189 248 / 0.26) 24%,
-      rgb(56 189 248 / 0.26) 39%,
-      transparent 39%,
-      transparent 100%
-    );
-  background-size:
-    5px 5px,
-    100% 100%;
+  background-image: radial-gradient(
+    circle at center,
+    rgb(56 189 248 / 0.55),
+    rgb(56 189 248 / 0.12) 60%,
+    transparent 72%
+  );
 }

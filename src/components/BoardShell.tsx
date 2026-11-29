@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react'
+import { SmoothBoardPiecesContext } from '@/lib/boardPieceRendering'
 import { cn } from '@/lib/utils'
 
 /** Ink that stays legible on the board's fixed light and dark squares. */
 function coordinateInk(x: number, y: number) {
-  return (x + y) % 2 === 0 ? '#5b311b' : '#fff4dc'
+  return (x + y) % 2 === 0 ? '#6f4527' : '#f8e8ca'
 }
 
 export function BoardShell({
@@ -72,7 +73,9 @@ export function BoardShell({
               gridTemplateRows: `repeat(${height}, ${cellSize}px)`,
             }}
           >
-            {children}
+            <SmoothBoardPiecesContext.Provider value={true}>
+              {children}
+            </SmoothBoardPiecesContext.Provider>
             {insideLabels &&
               ranks.map((rank, dy) => {
                 const x = flip ? width - 1 : 0
@@ -117,7 +120,11 @@ export function BoardShell({
               })}
           </div>
           {overlay && (
-            <div className="pointer-events-none absolute inset-0 z-40">{overlay}</div>
+            <div className="pointer-events-none absolute inset-0 z-40">
+              <SmoothBoardPiecesContext.Provider value={true}>
+                {overlay}
+              </SmoothBoardPiecesContext.Provider>
+            </div>
           )}
         </div>
         {externalLabels && (

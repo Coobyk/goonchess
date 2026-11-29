@@ -32,7 +32,7 @@ import {
 } from './ui/dropdown-menu'
 import { ToggleGroup, ToggleGroupItem } from './ui/toggle-group'
 import { ThemeToggle } from './ThemeToggle'
-import { PixelDitherEdge } from './PixelBackdrop'
+import { PixelDitherEdge } from './PixelDitherEdge'
 
 type Template = (typeof TEMPLATES)[number]
 

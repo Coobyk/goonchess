@@ -867,6 +867,7 @@ export function GameBoard() {
                     staggered={inst.staggered}
                     teamIndex={teamIndex(inst.team)}
                     size={Math.round(cell * 0.86)}
+                    smooth
                   />
                 </Spin>
               </span>

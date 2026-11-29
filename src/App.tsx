@@ -2,7 +2,7 @@ import { Component, lazy, Suspense, useEffect, useState, type ReactNode } from '
 import { AppHeader } from './components/AppHeader'
 import { LibraryDialog } from './components/LibraryDialog'
 import { MobileNav } from './components/MobileNav'
-import { PixelBackdrop, PixelDitherEdge } from './components/PixelBackdrop'
+import { PixelDitherEdge } from './components/PixelDitherEdge'
 import { PlayView } from './components/PlayView'
 import { ShareDialog } from './components/ShareDialog'
 import { VariantsSheet } from './components/VariantsSheet'
@@ -95,8 +95,7 @@ export default function App() {
     <TooltipProvider>
       <div className="edge-top" aria-hidden="true" />
       <div className="edge-bottom" aria-hidden="true" />
-      <div className="relative isolate flex min-h-dvh flex-col">
-        <PixelBackdrop />
+      <div className="flex min-h-dvh flex-col">
         <AppHeader
           onOpenVariants={() => setVariantsOpen(true)}
           onOpenLibrary={() => setLibraryOpen(true)}
