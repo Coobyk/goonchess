@@ -409,7 +409,7 @@ export function PiecePlayground({
                 type="button"
                 onClick={() => selectPiece(piece.id)}
                 className={cn(
-                  'group rounded-xl border bg-card p-2.5 text-left shadow-sm transition-all hover:-translate-y-0.5 hover:border-primary/60 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.98]',
+                  'group rounded-xl border bg-card p-2.5 text-left font-sans shadow-sm transition-all hover:-translate-y-0.5 hover:border-primary/60 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.98]',
                   selected && 'border-primary bg-primary/5 ring-1 ring-primary/40',
                 )}
               >
@@ -459,7 +459,7 @@ export function PiecePlayground({
                   type="button"
                   onClick={() => selectPiece(piece.id)}
                   className={cn(
-                    'flex min-h-10 shrink-0 snap-start items-center gap-2 rounded-full border bg-card py-1 pl-1.5 pr-2.5 text-left shadow-sm transition-all hover:border-primary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.98]',
+                    'flex min-h-10 shrink-0 snap-start items-center gap-2 rounded-full border bg-card py-1 pl-1.5 pr-2.5 text-left font-sans shadow-sm transition-all hover:border-primary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.98]',
                     selected && 'border-primary bg-primary/10 ring-1 ring-primary/40',
                   )}
                 >
@@ -487,7 +487,7 @@ export function PiecePlayground({
             </div>
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1.5 lg:flex-wrap lg:gap-2">
-                <h2 className="truncate text-base font-semibold tracking-tight lg:text-2xl">{selectedPiece.name}</h2>
+                <h2 className="truncate text-base font-semibold lg:text-2xl">{selectedPiece.name}</h2>
                 <Badge className="hidden font-mono text-xs lg:inline-flex">{selectedPiece.value} pt{selectedPiece.value === 1 ? '' : 's'}</Badge>
                 {(selectedPiece.lives ?? 1) > 1 && <Badge variant="secondary" className="hidden lg:inline-flex">{selectedPiece.lives} lives</Badge>}
                 <Badge variant="secondary" className="hidden lg:inline-flex">×{selectedCount} in setup</Badge>
@@ -503,7 +503,7 @@ export function PiecePlayground({
                 type="button"
                 onClick={() => setMobilePane('sandbox')}
                 className={cn(
-                  'min-h-10 rounded-md px-1 text-[11px] font-medium transition-all active:scale-[0.98]',
+                  'min-h-10 rounded-md px-1 text-xs font-medium transition-all active:scale-[0.98]',
                   mobilePane === 'sandbox' ? 'bg-muted text-foreground font-semibold shadow-xs' : 'text-muted-foreground',
                 )}
               >
@@ -513,7 +513,7 @@ export function PiecePlayground({
                 type="button"
                 onClick={() => setMobilePane('details')}
                 className={cn(
-                  'min-h-10 rounded-md px-1 text-[11px] font-medium transition-all active:scale-[0.98]',
+                  'min-h-10 rounded-md px-1 text-xs font-medium transition-all active:scale-[0.98]',
                   mobilePane === 'details' ? 'bg-muted text-foreground font-semibold shadow-xs' : 'text-muted-foreground',
                 )}
               >

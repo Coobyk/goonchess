@@ -762,7 +762,7 @@ export function GameBoard() {
                   }}
                   onPointerLeave={() => setHover(null)}
                   className={cn(
-                    'relative flex cursor-pointer items-center justify-center p-0 transition-[filter] outline-none',
+                    'relative flex cursor-pointer items-center justify-center p-0 font-sans transition-[filter] outline-none',
                     boardNeedsPan && (!piece || piece.team !== turn || game.winner)
                       ? 'touch-manipulation'
                       : 'touch-none',
@@ -808,7 +808,7 @@ export function GameBoard() {
 
                   {piece && pieceType && (pieceType.lives ?? 1) > 1 && (
                     <span
-                      className="pointer-events-none absolute bottom-0.5 left-1/2 z-30 -translate-x-1/2 whitespace-nowrap rounded-full border border-red-400/60 bg-zinc-950/95 px-1.5 py-0.5 text-[10px] font-bold leading-none text-red-300 shadow-md"
+                      className="pointer-events-none absolute bottom-0.5 left-1/2 z-30 -translate-x-1/2 whitespace-nowrap rounded-full border border-red-400/60 bg-zinc-950/95 px-1.5 py-0.5 font-mono text-[10px] font-bold leading-none text-red-300 shadow-md"
                       aria-label={`${pieceType.name}: ${piece.lives ?? pieceType.lives} of ${pieceType.lives} lives`}
                     >
                       {piece.lives ?? pieceType.lives} / {pieceType.lives} ♥

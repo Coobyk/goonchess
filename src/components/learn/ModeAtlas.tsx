@@ -355,7 +355,7 @@ export function ModeAtlas({ onLearnVariant }: { onLearnVariant?: () => void }) {
             <Sparkles className="size-4" /> Mode atlas
           </div>
           <div>
-            <h2 className="text-2xl font-semibold tracking-tight">Explore every mode</h2>
+            <h2 className="text-2xl font-semibold">Explore every mode</h2>
             <p className="text-muted-foreground mt-1 max-w-2xl text-sm">
               Compare boards, signature pieces and extra rules, then open a mode in Learn or jump
               straight into a game.

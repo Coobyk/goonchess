@@ -24,7 +24,7 @@ export function MobileNav({
 
   const itemClass = (active: boolean) =>
     cn(
-      'relative flex h-[52px] min-w-0 flex-col items-center justify-center gap-0.5 text-[11px] font-medium leading-none transition-all active:scale-95',
+      'pixel-label relative flex h-[52px] min-w-0 flex-col items-center justify-center gap-0.5 text-xs font-medium leading-none transition-all active:scale-95',
       active ? 'text-foreground' : 'text-muted-foreground',
     )
 

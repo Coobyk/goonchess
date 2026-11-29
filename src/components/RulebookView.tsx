@@ -171,7 +171,7 @@ export function RulebookView() {
       {/* Mobile compact Learn header — keeps tabs and content in the first viewport without a tall hero wall. */}
       <div className="flex items-center justify-between gap-2 lg:hidden">
         <div className="min-w-0">
-          <h1 className="truncate text-lg font-semibold leading-tight tracking-tight">
+          <h1 className="truncate text-lg font-semibold leading-tight">
             {variant.name}
           </h1>
           <p className="text-muted-foreground truncate font-mono text-[11px]">
@@ -227,7 +227,7 @@ export function RulebookView() {
               </div>
 
               <div className="space-y-1.5">
-                <h1 className="text-4xl font-semibold tracking-tight">{variant.name}</h1>
+                <h1 className="text-4xl font-semibold">{variant.name}</h1>
                 <p className="text-muted-foreground text-base">
                   {variant.description ||
                     'Interactive rules, movement diagrams and live tactics for the current variant.'}
@@ -750,7 +750,7 @@ export function RulebookView() {
                             key={piece.id}
                             type="button"
                             onClick={() => openPieceInLab(piece.id)}
-                            className="group flex min-w-0 flex-col items-center gap-2.5 rounded-xl border bg-muted/15 p-3.5 text-center transition-all hover:-translate-y-0.5 hover:border-primary/60 hover:bg-muted/35 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.98]"
+                            className="group flex min-w-0 flex-col items-center gap-2.5 rounded-xl border bg-muted/15 p-3.5 text-center font-sans transition-all hover:-translate-y-0.5 hover:border-primary/60 hover:bg-muted/35 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.98]"
                           >
                             <PieceDiagram
                               variant={variant}

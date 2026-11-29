@@ -34,7 +34,7 @@ import { downloadBlob, fileNameFor, positionName, renderBoardImage } from '@/lib
 import { playSound } from '@/lib/sound'
 import { isPocketSquare, type GameState, type TeamConfig, type Variant } from '@/engine/types'
 
-const ACTION_BUTTON_CLASS = 'h-11 min-h-11 w-full flex-col gap-0.5 px-1 text-[10px] md:h-8 md:min-h-8 md:w-auto md:flex-row md:gap-1.5 md:px-2.5 md:text-xs'
+const ACTION_BUTTON_CLASS = 'h-11 min-h-11 w-full flex-col gap-0.5 px-1 text-xs md:h-8 md:min-h-8 md:w-auto md:flex-row md:gap-1.5 md:px-2.5'
 
 const STATUS_TEXT: Partial<Record<GameState['status'], string>> = {
   checkmate: 'Checkmate',
@@ -575,7 +575,7 @@ export function PlayView() {
           dark={theme === 'dark'}
         />
         <MoveTicker />
-        <div className={cn('w-full max-w-xl gap-2 md:flex md:w-auto md:flex-wrap md:items-center md:justify-center', online ? 'flex' : 'grid grid-cols-6')}>
+        <div className={cn('w-full max-w-xl gap-2 md:flex md:w-auto md:flex-wrap md:items-center md:justify-center', online ? 'flex' : 'grid grid-cols-3')}>
           {!online && (
             <>
               <Button variant="outline" size="sm" className={cn('order-2 md:order-none', ACTION_BUTTON_CLASS)} onClick={resetGame}>

@@ -275,7 +275,7 @@ export function AppHeader({
             href="/"
             aria-label="Goonchess home"
             onClick={goHome}
-            className="font-pixel flex h-11 shrink-0 items-center text-[17px] font-extrabold tracking-tight transition-opacity hover:opacity-90 active:scale-[0.98] lg:text-xl"
+            className="font-pixel flex h-11 shrink-0 items-center text-base transition-opacity hover:opacity-90 active:scale-[0.98] lg:text-xl"
           >
             Goon
             <span className="ml-1 rounded-md bg-primary px-1.5 py-0.5 text-primary-foreground">
@@ -287,7 +287,7 @@ export function AppHeader({
             onClick={onOpenVariants}
             aria-haspopup="dialog"
             aria-label={`Choose a variant. Current: ${variant.name}`}
-            className="flex h-11 min-w-0 max-w-[38vw] items-center gap-1 rounded-full border bg-muted/50 px-3 text-xs font-medium transition-all active:scale-95 lg:hidden"
+            className="pixel-label flex h-11 min-w-0 max-w-[38vw] items-center gap-1 rounded-full border bg-muted/50 px-3 text-xs font-medium transition-all active:scale-95 lg:hidden"
           >
             <span className="truncate">{variant.name}</span>
             <ChevronDown className="size-3.5 shrink-0 opacity-60" />

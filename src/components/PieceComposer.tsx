@@ -169,7 +169,7 @@ export function PieceComposer({
                       height={38}
                       draggable={false}
                     />
-                    <span className="w-full truncate text-center text-[10px] leading-tight">{item.name}</span>
+                    <span className="w-full truncate text-center text-xs leading-tight">{item.name}</span>
                   </button>
                 ))}
               </div>

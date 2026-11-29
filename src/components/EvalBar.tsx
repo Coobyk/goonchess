@@ -1,4 +1,3 @@
-import { ditherMaskStyle } from '@/lib/dither'
 import { cn } from '@/lib/utils'
 import { mateIn } from '@/engine/ai/score'
 
@@ -32,7 +31,7 @@ export function EvalBar({
     return (
       <div
         className={cn(
-          'relative h-5 w-full shrink-0 overflow-hidden rounded-sm border bg-zinc-800',
+          'relative h-5 w-full shrink-0 overflow-hidden border-2 border-[color:var(--pixel-edge)] bg-zinc-800 shadow-[2px_2px_0_var(--pixel-shadow)]',
           className,
         )}
         title={`${label} for the first army`}
@@ -41,9 +40,9 @@ export function EvalBar({
         {/* The first army's share, filled from the left. */}
         <div
           className="absolute inset-y-0 left-0 bg-zinc-100 transition-[width] duration-500"
-          style={{ width: `${share}%`, ...ditherMaskStyle(0.8125, { cell: 2 }) }}
+          style={{ width: `${share}%` }}
         />
-        <span className="absolute inset-0 grid place-items-center text-center font-mono text-[10px] leading-none font-semibold tabular-nums mix-blend-difference text-white">
+        <span className="absolute inset-0 grid place-items-center text-center font-mono text-xs leading-none font-semibold tabular-nums mix-blend-difference text-white">
           {label}
         </span>
       </div>
@@ -53,7 +52,7 @@ export function EvalBar({
   return (
     <div
       className={cn(
-        'relative flex h-full w-5 shrink-0 overflow-hidden rounded-sm border bg-zinc-800',
+        'relative flex w-5 shrink-0 self-stretch overflow-hidden border-2 border-[color:var(--pixel-edge)] bg-zinc-800 shadow-[2px_2px_0_var(--pixel-shadow)]',
         className,
       )}
       title={`${label} for the first army`}
@@ -62,10 +61,10 @@ export function EvalBar({
       {/* The first army's share, filled from the bottom. */}
       <div
         className="absolute inset-x-0 bottom-0 bg-zinc-100 transition-[height] duration-500"
-        style={{ height: `${share}%`, ...ditherMaskStyle(0.8125, { cell: 2 }) }}
+        style={{ height: `${share}%` }}
       />
       <span
-        className="absolute inset-x-0 top-1/2 -translate-y-1/2 text-center font-mono text-[10px] leading-none font-semibold tabular-nums mix-blend-difference text-white"
+        className="absolute inset-x-0 top-1/2 -translate-y-1/2 text-center font-mono text-xs leading-none font-semibold tabular-nums mix-blend-difference text-white"
         style={{ writingMode: 'vertical-rl' }}
       >
         {label}

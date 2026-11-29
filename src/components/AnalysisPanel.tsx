@@ -207,7 +207,7 @@ export function AnalysisPanel() {
                   <Button
                     variant="ghost"
                     size="sm"
-                    className="min-h-10 px-2 text-[11px] lg:min-h-8"
+                    className="min-h-10 px-2 text-xs lg:min-h-8"
                     onClick={() => setAnalysis({ showLine: !analysis.showLine })}
                   >
                     {analysis.showLine ? 'Hide the line' : 'Show the line'}

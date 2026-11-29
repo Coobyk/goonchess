@@ -621,38 +621,43 @@ canvas {
   image-rendering: pixelated;
 }
 
-button,
-[data-slot='button'],
-[data-slot='toggle-group-item'],
-[role='tab'],
-[role='menuitem'],
-select {
-  font-family: var(--font-pixel);
-  font-variation-settings: 'ELSH' 1;
-  letter-spacing: 0.025em;
-}
-
-h1,
-h2,
-h3,
-[data-slot='card-title'],
-[data-slot='dialog-title'],
-[data-slot='bottom-sheet-title'],
-[data-slot='alert-title'] {
-  font-family: var(--font-pixel);
-  font-variation-settings: 'ELSH' 1;
-  letter-spacing: 0.02em;
+@layer components {
+  button,
+  [data-button],
+  [data-slot='toggle-group-item'],
+  [data-slot='tabs-trigger'],
+  [data-slot='select-trigger'],
+  [data-slot='badge'],
+  [role='tab'],
+  select,
+  .font-pixel,
+  .pixel-label,
+  h1,
+  h2,
+  h3,
+  [data-slot='card-title'],
+  [data-slot='dialog-title'],
+  [data-slot='bottom-sheet-title'],
+  [data-slot='alert-title'] {
+    font-family: var(--font-pixel);
+    font-variation-settings: 'ELSH' 1;
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: 'tnum' 1;
+    font-synthesis: none;
+    letter-spacing: 0;
+    text-rendering: geometricPrecision;
+  }
 }
 
 /* Buttons are little cartridge labels: hard edge, hard shadow, hard press.
    Ghost buttons stay quiet so dense menus do not turn into a wall of boxes. */
-[data-slot='button'] {
+[data-button] {
   border-width: 2px;
   border-style: solid;
   text-transform: uppercase;
 }
 
-[data-slot='button']:not([data-variant='ghost']):not([data-variant='link']) {
+[data-button]:not([data-variant='ghost']):not([data-variant='link']) {
   box-shadow: 3px 3px 0 var(--pixel-shadow);
   background-image: repeating-linear-gradient(
     0deg,
@@ -661,12 +666,12 @@ h3,
   );
 }
 
-[data-slot='button']:not([data-variant='ghost']):not([data-variant='link']):not(:disabled):hover {
+[data-button]:not([data-variant='ghost']):not([data-variant='link']):not(:disabled):hover {
   transform: translate(-1px, -1px);
   box-shadow: 4px 4px 0 var(--pixel-shadow);
 }
 
-[data-slot='button']:not([data-variant='ghost']):not([data-variant='link']):not(:disabled):active {
+[data-button]:not([data-variant='ghost']):not([data-variant='link']):not(:disabled):active {
   transform: translate(2px, 2px);
   box-shadow: 1px 1px 0 var(--pixel-shadow);
 }
@@ -675,7 +680,7 @@ h3,
    semantic utilities such as border-primary and border-destructive can still
    win where a component asks for them. */
 @layer components {
-  [data-slot='button']:not([data-variant='ghost']):not([data-variant='link']),
+  [data-button]:not([data-variant='ghost']):not([data-variant='link']),
   [data-slot='card'],
   [data-slot='alert'],
   [data-slot='badge'],
@@ -699,8 +704,8 @@ h3,
     border-color: var(--pixel-edge);
   }
 
-  [data-slot='button'][data-variant='ghost'],
-  [data-slot='button'][data-variant='link'] {
+  [data-button][data-variant='ghost'],
+  [data-button][data-variant='link'] {
     border-color: transparent;
   }
 }
@@ -731,9 +736,7 @@ h3,
 
 [data-slot='badge'] {
   box-shadow: 2px 2px 0 var(--pixel-shadow);
-  font-family: var(--font-pixel);
   text-transform: uppercase;
-  letter-spacing: 0.04em;
 }
 
 /* Fields are inset cells rather than soft floating inputs. */
@@ -833,8 +836,8 @@ h3,
 }
 
 @media (prefers-reduced-motion: reduce) {
-  [data-slot='button']:not([data-variant='ghost']):not([data-variant='link']):not(:disabled):hover,
-  [data-slot='button']:not([data-variant='ghost']):not([data-variant='link']):not(:disabled):active {
+  [data-button]:not([data-variant='ghost']):not([data-variant='link']):not(:disabled):hover,
+  [data-button]:not([data-variant='ghost']):not([data-variant='link']):not(:disabled):active {
     transform: none;
   }
 }
