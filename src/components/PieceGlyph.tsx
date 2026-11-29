@@ -1,6 +1,7 @@
 import { SAN_LETTERS, type PieceType } from '@/engine/types'
 import { RAINBOW, SHAPE_OF_ICON, artToUri, rainbowUri } from '@/lib/pieceArt'
 import { BossAssembly } from './BossAssembly'
+import { PixelatedImage } from './PixelatedImage'
 
 export function PieceGlyph({
   piece,
@@ -42,7 +43,7 @@ export function PieceGlyph({
       hit={hit}
     />
   ) : shape ? (
-    <img
+    <PixelatedImage
       src={rainbowUri(shape, light)}
       alt={piece.name}
       width={size}
@@ -69,8 +70,8 @@ export function PieceGlyph({
     </span>
   ) : piece.images?.[teamIndex] ? (
     // A piece with a picture of its own, one for each side.
-    <img
-      src={piece.images[teamIndex]}
+    <PixelatedImage
+      src={piece.images[teamIndex]!}
       alt={piece.name}
       width={size}
       height={size}
@@ -84,7 +85,7 @@ export function PieceGlyph({
     />
   ) : piece.art && piece.art.length ? (
     // A piece that was drawn in the composer.
-    <img
+    <PixelatedImage
       src={artToUri(piece.art, teamIndex === 0)}
       alt={piece.name}
       width={size}
@@ -93,7 +94,7 @@ export function PieceGlyph({
       style={{ display: 'block', width: size, height: size }}
     />
   ) : piece.icon !== 'custom' && code ? (
-    <img
+    <PixelatedImage
       src={`/pieces/cburnett/${teamIndex === 0 ? 'w' : 'b'}${code}.svg`}
       alt={piece.name}
       width={size}

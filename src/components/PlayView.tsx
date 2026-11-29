@@ -92,7 +92,7 @@ function TeamPlate({
   return (
     <div
       className={cn(
-        'flex w-full max-w-xl items-center gap-2 rounded-lg border px-2.5 py-1.5 sm:gap-3 sm:px-3 sm:py-2',
+        'pixel-inset-panel flex w-full max-w-xl items-center gap-2 rounded-lg px-2.5 py-1.5 sm:gap-3 sm:px-3 sm:py-2',
         game.turn === team.id && !game.winner
           ? 'border-foreground bg-secondary ring-1 ring-foreground/15'
           : 'bg-card',
@@ -336,7 +336,7 @@ function MoveTicker() {
       </Button>
       <div
         ref={stripRef}
-        className="scroll-region scrollbar-none scroll-pl-2 flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto rounded-xl border bg-card px-2 py-1"
+        className="pixel-inset-panel scroll-region scrollbar-none scroll-pl-2 flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto rounded-xl bg-card px-2 py-1"
         style={(() => {
           const mask =
             fades.left && fades.right

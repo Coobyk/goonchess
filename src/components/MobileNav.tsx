@@ -61,7 +61,7 @@ export function MobileNav({
   return (
     <nav
       aria-label="Primary"
-      className="bg-background/95 fixed inset-x-0 bottom-0 z-40 border-t pb-[env(safe-area-inset-bottom,0px)] backdrop-blur-md lg:hidden"
+      className="bg-background/95 fixed inset-x-0 bottom-0 z-40 border-t-2 border-[color:var(--pixel-edge)] pb-[env(safe-area-inset-bottom,0px)] lg:hidden"
     >
       <div className="grid grid-cols-4 gap-2 px-2">
         {renderViewItem(NAV_ITEMS[0])}

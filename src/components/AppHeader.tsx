@@ -32,6 +32,7 @@ import {
 } from './ui/dropdown-menu'
 import { ToggleGroup, ToggleGroupItem } from './ui/toggle-group'
 import { ThemeToggle } from './ThemeToggle'
+import { PixelDitherEdge } from './PixelBackdrop'
 
 type Template = (typeof TEMPLATES)[number]
 
@@ -266,14 +267,15 @@ export function AppHeader({
   )
 
   return (
-    <header className="bg-background/80 safe-top sticky top-0 z-40 border-b backdrop-blur-xl">
+    <header className="bg-background/95 safe-top sticky top-0 z-40 overflow-hidden border-b-2 border-[color:var(--pixel-edge)]">
+      <PixelDitherEdge />
       <div className="mx-auto flex h-12 w-full max-w-[1500px] items-center gap-0.5 px-2 sm:px-4 lg:h-16 lg:gap-1.5 lg:px-8">
         <div className="flex min-w-0 flex-1 items-center gap-1.5 lg:flex-none lg:gap-3">
           <a
             href="/"
             aria-label="Goonchess home"
             onClick={goHome}
-            className="flex h-11 shrink-0 items-center text-[17px] font-extrabold tracking-tight transition-opacity hover:opacity-90 active:scale-[0.98] lg:text-xl"
+            className="font-pixel flex h-11 shrink-0 items-center text-[17px] font-extrabold tracking-tight transition-opacity hover:opacity-90 active:scale-[0.98] lg:text-xl"
           >
             Goon
             <span className="ml-1 rounded-md bg-primary px-1.5 py-0.5 text-primary-foreground">

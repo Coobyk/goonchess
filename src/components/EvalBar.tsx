@@ -1,3 +1,4 @@
+import { ditherMaskStyle } from '@/lib/dither'
 import { cn } from '@/lib/utils'
 import { mateIn } from '@/engine/ai/score'
 
@@ -40,7 +41,7 @@ export function EvalBar({
         {/* The first army's share, filled from the left. */}
         <div
           className="absolute inset-y-0 left-0 bg-zinc-100 transition-[width] duration-500"
-          style={{ width: `${share}%` }}
+          style={{ width: `${share}%`, ...ditherMaskStyle(0.8125, { cell: 2 }) }}
         />
         <span className="absolute inset-0 grid place-items-center text-center font-mono text-[10px] leading-none font-semibold tabular-nums mix-blend-difference text-white">
           {label}
@@ -61,7 +62,7 @@ export function EvalBar({
       {/* The first army's share, filled from the bottom. */}
       <div
         className="absolute inset-x-0 bottom-0 bg-zinc-100 transition-[height] duration-500"
-        style={{ height: `${share}%` }}
+        style={{ height: `${share}%`, ...ditherMaskStyle(0.8125, { cell: 2 }) }}
       />
       <span
         className="absolute inset-x-0 top-1/2 -translate-y-1/2 text-center font-mono text-[10px] leading-none font-semibold tabular-nums mix-blend-difference text-white"

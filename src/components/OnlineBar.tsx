@@ -177,7 +177,7 @@ export function OnlineBar() {
       <div className="w-full max-w-xl space-y-2">
         <div
           className={cn(
-            'flex min-h-11 w-full items-center gap-2 rounded-xl border px-2.5 py-1.5 text-sm',
+            'pixel-inset-panel flex min-h-11 w-full items-center gap-2 rounded-xl px-2.5 py-1.5 text-sm',
             tone === 'live' && 'border-primary/40 bg-primary/5',
             tone === 'warn' && 'border-destructive/40 bg-destructive/5',
           )}
@@ -332,7 +332,7 @@ export function OnlineBar() {
   return (
     <div
       className={cn(
-        'flex w-full flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border px-3 py-2 text-sm',
+        'pixel-inset-panel flex w-full flex-wrap items-center gap-x-3 gap-y-2 rounded-xl px-3 py-2 text-sm',
         tone === 'live' && 'border-primary/40 bg-primary/5',
         tone === 'warn' && 'border-destructive/40 bg-destructive/5',
       )}

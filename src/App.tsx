@@ -2,6 +2,7 @@ import { Component, lazy, Suspense, useEffect, useState, type ReactNode } from '
 import { AppHeader } from './components/AppHeader'
 import { LibraryDialog } from './components/LibraryDialog'
 import { MobileNav } from './components/MobileNav'
+import { PixelBackdrop, PixelDitherEdge } from './components/PixelBackdrop'
 import { PlayView } from './components/PlayView'
 import { ShareDialog } from './components/ShareDialog'
 import { VariantsSheet } from './components/VariantsSheet'
@@ -94,7 +95,8 @@ export default function App() {
     <TooltipProvider>
       <div className="edge-top" aria-hidden="true" />
       <div className="edge-bottom" aria-hidden="true" />
-      <div className="flex min-h-dvh flex-col">
+      <div className="relative isolate flex min-h-dvh flex-col">
+        <PixelBackdrop />
         <AppHeader
           onOpenVariants={() => setVariantsOpen(true)}
           onOpenLibrary={() => setLibraryOpen(true)}
@@ -107,7 +109,8 @@ export default function App() {
             </Suspense>
           </RouteErrorBoundary>
         </main>
-        <footer className="border-t">
+        <footer className="relative overflow-hidden border-t-2 border-[color:var(--pixel-edge)] bg-background/90">
+          <PixelDitherEdge edge="top" />
           <div className="text-muted-foreground mx-auto flex w-full max-w-[1500px] flex-col items-center justify-center gap-x-4 gap-y-2 px-4 pt-4 pb-[calc(4rem_+_env(safe-area-inset-bottom,0px))] text-center text-xs sm:flex-row sm:justify-between sm:text-left lg:px-8 lg:pb-4">
             <span>
               Goonchess · built by{' '}

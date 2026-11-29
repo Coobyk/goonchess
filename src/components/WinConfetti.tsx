@@ -11,7 +11,6 @@ interface Particle {
   rot: number
   vr: number
   color: string
-  round: boolean
   life: number
 }
 
@@ -36,7 +35,6 @@ function makeParticles(width: number, height: number, teamColor?: string) {
         rot: Math.random() * Math.PI * 2,
         vr: (Math.random() - 0.5) * 0.4,
         color: colors[Math.floor(Math.random() * colors.length)],
-        round: Math.random() < 0.2,
         life: 1,
       })
     }
@@ -55,7 +53,6 @@ function makeParticles(width: number, height: number, teamColor?: string) {
       rot: Math.random() * Math.PI * 2,
       vr: (Math.random() - 0.5) * 0.3,
       color: colors[Math.floor(Math.random() * colors.length)],
-      round: Math.random() < 0.25,
       life: 1,
     })
   }
@@ -111,13 +108,7 @@ function ConfettiCanvas({ teamColor }: { teamColor?: string }) {
         ctx.translate(p.x, p.y)
         ctx.rotate(p.rot)
         ctx.fillStyle = p.color
-        if (p.round) {
-          ctx.beginPath()
-          ctx.arc(0, 0, p.w / 2, 0, Math.PI * 2)
-          ctx.fill()
-        } else {
-          ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h)
-        }
+        ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h)
         ctx.restore()
       }
       if (alive > 0 && frame < 400) {

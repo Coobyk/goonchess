@@ -9,6 +9,7 @@ import {
   singleShapeArt,
 } from '@/lib/pieceArt'
 import { Button } from './ui/button'
+import { PixelatedImage } from './PixelatedImage'
 import {
   Dialog,
   DialogContent,
@@ -119,7 +120,7 @@ export function PieceComposer({
               onPointerDown={onPointerDown}
               role="presentation"
             >
-              <img
+              <PixelatedImage
                 src={uri}
                 alt="The piece being drawn"
                 width={PREVIEW - 20}
@@ -134,13 +135,13 @@ export function PieceComposer({
                 className="flex items-center justify-center rounded bg-[#ebe9e3]"
                 style={{ width: 44, height: 44 }}
               >
-                <img src={uri} alt="" width={38} height={38} draggable={false} />
+                <PixelatedImage src={uri} alt="" width={38} height={38} draggable={false} />
               </div>
               <div
                 className="flex items-center justify-center rounded bg-[#6b6b74]"
                 style={{ width: 44, height: 44 }}
               >
-                <img src={darkUri} alt="" width={38} height={38} draggable={false} />
+                <PixelatedImage src={darkUri} alt="" width={38} height={38} draggable={false} />
               </div>
             </div>
           </div>
@@ -161,7 +162,7 @@ export function PieceComposer({
                       setActive(0)
                     }}
                   >
-                    <img
+                    <PixelatedImage
                       src={artToUri(item.art, true)}
                       alt={item.name}
                       width={38}
@@ -189,7 +190,7 @@ export function PieceComposer({
                     )}
                     onClick={() => setActive(i)}
                   >
-                    <img
+                    <PixelatedImage
                       src={artToUri([{ ...l, x: 0, y: 0, scale: 1 }], true)}
                       alt=""
                       width={26}

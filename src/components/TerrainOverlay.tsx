@@ -6,10 +6,10 @@ import type { Terrain } from '@/engine/types'
  */
 
 const OVERLAY: Partial<Record<Terrain, string>> = {
-  wall: 'bg-foreground/25 [background-image:repeating-linear-gradient(45deg,transparent_0_5px,rgba(0,0,0,0.25)_5px_7px)]',
-  void: 'bg-black/75',
-  portal: 'bg-[radial-gradient(circle_at_center,rgba(56,189,248,0.55),rgba(56,189,248,0.12)_60%,transparent_72%)]',
-  oneway: 'bg-[radial-gradient(circle_at_center,rgba(56,189,248,0.55),rgba(56,189,248,0.12)_60%,transparent_72%)]',
+  wall: 'terrain-wall',
+  void: 'terrain-void',
+  portal: 'terrain-portal',
+  oneway: 'terrain-portal',
 }
 
 /** The square-sized wash a board square wears. */
@@ -24,8 +24,8 @@ const SWATCH: Record<Terrain, string> = {
     'border bg-[repeating-conic-gradient(var(--color-muted)_0%_25%,transparent_0%_50%)] bg-[length:6px_6px]',
   wall: 'border bg-[repeating-linear-gradient(45deg,transparent_0_2px,rgba(0,0,0,0.35)_2px_4px)]',
   void: 'border bg-black',
-  portal: 'bg-[radial-gradient(circle_at_center,rgba(56,189,248,0.9),rgba(56,189,248,0.15))]',
-  oneway: 'bg-[radial-gradient(circle_at_center,rgba(56,189,248,0.9),rgba(56,189,248,0.15))]',
+  portal: 'terrain-portal border',
+  oneway: 'terrain-portal border',
 }
 
 /** The legend-sized sample next to a terrain's name. */

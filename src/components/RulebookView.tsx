@@ -26,6 +26,7 @@ import {
   Wrench,
   Zap,
 } from 'lucide-react'
+import { fillStyle } from '@/lib/dither'
 import { TEMPLATES } from '@/engine/templates'
 import type { TeamConfig, Terrain, VariantRule, WinConditionKind } from '@/engine/types'
 import { RULE_COPY, TERRAIN_COPY, WIN_COPY } from '@/lib/learnCopy'
@@ -200,7 +201,18 @@ export function RulebookView() {
       {/* Desktop rich hero card */}
       <Card className="hidden overflow-hidden py-0 lg:block">
         <CardContent className="relative px-7 py-7">
-          <div className="pointer-events-none absolute -right-20 -top-24 size-64 rounded-full bg-primary/12 blur-3xl" />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-y-0 right-0 w-56 opacity-70"
+            style={fillStyle('gradient', {
+              color: 'orange',
+              edge: 'right',
+              length: 32,
+              from: 0.75,
+              to: 0,
+              cell: 4,
+            })}
+          />
           <div className="relative flex flex-row items-end justify-between gap-5">
             <div className="max-w-3xl space-y-3">
               <div className="flex flex-wrap items-center gap-2">
