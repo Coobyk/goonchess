@@ -27,7 +27,7 @@
         "d3-shape": "^3.2.0",
         "fflate": "^0.8.3",
         "lucide-react": "^1.59.0",
-        "medeo-font": "^1.0.0-rc.3",
+        "medeo-font": "^1.1.0",
         "mp4-muxer": "^5.2.2",
         "react": "^19.2.8",
         "react-dom": "^19.2.8",
@@ -595,7 +595,7 @@
 
     "math-intrinsics": ["math-intrinsics@1.1.0", "", {}, "sha512-/IXtbwEk5HTPyEwyKX6hGkYXxM9nbj64B+ilVJnC/R6B0pH5G4V3b0pVbL7DBj4tkhBAppbQUlf6F6Xl9LHu1g=="],
 
-    "medeo-font": ["medeo-font@1.0.0-rc.3", "", { "peerDependencies": { "next": ">=13.2.0" }, "optionalPeers": ["next"] }, "sha512-daX+W0GKG8C3h0JeulC3cCDEMvtrHfbNyHQH4yd0Y4HsKkPgqtP6LMNGAiqcMYnx3OrpZPgf6GTYbzrCXlJuPw=="],
+    "medeo-font": ["medeo-font@1.1.0", "", { "peerDependencies": { "next": ">=13.2.0" }, "optionalPeers": ["next"] }, "sha512-yV5AolfTvbW/bUk60da4H4KGU11FAstmreRv7tvJaikl5UyRl2tNyoc3lGR6OCseC7Qb9E2vqJgUCLxyhWUWog=="],
 
     "mime-db": ["mime-db@1.52.0", "", {}, "sha512-sPU4uV7dYlvtWJxwwxHD0PuihVNiE7TyAbQ5SWxDCB9mUYvOgroQOwYQQOKPJ8CIbE+1ETVlOoK1UC2nU3gYvg=="],
 
