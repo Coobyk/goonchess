@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type Keyboard
 import { TerrainOverlay } from './TerrainOverlay'
 import { BoardShell, tileBackground } from './BoardShell'
 import { PieceGlyph } from './PieceGlyph'
-import { boardCellSize, useElementWidth } from '@/lib/boardMetrics'
+import { boardCellSize, useElementWidth, useViewportHeight } from '@/lib/boardMetrics'
 import { useMediaQuery } from '@/lib/mediaQuery'
 import { EvalBar } from './EvalBar'
 import { MoveAnimationLayer } from './MoveAnimationLayer'
@@ -310,9 +310,24 @@ export function GameBoard() {
   const { variant, board, pieceTypes, turn } = game
   const { width: cols, height: rows } = variant.board
   const isSm = useMediaQuery('(min-width: 640px)')
+  const isLg = useMediaQuery('(min-width: 1024px)')
+  const viewportHeight = useViewportHeight()
   const evalActive =
     (analysisMode === 'engine' || analysisMode === 'computer') && (!!analysisResult || !!game.winner)
-  const cell = boardCellSize(width, cols, 64, 24, isSm ? (evalActive ? 72 : 44) : 0)
+  const minCell = !isSm && cols > 8 ? 34 : 24
+  const mobileMaxBoardHeight = !isLg
+    ? Math.max(240, viewportHeight - (evalActive ? 315 : 285))
+    : undefined
+  const cell = boardCellSize(
+    width,
+    cols,
+    64,
+    minCell,
+    isSm ? (evalActive ? 72 : 44) : 0,
+    mobileMaxBoardHeight,
+    rows,
+  )
+  const boardNeedsPan = !isSm && width > 0 && cols * cell > width
   // The square the keyboard cursor is on. Arrow keys move it, Enter plays.
   const [cursor, setCursor] = useState<{ x: number; y: number } | null>(() => ({
     x: 0,
@@ -608,215 +623,225 @@ export function GameBoard() {
           orientation={isSm ? 'vertical' : 'horizontal'}
         />
       )}
-      <BoardShell
-        allowOverflow={variant.pieceTypes.some((p) => (p.lives ?? 1) > 1)}
-        width={cols}
-        height={rows}
-        cellSize={cell}
-        flip={flipBoard}
-        compactCoords={!isSm}
-        overlay={
-          <>
-            {Array.from({ length: rows }, (_, y) => Array.from({ length: cols }, (_, x) => {
-              const moves = [...legalMoves, ...hoverMoves].filter((m) => m.finalTo.x === x && m.finalTo.y === y)
-              if (!moves.length) return null
-              const captures = moves.some((m) => !!m.capturedId)
-              return (
-                <span
-                  key={`${x},${y}`}
-                  data-legal-move={`${x},${y}`}
-                  className="pointer-events-none absolute z-40 flex items-center justify-center"
-                  style={{ left: (flipBoard ? cols - 1 - x : x) * cell, top: (flipBoard ? rows - 1 - y : y) * cell, width: cell, height: cell }}
-                >
-                  {captures ? (
-                    <span className="absolute inset-[8%] rounded-sm ring-[3px] ring-inset ring-rose-500/70" />
-                  ) : (
-                    <span className="size-1/4 min-h-2 min-w-2 rounded-full bg-black/40 ring-2 ring-white/80" />
-                  )}
-                </span>
-              )
-            }))}
-            {threatSettings.show && threatSettings.arrows && threats && (
-              <ThreatArrows
-                edges={threats.edges}
-                cell={cell}
-                cols={cols}
-                rows={rows}
-                flip={flipBoard}
-              />
-            )}
-            {analysisMode === 'engine' && analysis.showArrow && analysisResult?.best && (
-              <BestMoveArrow
-                from={analysisResult.best.from}
-                to={analysisResult.best.to}
-                cell={cell}
-                cols={cols}
-                rows={rows}
-                flip={flipBoard}
-              />
-            )}
-            <MoveAnimationLayer
-              anim={anim}
-              cell={cell}
-              cols={cols}
-              rows={rows}
-              flip={flipBoard}
-              rotation={rotatePieces ? 180 : 0}
-              pieceTypes={pieceTypes}
-              pieces={game.pieces}
-              teamIndex={teamIndex}
-              spinning={spinning}
-            />
-            {pendingPromotion && pendingType && (
-              <PendingPromotion
-                move={pendingPromotion.move}
-                origin={pendingPromotion.origin}
-                cell={cell}
-                cols={cols}
-                rows={rows}
-                flipBoard={flipBoard}
-                teamIndex={teamIndex(game.turn)}
-                pieceType={pendingType}
-                pieceTypes={pieceTypes}
-                rotatePieces={rotatePieces}
-                orientation={pendingMover?.orientation ?? 0}
-                spinning={spinning}
-                onChoose={choosePromotion}
-                onCancel={cancelPromotion}
-              />
-            )}
-          </>
-        }
-      >
-        {Array.from({ length: rows }, (_, dy) =>
-          Array.from({ length: cols }, (_, dx) => {
-            const x = flipBoard ? cols - 1 - dx : dx
-            const y = flipBoard ? rows - 1 - dy : dy
-            const tile = variant.board.tiles[y]?.[x]
-            const pieceId = board[y][x]
-            const piece = pieceId ? game.pieces[pieceId] : null
-            const pieceType = piece ? pieceTypes[piece.typeId] : null
-            const isSelected = selected?.x === x && selected?.y === y
-            const isLast =
-              !!lastMove &&
-              ((lastMove.from.x === x && lastMove.from.y === y) ||
-                (lastMove.finalTo.x === x && lastMove.finalTo.y === y))
-            const inCheck = checkedRoyals.has(`${x},${y}`)
-            const blastDistance = blast
-              ? Math.max(Math.abs(x - blast.x), Math.abs(y - blast.y))
-              : -1
-            const inBlast = !!blast && blastDistance <= blast.radius
-            const pieceThreat = pieceId && threats ? threats.pieces.get(pieceId) : undefined
-            const isDropTarget = drag?.target?.dx === dx && drag.target.dy === dy
-            const covered =
-              !!threats && threatSettings.coverage && threats.coverage.has(`${x},${y}`)
-
-            return (
-              <button
-                key={`${x}-${y}`}
-                type="button"
-                role="gridcell"
-                tabIndex={cursor?.x === x && cursor?.y === y ? 0 : -1}
-                aria-label={describeSquare(x, y, piece, pieceType, variant)}
-                aria-selected={isSelected}
-                data-square={`${x},${y}`}
-                onFocus={() => setCursor({ x, y })}
-                onKeyDown={(e) => {
-                  if (!handleKey(e, x, y)) return
-                }}
-                onClick={() => {
-                  if (suppressClickUntil.current) {
-                    const blocked = performance.now() < suppressClickUntil.current
-                    suppressClickUntil.current = 0
-                    if (blocked) return
-                  }
-                  selectSquare(x, y)
-                }}
-                onPointerDown={(e) => startDrag(e, x, y)}
-                onPointerMove={moveDrag}
-                onPointerUp={endDrag}
-                onPointerCancel={cancelDrag}
-                onPointerEnter={(e) => {
-                  if (e.pointerType === 'mouse') setHover({ x, y })
-                }}
-                onPointerLeave={() => setHover(null)}
-                className={cn(
-                  'relative flex cursor-pointer items-center justify-center p-0 transition-[filter] outline-none touch-none',
-                  (pieceType?.lives ?? 1) > 1 && 'z-20',
-                  'hover:brightness-105 focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-ring',
-                )}
-                style={{ backgroundColor: tileBackground(x, y) }}
-              >
-                {isLast && <span className="absolute inset-0 bg-amber-400/25" />}
-                <TerrainOverlay terrain={tile?.terrain} />
-
-                {covered && (
-                  <span className="threat-coverage pointer-events-none absolute inset-0 z-[5]" />
-                )}
-
-                {piece && pieceType && !hiddenPieces.has(piece.id) && piece.id !== draggingId && (
-                  <span
-                    className={cn(
-                      'relative z-10 inline-flex',
-                      lastMove?.capturedId === piece.id && (pieceType.lives ?? 1) > 1 && 'boss-hit',
-                      isSelected && 'piece-selected z-20',
-                    )}
-                    key={`${piece.id}-${piece.lives ?? 1}`}
-                  >
-                    <TurningPiece
-                      orientation={turning ? piece.orientation ?? 0 : 0}
-                      baseRotation={rotatePieces ? 180 : 0}
-                      delay={anim?.turnDelay ?? 0}
-                    >
-                      <Spin on={spinning}>
-                        <PieceGlyph
-                          piece={pieceType}
-                          lives={piece.lives}
-                          staggered={piece.staggered}
-                          hit={lastMove?.capturedId === piece.id}
-                          teamIndex={teamIndex(piece.team)}
-                          size={Math.round(cell * 0.78)}
-                        />
-                      </Spin>
-                    </TurningPiece>
-                  </span>
-                )}
-
-                {piece && pieceType && (pieceType.lives ?? 1) > 1 && (
-                  <span
-                    className="pointer-events-none absolute bottom-0.5 left-1/2 z-30 -translate-x-1/2 whitespace-nowrap rounded-full border border-red-400/60 bg-zinc-950/95 px-1.5 py-0.5 text-[10px] font-bold leading-none text-red-300 shadow-md"
-                    aria-label={`${pieceType.name}: ${piece.lives ?? pieceType.lives} of ${pieceType.lives} lives`}
-                  >
-                    {piece.lives ?? pieceType.lives} / {pieceType.lives} ♥
-                    {piece.staggered && ' · STAGGERED'}
-                  </span>
-                )}
-
-                {inBlast && (
-                  <BlastOverlay
-                    key={blast!.id}
-                    distance={blastDistance}
-                    radius={blast!.radius}
-                    cell={cell}
-                    baseDelay={moveDuration}
-                  />
-                )}
-
-                {pieceThreat && !pieceThreat.defended && threatSettings.hanging && (
-                  <span className="threat-hanging pointer-events-none absolute inset-[7%] z-20 rounded-sm border-2 border-dashed border-rose-400/90" />
-                )}
-                {pieceThreat?.defended && threatSettings.defended && (
-                  <span className="pointer-events-none absolute inset-[10%] z-20 rounded-sm border-2 border-amber-300/75" />
-                )}
-                {inCheck && <span className="absolute inset-0 z-20 ring-2 ring-inset ring-rose-500" />}
-                {isDropTarget && (
-                  <span className="pointer-events-none absolute inset-0 z-30 ring-2 ring-inset ring-primary/90" />
-                )}
-              </button>
-            )
-          }),
+      <div
+        className={cn(
+          'scroll-region scrollbar-none flex max-w-full',
+          boardNeedsPan ? 'overflow-x-auto' : 'overflow-visible',
         )}
-      </BoardShell>
+      >
+        <BoardShell
+          allowOverflow={variant.pieceTypes.some((p) => (p.lives ?? 1) > 1)}
+          width={cols}
+          height={rows}
+          cellSize={cell}
+          flip={flipBoard}
+          compactCoords={!isSm}
+          overlay={
+            <>
+              {Array.from({ length: rows }, (_, y) => Array.from({ length: cols }, (_, x) => {
+                const moves = [...legalMoves, ...hoverMoves].filter((m) => m.finalTo.x === x && m.finalTo.y === y)
+                if (!moves.length) return null
+                const captures = moves.some((m) => !!m.capturedId)
+                return (
+                  <span
+                    key={`${x},${y}`}
+                    data-legal-move={`${x},${y}`}
+                    className="pointer-events-none absolute z-40 flex items-center justify-center"
+                    style={{ left: (flipBoard ? cols - 1 - x : x) * cell, top: (flipBoard ? rows - 1 - y : y) * cell, width: cell, height: cell }}
+                  >
+                    {captures ? (
+                      <span className="absolute inset-[8%] rounded-sm ring-[3px] ring-inset ring-rose-500/70" />
+                    ) : (
+                      <span className="size-1/4 min-h-2 min-w-2 rounded-full bg-black/40 ring-2 ring-white/80" />
+                    )}
+                  </span>
+                )
+              }))}
+              {threatSettings.show && threatSettings.arrows && threats && (
+                <ThreatArrows
+                  edges={threats.edges}
+                  cell={cell}
+                  cols={cols}
+                  rows={rows}
+                  flip={flipBoard}
+                />
+              )}
+              {analysisMode === 'engine' && analysis.showArrow && analysisResult?.best && (
+                <BestMoveArrow
+                  from={analysisResult.best.from}
+                  to={analysisResult.best.to}
+                  cell={cell}
+                  cols={cols}
+                  rows={rows}
+                  flip={flipBoard}
+                />
+              )}
+              <MoveAnimationLayer
+                anim={anim}
+                cell={cell}
+                cols={cols}
+                rows={rows}
+                flip={flipBoard}
+                rotation={rotatePieces ? 180 : 0}
+                pieceTypes={pieceTypes}
+                pieces={game.pieces}
+                teamIndex={teamIndex}
+                spinning={spinning}
+              />
+              {pendingPromotion && pendingType && (
+                <PendingPromotion
+                  move={pendingPromotion.move}
+                  origin={pendingPromotion.origin}
+                  cell={cell}
+                  cols={cols}
+                  rows={rows}
+                  flipBoard={flipBoard}
+                  teamIndex={teamIndex(game.turn)}
+                  pieceType={pendingType}
+                  pieceTypes={pieceTypes}
+                  rotatePieces={rotatePieces}
+                  orientation={pendingMover?.orientation ?? 0}
+                  spinning={spinning}
+                  onChoose={choosePromotion}
+                  onCancel={cancelPromotion}
+                />
+              )}
+            </>
+          }
+        >
+          {Array.from({ length: rows }, (_, dy) =>
+            Array.from({ length: cols }, (_, dx) => {
+              const x = flipBoard ? cols - 1 - dx : dx
+              const y = flipBoard ? rows - 1 - dy : dy
+              const tile = variant.board.tiles[y]?.[x]
+              const pieceId = board[y][x]
+              const piece = pieceId ? game.pieces[pieceId] : null
+              const pieceType = piece ? pieceTypes[piece.typeId] : null
+              const isSelected = selected?.x === x && selected?.y === y
+              const isLast =
+                !!lastMove &&
+                ((lastMove.from.x === x && lastMove.from.y === y) ||
+                  (lastMove.finalTo.x === x && lastMove.finalTo.y === y))
+              const inCheck = checkedRoyals.has(`${x},${y}`)
+              const blastDistance = blast
+                ? Math.max(Math.abs(x - blast.x), Math.abs(y - blast.y))
+                : -1
+              const inBlast = !!blast && blastDistance <= blast.radius
+              const pieceThreat = pieceId && threats ? threats.pieces.get(pieceId) : undefined
+              const isDropTarget = drag?.target?.dx === dx && drag.target.dy === dy
+              const covered =
+                !!threats && threatSettings.coverage && threats.coverage.has(`${x},${y}`)
+
+              return (
+                <button
+                  key={`${x}-${y}`}
+                  type="button"
+                  role="gridcell"
+                  tabIndex={cursor?.x === x && cursor?.y === y ? 0 : -1}
+                  aria-label={describeSquare(x, y, piece, pieceType, variant)}
+                  aria-selected={isSelected}
+                  data-square={`${x},${y}`}
+                  onFocus={() => setCursor({ x, y })}
+                  onKeyDown={(e) => {
+                    if (!handleKey(e, x, y)) return
+                  }}
+                  onClick={() => {
+                    if (suppressClickUntil.current) {
+                      const blocked = performance.now() < suppressClickUntil.current
+                      suppressClickUntil.current = 0
+                      if (blocked) return
+                    }
+                    selectSquare(x, y)
+                  }}
+                  onPointerDown={(e) => startDrag(e, x, y)}
+                  onPointerMove={moveDrag}
+                  onPointerUp={endDrag}
+                  onPointerCancel={cancelDrag}
+                  onPointerEnter={(e) => {
+                    if (e.pointerType === 'mouse') setHover({ x, y })
+                  }}
+                  onPointerLeave={() => setHover(null)}
+                  className={cn(
+                    'relative flex cursor-pointer items-center justify-center p-0 transition-[filter] outline-none',
+                    boardNeedsPan && (!piece || piece.team !== turn || game.winner)
+                      ? 'touch-manipulation'
+                      : 'touch-none',
+                    (pieceType?.lives ?? 1) > 1 && 'z-20',
+                    'hover:brightness-105 focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-ring',
+                  )}
+                  style={{ backgroundColor: tileBackground(x, y) }}
+                >
+                  {isLast && <span className="absolute inset-0 bg-amber-400/25" />}
+                  <TerrainOverlay terrain={tile?.terrain} />
+
+                  {covered && (
+                    <span className="threat-coverage pointer-events-none absolute inset-0 z-[5]" />
+                  )}
+
+                  {piece && pieceType && !hiddenPieces.has(piece.id) && piece.id !== draggingId && (
+                    <span
+                      className={cn(
+                        'relative z-10 inline-flex',
+                        lastMove?.capturedId === piece.id && (pieceType.lives ?? 1) > 1 && 'boss-hit',
+                        isSelected && 'piece-selected z-20',
+                      )}
+                      key={`${piece.id}-${piece.lives ?? 1}`}
+                    >
+                      <TurningPiece
+                        orientation={turning ? piece.orientation ?? 0 : 0}
+                        baseRotation={rotatePieces ? 180 : 0}
+                        delay={anim?.turnDelay ?? 0}
+                      >
+                        <Spin on={spinning}>
+                          <PieceGlyph
+                            piece={pieceType}
+                            lives={piece.lives}
+                            staggered={piece.staggered}
+                            hit={lastMove?.capturedId === piece.id}
+                            teamIndex={teamIndex(piece.team)}
+                            size={Math.round(cell * 0.78)}
+                          />
+                        </Spin>
+                      </TurningPiece>
+                    </span>
+                  )}
+
+                  {piece && pieceType && (pieceType.lives ?? 1) > 1 && (
+                    <span
+                      className="pointer-events-none absolute bottom-0.5 left-1/2 z-30 -translate-x-1/2 whitespace-nowrap rounded-full border border-red-400/60 bg-zinc-950/95 px-1.5 py-0.5 text-[10px] font-bold leading-none text-red-300 shadow-md"
+                      aria-label={`${pieceType.name}: ${piece.lives ?? pieceType.lives} of ${pieceType.lives} lives`}
+                    >
+                      {piece.lives ?? pieceType.lives} / {pieceType.lives} ♥
+                      {piece.staggered && ' · STAGGERED'}
+                    </span>
+                  )}
+
+                  {inBlast && (
+                    <BlastOverlay
+                      key={blast!.id}
+                      distance={blastDistance}
+                      radius={blast!.radius}
+                      cell={cell}
+                      baseDelay={moveDuration}
+                    />
+                  )}
+
+                  {pieceThreat && !pieceThreat.defended && threatSettings.hanging && (
+                    <span className="threat-hanging pointer-events-none absolute inset-[7%] z-20 rounded-sm border-2 border-dashed border-rose-400/90" />
+                  )}
+                  {pieceThreat?.defended && threatSettings.defended && (
+                    <span className="pointer-events-none absolute inset-[10%] z-20 rounded-sm border-2 border-amber-300/75" />
+                  )}
+                  {inCheck && <span className="absolute inset-0 z-20 ring-2 ring-inset ring-rose-500" />}
+                  {isDropTarget && (
+                    <span className="pointer-events-none absolute inset-0 z-30 ring-2 ring-inset ring-primary/90" />
+                  )}
+                </button>
+              )
+            }),
+          )}
+        </BoardShell>
+      </div>
 
       {drag && (() => {
         const inst = game.pieces[drag.pieceId]

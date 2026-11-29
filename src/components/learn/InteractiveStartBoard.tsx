@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { ArrowRight, FlipVertical2, MousePointerClick } from 'lucide-react'
 import { createInitialState, getLegalMoves, inBounds, squareName } from '@/engine/rules'
 import { vecKey, type Terrain, type Variant, type Vec } from '@/engine/types'
-import { boardCellSize, useElementWidth } from '@/lib/boardMetrics'
+import { boardCellSize, useElementWidth, useViewportHeight } from '@/lib/boardMetrics'
 import { useMediaQuery } from '@/lib/mediaQuery'
 import { cn } from '@/lib/utils'
 import { BoardShell, tileBackground } from '../BoardShell'
@@ -70,9 +70,12 @@ export function InteractiveStartBoard({
   }
 
   const isSm = useMediaQuery('(min-width: 640px)')
+  const isLg = useMediaQuery('(min-width: 1024px)')
+  const viewportHeight = useViewportHeight()
   const initialState = useMemo(() => createInitialState(variant), [variant])
   const { width: cols, height: rows } = variant.board
-  const cell = boardCellSize(width, cols, 56, 22, isSm ? 44 : 0)
+  const maxBoardHeight = isLg ? undefined : Math.max(220, viewportHeight - 340)
+  const cell = boardCellSize(width, cols, 56, 22, isSm ? 44 : 0, maxBoardHeight, rows)
   const spinning = !!variant.rules?.includes('spinning')
 
   const teamIndex = (teamId: string) =>
@@ -266,15 +269,16 @@ export function InteractiveStartBoard({
         </BoardShell>
       </div>
 
-      <div className="min-h-[84px] rounded-lg border bg-muted/30 p-3 transition-colors">
+      <div className="min-h-[60px] rounded-lg border bg-muted/30 p-2 transition-colors sm:min-h-[84px] sm:p-3">
         {selectedPiece ? (
-          <div className="flex min-h-[58px] flex-wrap items-center gap-3">
-            <div className="bg-background/70 grid size-12 shrink-0 place-items-center rounded-md border">
+          <div className="flex min-h-[44px] flex-wrap items-center gap-2 sm:min-h-[58px] sm:gap-3">
+            <div className="bg-background/70 grid size-10 shrink-0 place-items-center rounded-md border sm:size-12">
               <PieceGlyph
                 piece={selectedPiece.type}
                 lives={selectedPiece.inst.lives}
                 teamIndex={teamIndex(selectedPiece.inst.team)}
-                size={34}
+                size={30}
+                contained
               />
             </div>
             <div className="min-w-0 flex-1">
@@ -299,7 +303,7 @@ export function InteractiveStartBoard({
                   </Badge>
                 )}
               </div>
-              <p className="text-muted-foreground mt-1 text-xs">
+              <p className="text-muted-foreground mt-0.5 text-xs sm:mt-1">
                 {selectedMoves.length
                   ? `${selectedMoves.length} opening move${selectedMoves.length === 1 ? '' : 's'}`
                   : 'Blocked at start'}
@@ -308,16 +312,17 @@ export function InteractiveStartBoard({
             <Button
               type="button"
               size="sm"
-              className="h-11 w-full shrink-0 pointer-fine:h-9 sm:ml-auto sm:w-auto"
+              className="h-10 shrink-0 px-2.5 sm:ml-auto sm:h-11"
               disabled={!onInspectPiece}
               onClick={() => onInspectPiece?.(selectedPiece.type.id)}
             >
-              Inspect moves <ArrowRight />
+              <span className="sm:hidden">Moves</span>
+              <span className="hidden sm:inline">Inspect moves</span> <ArrowRight />
             </Button>
           </div>
         ) : (
-          <div className="flex min-h-[58px] flex-col justify-center gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="text-muted-foreground flex items-center gap-2 text-sm">
+          <div className="flex min-h-[44px] flex-col justify-center gap-2 sm:min-h-[58px] sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+            <div className="text-muted-foreground flex items-center gap-2 text-xs sm:text-sm">
               <MousePointerClick className="size-4 shrink-0 text-primary" />
               Tap any piece on the board to preview its opening moves
             </div>

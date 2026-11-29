@@ -10,6 +10,7 @@ export function PieceGlyph({
   lives,
   staggered = false,
   hit = false,
+  contained = false,
 }: {
   piece?: PieceType | null
   teamIndex: number
@@ -18,6 +19,8 @@ export function PieceGlyph({
   lives?: number
   staggered?: boolean
   hit?: boolean
+  /** Keep oversized presentations (like Boss) scaled inside the `size × size` box for thumbnails & chips. */
+  contained?: boolean
 }) {
   if (!piece) return null
   const code = SAN_LETTERS[piece.icon]
@@ -25,8 +28,19 @@ export function PieceGlyph({
   // after every move, and it says so.
   const light = teamIndex === 0
   const shape = piece.flags?.random ? SHAPE_OF_ICON[piece.icon] : undefined
+  // The boss towers over the other pieces: 4.5 squares wide on a roomy desktop
+  // board, but scaled down smoothly as squares shrink — at phone sizes a
+  // 4.5-square piece would swallow half of an 8×8 board and the plates around
+  // it, so it settles near 2.3 squares instead: still a monster, still legible.
+  const bossScale = 2.3 + Math.min(1, Math.max(0, (size - 34) / 16)) * 2.2
   const glyph = piece.presentation === 'boss' ? (
-    <BossAssembly size={size / 0.78 * 4.5} lives={lives ?? piece.lives ?? 1} maxLives={piece.lives ?? 1} staggered={staggered} hit={hit} />
+    <BossAssembly
+      size={contained ? size : (size / 0.78) * bossScale}
+      lives={lives ?? piece.lives ?? 1}
+      maxLives={piece.lives ?? 1}
+      staggered={staggered}
+      hit={hit}
+    />
   ) : shape ? (
     <img
       src={rainbowUri(shape, light)}
@@ -102,7 +116,11 @@ export function PieceGlyph({
 
   return (
     <span
-      className="pointer-events-none relative flex items-center justify-center"
+      className={
+        contained
+          ? 'pointer-events-none relative flex items-center justify-center overflow-hidden'
+          : 'pointer-events-none relative flex items-center justify-center'
+      }
       style={{
         width: size,
         height: size,

@@ -47,7 +47,7 @@ export function PiecesTab() {
 
   if (!piece) {
     return (
-      <Card>
+      <Card className="min-w-0 max-w-full">
         <CardHeader>
           <CardTitle>No pieces yet</CardTitle>
           <CardDescription>Add a piece type to start building your army.</CardDescription>
@@ -110,9 +110,9 @@ export function PiecesTab() {
   ]
 
   return (
-    <div className="grid gap-4 xl:grid-cols-[16rem_minmax(0,1fr)]">
-      <div className="space-y-3 xl:hidden">
-        <div className="scrollbar-none flex snap-x gap-2 overflow-x-auto pb-1">
+    <div className="grid min-w-0 max-w-full gap-4 xl:grid-cols-[16rem_minmax(0,1fr)]">
+      <div className="min-w-0 max-w-full space-y-3 overflow-hidden xl:hidden">
+        <div className="scrollbar-none scroll-region flex min-w-0 w-full snap-x gap-2 overflow-x-auto pb-1">
           {variant.pieceTypes.map((p) => (
             <button
               key={p.id}
@@ -123,24 +123,32 @@ export function PiecesTab() {
                 p.id === piece.id ? 'border-ring bg-accent' : 'hover:bg-accent/60',
               )}
             >
-              <PieceGlyph piece={p} teamIndex={teamIndex} size={24} />
+              <PieceGlyph piece={p} teamIndex={teamIndex} size={24} contained />
               <span className="min-w-0 flex-1 truncate">{p.name}</span>
-              <Badge variant="secondary" className="font-mono">
+              <Badge variant="secondary" className="shrink-0 font-mono">
                 {p.value}
               </Badge>
             </button>
           ))}
         </div>
-        <div className="grid grid-cols-4 gap-2">
-          <Button variant="outline" className="px-1 text-xs" onClick={() => addPieceType()}>
+        <div className="grid min-w-0 grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+          <Button
+            variant="outline"
+            className="min-h-11 w-full px-2 text-xs sm:w-auto"
+            onClick={() => addPieceType()}
+          >
             <Plus /> Blank
           </Button>
-          <Button variant="outline" className="px-1 text-xs" onClick={() => duplicatePieceType(piece.id)}>
+          <Button
+            variant="outline"
+            className="min-h-11 w-full px-2 text-xs sm:w-auto"
+            onClick={() => duplicatePieceType(piece.id)}
+          >
             <Copy /> Copy
           </Button>
           <Button
             variant="outline"
-            className="px-1 text-xs text-destructive"
+            className="min-h-11 w-full px-2 text-xs text-destructive sm:w-auto"
             onClick={() => deletePieceType(piece.id)}
           >
             <Trash2 /> Delete
@@ -149,7 +157,7 @@ export function PiecesTab() {
             open={presetsOpen}
             onOpenChange={setPresetsOpen}
             trigger={
-              <Button variant="outline" className="w-full px-1 text-xs">
+              <Button variant="outline" className="min-h-11 w-full px-2 text-xs sm:w-auto">
                 <Wand2 /> Presets
               </Button>
             }
@@ -175,7 +183,7 @@ export function PiecesTab() {
         </div>
       </div>
 
-      <Card className="hidden h-fit xl:block">
+      <Card className="hidden h-fit min-w-0 max-w-full xl:block">
         <CardHeader>
           <CardTitle className="text-sm">Piece types</CardTitle>
           <CardDescription>{variant.pieceTypes.length} defined</CardDescription>
@@ -192,9 +200,9 @@ export function PiecesTab() {
                   p.id === piece.id ? 'border-ring bg-accent' : 'hover:bg-accent/60',
                 )}
               >
-                <PieceGlyph piece={p} teamIndex={teamIndex} size={22} />
-                <span className="flex-1 truncate">{p.name}</span>
-                <Badge variant="secondary" className="font-mono">
+                <PieceGlyph piece={p} teamIndex={teamIndex} size={22} contained />
+                <span className="min-w-0 flex-1 truncate">{p.name}</span>
+                <Badge variant="secondary" className="shrink-0 font-mono">
                   {p.value}
                 </Badge>
               </button>
@@ -231,12 +239,12 @@ export function PiecesTab() {
         </CardContent>
       </Card>
 
-      <div className="space-y-4">
-        <Card>
+      <div className="min-w-0 max-w-full space-y-4">
+        <Card className="min-w-0 max-w-full">
           <CardHeader>
-            <CardTitle className="flex items-center gap-3 text-base">
-              <PieceGlyph piece={piece} teamIndex={teamIndex} size={32} />
-              {piece.name}
+            <CardTitle className="flex min-w-0 items-center gap-3 text-base">
+              <PieceGlyph piece={piece} teamIndex={teamIndex} size={32} contained />
+              <span className="min-w-0 truncate">{piece.name}</span>
             </CardTitle>
             <CardDescription>Identity, appearance and score value.</CardDescription>
           </CardHeader>
@@ -320,7 +328,7 @@ export function PiecesTab() {
           </CardContent>
         </Card>
 
-        <Card>
+        <Card className="min-w-0 max-w-full">
           <CardHeader>
             <CardTitle className="text-base">How it moves</CardTitle>
             <CardDescription>
@@ -328,7 +336,7 @@ export function PiecesTab() {
               when mirroring is on.
             </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-3">
+          <CardContent className="space-y-3 px-2 sm:px-6">
             {piece.move.length === 0 && (
               <p className="text-sm text-muted-foreground">No movement patterns: this piece cannot move.</p>
             )}
@@ -367,7 +375,7 @@ export function PiecesTab() {
           </CardContent>
         </Card>
 
-        <Card>
+        <Card className="min-w-0 max-w-full">
           <CardHeader>
             <CardTitle className="flex items-center justify-between text-base">
               <span>How it captures</span>
@@ -386,7 +394,7 @@ export function PiecesTab() {
             </CardDescription>
           </CardHeader>
           {piece.capture.length > 0 && (
-            <CardContent className="space-y-3">
+            <CardContent className="space-y-3 px-2 sm:px-6">
               {piece.capture.map((pattern, i) => (
                 <PatternGrid
                   key={pattern.id}
@@ -414,7 +422,7 @@ export function PiecesTab() {
           )}
         </Card>
 
-        <Card>
+        <Card className="min-w-0 max-w-full">
           <CardHeader>
             <CardTitle className="text-base">Rules &amp; restrictions</CardTitle>
             <CardDescription>What this piece can and cannot do.</CardDescription>
@@ -444,7 +452,7 @@ export function PiecesTab() {
           </CardContent>
         </Card>
 
-        <Card>
+        <Card className="min-w-0 max-w-full">
           <CardHeader>
             <CardTitle className="text-base">Special effects</CardTitle>
             <CardDescription>Things that happen when this piece lands a move or capture.</CardDescription>
@@ -572,7 +580,7 @@ export function PiecesTab() {
           </CardContent>
         </Card>
 
-        <Card>
+        <Card className="min-w-0 max-w-full">
           <CardHeader>
             <CardTitle className="text-base">Promotion</CardTitle>
             <CardDescription>
@@ -599,14 +607,14 @@ export function PiecesTab() {
                         set({ promotion: typeIds.length ? { typeIds } : null })
                       }}
                       className={cn(
-                        'flex items-center gap-2 rounded-lg border px-2.5 py-1.5 text-sm transition-colors',
+                        'flex min-w-0 max-w-full items-center gap-2 overflow-hidden rounded-lg border px-2.5 py-1.5 text-sm transition-colors',
                         on
                           ? 'border-primary bg-primary/10 text-foreground'
                           : 'hover:bg-muted text-muted-foreground',
                       )}
                     >
-                      <PieceGlyph piece={p} teamIndex={0} size={20} />
-                      {p.name}
+                      <PieceGlyph piece={p} teamIndex={0} size={20} contained />
+                      <span className="min-w-0 truncate">{p.name}</span>
                     </button>
                   )
                 })}

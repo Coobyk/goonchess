@@ -2,8 +2,9 @@ import { useMemo, useState } from 'react'
 import { Crown, Crosshair, Pencil, RotateCcw, RotateCw, Search, Undo2 } from 'lucide-react'
 import { applyMove, cloneState, findPiece, getLegalMoves, rollRandomPieces } from '@/engine/rules'
 import { DICE_SIDES, type GameState, type Move, type PieceType, type Variant, type Vec } from '@/engine/types'
-import { boardCellSize, useElementWidth } from '@/lib/boardMetrics'
+import { boardCellSize, useElementWidth, useViewportHeight } from '@/lib/boardMetrics'
 import { buildPieceDemoState, effectText, flagCopy, patternText } from '@/lib/learnCopy'
+import { useMediaQuery } from '@/lib/mediaQuery'
 import { cn } from '@/lib/utils'
 import { BoardShell, tileBackground } from '../BoardShell'
 import { PieceGlyph } from '../PieceGlyph'
@@ -96,11 +97,14 @@ function PieceSandbox({
   )
   const [pieceSelected, setPieceSelected] = useState(true)
   const [container, containerWidth] = useElementWidth<HTMLDivElement>()
+  const viewportHeight = useViewportHeight()
+  const isLg = useMediaQuery('(min-width: 1024px)')
   const { state, pieceId, center } = demo
   const position = findPiece(state, pieceId)
   const demoInstance = state.pieces[pieceId]
   const boardSize = state.variant.board.width
-  const cell = boardCellSize(containerWidth, boardSize, 46, 24)
+  const maxBoardHeight = isLg ? undefined : Math.max(210, viewportHeight - 415)
+  const cell = boardCellSize(containerWidth, boardSize, 46, 24, 0, maxBoardHeight, boardSize)
   const turning = !!variant.rules?.includes('turning')
   const spinning = !!variant.rules?.includes('spinning')
   const activeType = demoInstance ? state.pieceTypes[demoInstance.typeId] ?? piece : piece
@@ -180,13 +184,13 @@ function PieceSandbox({
   const hasSwap = piece.effects.some((effect) => effect.kind === 'swap')
 
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border bg-muted/30 p-2.5">
-        <label className="flex min-h-11 cursor-pointer items-center gap-2 text-xs font-medium pointer-fine:min-h-8">
+    <div className="space-y-2 lg:space-y-3">
+      <div className="scrollbar-none scroll-region flex items-center gap-1.5 overflow-x-auto whitespace-nowrap rounded-lg border bg-muted/30 p-1">
+        <label className="flex min-h-10 shrink-0 cursor-pointer items-center gap-1.5 text-xs font-medium">
           <Switch checked={withTargets} onCheckedChange={onTargetsChange} aria-label="Toggle target pieces" />
           Targets
         </label>
-        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-1">
           <span className="text-muted-foreground text-xs font-medium">Army</span>
           {variant.teams.map((team, index) => (
             <Button
@@ -194,22 +198,22 @@ function PieceSandbox({
               type="button"
               size="sm"
               variant={index === teamIndex ? 'default' : 'secondary'}
-              className="h-11 px-2.5 text-xs pointer-fine:h-7 pointer-fine:px-2"
+              className="h-10 min-h-10 gap-1 px-2 text-xs lg:h-7 lg:min-h-7"
               onClick={() => onTeamIndexChange(index)}
             >
               <span className="size-2 rounded-full ring-1 ring-black/20" style={{ backgroundColor: team.color }} />
-              <span className="max-w-20 truncate">{team.name}</span>
+              <span className="max-w-16 truncate">{team.name}</span>
             </Button>
           ))}
         </div>
         {turning && (
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex shrink-0 items-center gap-1">
             <span className="text-muted-foreground text-xs font-medium">Rotation</span>
-            <Button type="button" size="icon-sm" variant="secondary" className="size-11 pointer-coarse:size-11 pointer-fine:size-7" onClick={() => setOrientation(orientation - 1)} aria-label="Rotate 45 degrees counterclockwise">
+            <Button type="button" size="icon-sm" variant="secondary" className="size-10 lg:size-7" onClick={() => setOrientation(orientation - 1)} aria-label="Rotate 45 degrees counterclockwise">
               <RotateCcw />
             </Button>
-            <span className="min-w-10 text-center font-mono text-xs font-semibold">{orientation * 45}°</span>
-            <Button type="button" size="icon-sm" variant="secondary" className="size-11 pointer-coarse:size-11 pointer-fine:size-7" onClick={() => setOrientation(orientation + 1)} aria-label="Rotate 45 degrees clockwise">
+            <span className="min-w-9 text-center font-mono text-xs font-semibold">{orientation * 45}°</span>
+            <Button type="button" size="icon-sm" variant="secondary" className="size-10 lg:size-7" onClick={() => setOrientation(orientation + 1)} aria-label="Rotate 45 degrees clockwise">
               <RotateCw />
             </Button>
             {[0, 1, 2].map((steps) => (
@@ -218,7 +222,7 @@ function PieceSandbox({
                 type="button"
                 size="sm"
                 variant={orientation === steps ? 'default' : 'ghost'}
-                className="h-11 px-2.5 font-mono text-[11px] pointer-fine:h-7 pointer-fine:px-2"
+                className="h-10 min-h-10 px-2 font-mono text-[11px] lg:h-7 lg:min-h-7"
                 onClick={() => setOrientation(steps)}
               >
                 {steps * 45}°
@@ -227,7 +231,7 @@ function PieceSandbox({
           </div>
         )}
         {isDice && (
-          <div className="flex flex-wrap items-center gap-1">
+          <div className="flex shrink-0 items-center gap-1">
             <span className="text-muted-foreground mr-0.5 text-xs font-medium">Die</span>
             {Array.from({ length: DICE_SIDES }, (_, index) => index + 1).map((value) => (
               <Button
@@ -235,7 +239,7 @@ function PieceSandbox({
                 type="button"
                 size="sm"
                 variant={diceRoll === value ? 'default' : 'secondary'}
-                className="size-11 p-0 font-mono text-xs pointer-coarse:size-11 pointer-fine:size-7"
+                className="size-10 p-0 font-mono text-xs lg:size-7"
                 onClick={() => setDiceRoll(value)}
                 aria-label={`Set die roll to ${value}`}
               >
@@ -244,8 +248,15 @@ function PieceSandbox({
             ))}
           </div>
         )}
-        <Button type="button" size="sm" variant="outline" className="ml-auto h-11 text-xs pointer-fine:h-7" onClick={reset}>
-          <Undo2 /> Reset
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          className="ml-auto h-10 min-h-10 min-w-10 shrink-0 px-2 text-xs lg:h-7 lg:min-h-7"
+          onClick={reset}
+          aria-label="Reset sandbox"
+        >
+          <Undo2 /> <span className="hidden sm:inline">Reset</span>
         </Button>
       </div>
 
@@ -385,7 +396,7 @@ export function PiecePlayground({
   ) : null
 
   return (
-    <div className="grid gap-4 sm:gap-5 xl:grid-cols-[minmax(16rem,21rem)_minmax(0,1fr)]">
+    <div className="grid gap-2.5 sm:gap-5 xl:grid-cols-[minmax(16rem,21rem)_minmax(0,1fr)]">
       <aside className="hidden min-w-0 space-y-3 xl:block">
         {searchInput}
         <div className="grid grid-cols-2 gap-2.5">
@@ -437,7 +448,7 @@ export function PiecePlayground({
       </aside>
 
       <div className="min-w-0 space-y-3 xl:space-y-0">
-        <div className="space-y-3 xl:hidden">
+        <div className="space-y-2 xl:hidden">
           {searchInput}
           <div className="-mx-1 flex snap-x gap-2 overflow-x-auto scrollbar-none scroll-region px-1 py-1">
             {filteredPieces.map((piece) => {
@@ -448,11 +459,11 @@ export function PiecePlayground({
                   type="button"
                   onClick={() => selectPiece(piece.id)}
                   className={cn(
-                    'flex min-h-11 shrink-0 snap-start items-center gap-2 rounded-full border bg-card py-1.5 pl-1.5 pr-2.5 text-left shadow-sm transition-all hover:border-primary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.98]',
+                    'flex min-h-10 shrink-0 snap-start items-center gap-2 rounded-full border bg-card py-1 pl-1.5 pr-2.5 text-left shadow-sm transition-all hover:border-primary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.98]',
                     selected && 'border-primary bg-primary/10 ring-1 ring-primary/40',
                   )}
                 >
-                  <PieceGlyph piece={piece} teamIndex={safeTeamIndex} size={24} />
+                  <PieceGlyph piece={piece} teamIndex={safeTeamIndex} size={24} contained />
                   <span className="max-w-28 truncate text-sm font-medium">{piece.name}</span>
                   <Badge variant={selected ? 'default' : 'secondary'} className="px-1.5 font-mono text-[10px]">
                     {piece.value} pt{piece.value === 1 ? '' : 's'}
@@ -469,23 +480,45 @@ export function PiecePlayground({
         </div>
 
       <Card className="min-w-0 self-start py-0 xl:sticky xl:top-20">
-        <CardContent className="space-y-3 px-3 py-3 sm:space-y-5 sm:px-5 sm:py-5">
-          <div className="flex items-center gap-3 sm:flex-wrap sm:items-start sm:gap-4">
-            <div className="grid size-11 shrink-0 place-items-center rounded-lg border bg-muted/30 sm:size-16 sm:rounded-xl">
-              <PieceGlyph piece={selectedPiece} teamIndex={safeTeamIndex} size={34} lives={selectedPiece.lives} />
+        <CardContent className="space-y-2.5 p-2.5 sm:space-y-5 sm:p-5">
+          <div className="flex min-w-0 items-center gap-2 rounded-xl border bg-muted/30 p-1 sm:gap-3 lg:border-0 lg:bg-transparent lg:p-0">
+            <div className="bg-background/70 grid size-10 shrink-0 place-items-center rounded-lg border lg:size-16 lg:rounded-xl">
+              <PieceGlyph piece={selectedPiece} teamIndex={safeTeamIndex} size={34} lives={selectedPiece.lives} contained />
             </div>
-            <div className="min-w-0 flex-1 space-y-1 sm:space-y-2">
-              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-                <h2 className="truncate text-lg font-semibold tracking-tight sm:text-2xl">{selectedPiece.name}</h2>
-                <Badge className="font-mono text-[10px] sm:text-xs">{selectedPiece.value} pt{selectedPiece.value === 1 ? '' : 's'}</Badge>
-                {(selectedPiece.lives ?? 1) > 1 && <Badge variant="secondary">{selectedPiece.lives} lives</Badge>}
-                <Badge variant="secondary" className="hidden sm:inline-flex">×{selectedCount} in setup</Badge>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-1.5 lg:flex-wrap lg:gap-2">
+                <h2 className="truncate text-base font-semibold tracking-tight lg:text-2xl">{selectedPiece.name}</h2>
+                <Badge className="hidden font-mono text-xs lg:inline-flex">{selectedPiece.value} pt{selectedPiece.value === 1 ? '' : 's'}</Badge>
+                {(selectedPiece.lives ?? 1) > 1 && <Badge variant="secondary" className="hidden lg:inline-flex">{selectedPiece.lives} lives</Badge>}
+                <Badge variant="secondary" className="hidden lg:inline-flex">×{selectedCount} in setup</Badge>
               </div>
-              <div className="hidden flex-wrap gap-1.5 sm:flex">
+              <div className="mt-1 hidden flex-wrap gap-1.5 lg:flex">
                 {selectedPiece.flags.royal && <Badge variant="outline" className="border-amber-500/40 text-amber-600 dark:text-amber-300"><Crown /> Royal</Badge>}
                 {selectedPiece.presentation === 'boss' && <Badge variant="outline" className="border-rose-500/40 text-rose-600 dark:text-rose-300">Boss</Badge>}
                 {selectedPiece.flags.random && <Badge variant="outline" className="border-primary/40 text-primary">Random</Badge>}
               </div>
+            </div>
+            <div className="grid w-28 shrink-0 grid-cols-2 gap-0.5 rounded-lg border bg-background/80 p-0.5 lg:hidden">
+              <button
+                type="button"
+                onClick={() => setMobilePane('sandbox')}
+                className={cn(
+                  'min-h-10 rounded-md px-1 text-[11px] font-medium transition-all active:scale-[0.98]',
+                  mobilePane === 'sandbox' ? 'bg-muted text-foreground font-semibold shadow-xs' : 'text-muted-foreground',
+                )}
+              >
+                Sandbox
+              </button>
+              <button
+                type="button"
+                onClick={() => setMobilePane('details')}
+                className={cn(
+                  'min-h-10 rounded-md px-1 text-[11px] font-medium transition-all active:scale-[0.98]',
+                  mobilePane === 'details' ? 'bg-muted text-foreground font-semibold shadow-xs' : 'text-muted-foreground',
+                )}
+              >
+                Details
+              </button>
             </div>
             {onEditPiece && (
               <Button
@@ -493,35 +526,12 @@ export function PiecePlayground({
                 variant="secondary"
                 size="sm"
                 aria-label={`Edit ${selectedPiece.name} in Maker`}
-                className="h-10 shrink-0 px-2.5 pointer-fine:h-8 sm:px-3"
+                className="size-10 shrink-0 p-0 lg:h-8 lg:w-auto lg:px-3"
                 onClick={() => onEditPiece(selectedPiece.id)}
               >
-                <Pencil className="size-4" /> <span className="hidden sm:inline">Edit in Maker</span>
+                <Pencil className="size-4" /> <span className="hidden lg:inline">Edit in Maker</span>
               </Button>
             )}
-          </div>
-
-          <div className="grid grid-cols-2 gap-1.5 rounded-lg bg-muted/60 p-1 lg:hidden">
-            <button
-              type="button"
-              onClick={() => setMobilePane('sandbox')}
-              className={cn(
-                'h-9 rounded-md text-xs font-medium transition-all active:scale-[0.98]',
-                mobilePane === 'sandbox' ? 'bg-background text-foreground font-semibold shadow-xs' : 'text-muted-foreground',
-              )}
-            >
-              Sandbox
-            </button>
-            <button
-              type="button"
-              onClick={() => setMobilePane('details')}
-              className={cn(
-                'h-9 rounded-md text-xs font-medium transition-all active:scale-[0.98]',
-                mobilePane === 'details' ? 'bg-background text-foreground font-semibold shadow-xs' : 'text-muted-foreground',
-              )}
-            >
-              Moves &amp; rules
-            </button>
           </div>
 
           <div className={cn(mobilePane === 'details' && 'hidden lg:block')}>
@@ -594,7 +604,7 @@ export function PiecePlayground({
                             onClick={() => selectPiece(id)}
                             className="flex items-center gap-1.5 rounded-full border bg-background px-2 py-1 text-xs font-medium transition-colors hover:border-primary hover:bg-primary/5"
                           >
-                            <PieceGlyph piece={target} teamIndex={safeTeamIndex} size={18} />
+                            <PieceGlyph piece={target} teamIndex={safeTeamIndex} size={18} contained />
                             {target.name}
                           </button>
                         )

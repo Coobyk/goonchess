@@ -139,6 +139,7 @@ function TeamPlate({
                     piece={pt}
                     teamIndex={variant.teams.findIndex((t) => t.id === team.id)}
                     size={18}
+                    contained
                   />
                   <span className="text-xs tabular-nums">×{count}</span>
                 </button>
@@ -160,7 +161,7 @@ function TeamPlate({
               <div key={typeId} className="flex -space-x-2">
                 {grp.map((_c, i) => (
                   <span key={i} title={pt?.name}>
-                    <PieceGlyph piece={pt} teamIndex={dark ? 0 : 1} size={18} muted />
+                    <PieceGlyph piece={pt} teamIndex={dark ? 0 : 1} size={18} muted contained />
                   </span>
                 ))}
               </div>
@@ -229,7 +230,7 @@ function MoveHistoryCard() {
       </CardHeader>
       <CardContent className="px-4">
         <Separator className="mb-2" />
-        <div ref={moveHistoryRef} className="scroll-region h-48 overflow-y-auto pr-1">
+        <div ref={moveHistoryRef} className="scroll-region max-h-48 min-h-12 overflow-y-auto pr-1">
           {fullMoves.length === 0 ? (
             <p className="text-xs text-muted-foreground">No moves yet.</p>
           ) : (
@@ -289,16 +290,36 @@ function MoveTicker() {
   const fullMoves = undoStack[undoStack.length - 1]?.moveHistory ?? game.moveHistory
   const currentPly = game.moveHistory.length
   const stripRef = useRef<HTMLDivElement>(null)
+  const [fades, setFades] = useState({ left: false, right: false })
 
   useEffect(() => {
     const strip = stripRef.current
     const chip = strip?.querySelector<HTMLElement>('[data-current="true"]')
     if (!strip || !chip) return
-    strip.scrollTo({
-      left: chip.offsetLeft - strip.clientWidth / 2 + chip.clientWidth / 2,
-      behavior: 'smooth',
-    })
+    // Nearest-edge scrolling moves the strip as little as possible — centering
+    // would slide every pill sideways on each move and slice the leftmost one
+    // in half even when only a few moves were played.
+    chip.scrollIntoView({ behavior: 'smooth', inline: 'nearest', block: 'nearest' })
   }, [currentPly, fullMoves.length])
+
+  // Soft edge fades turn clipped pills into a deliberate overflow cue: the
+  // fade only appears on a side that actually has more pills hidden behind it.
+  useEffect(() => {
+    const strip = stripRef.current
+    if (!strip) return
+    const update = () => {
+      const max = strip.scrollWidth - strip.clientWidth
+      setFades({ left: strip.scrollLeft > 4, right: strip.scrollLeft < max - 4 })
+    }
+    update()
+    strip.addEventListener('scroll', update, { passive: true })
+    const observer = new ResizeObserver(update)
+    observer.observe(strip)
+    return () => {
+      strip.removeEventListener('scroll', update)
+      observer.disconnect()
+    }
+  }, [fullMoves.length])
 
   return (
     <div className="flex w-full max-w-xl items-center gap-2 lg:hidden" aria-label="Move navigation">
@@ -315,7 +336,18 @@ function MoveTicker() {
       </Button>
       <div
         ref={stripRef}
-        className="scroll-region scrollbar-none flex min-w-0 flex-1 items-center gap-1 overflow-x-auto rounded-xl border bg-card px-1.5 py-1"
+        className="scroll-region scrollbar-none scroll-pl-2 flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto rounded-xl border bg-card px-2 py-1"
+        style={(() => {
+          const mask =
+            fades.left && fades.right
+              ? 'linear-gradient(to right, transparent, black 24px, black calc(100% - 24px), transparent)'
+              : fades.left
+                ? 'linear-gradient(to right, transparent, black 24px)'
+                : fades.right
+                  ? 'linear-gradient(to right, black calc(100% - 24px), transparent)'
+                  : undefined
+          return { maskImage: mask, WebkitMaskImage: mask }
+        })()}
       >
         {fullMoves.length === 0 ? (
           <span className="text-muted-foreground flex min-h-10 items-center px-2 text-xs">No moves yet.</span>
@@ -529,7 +561,7 @@ export function PlayView() {
           pocketPick={pocketPick}
           dark={theme === 'dark'}
         />
-        <div className="max-sm:-mx-4 max-sm:w-[calc(100%+2rem)] sm:w-full">
+        <div className="w-full">
           <GameBoard />
         </div>
         <TeamPlate
@@ -581,7 +613,9 @@ export function PlayView() {
             >
               <div className="space-y-4">
                 <div className="space-y-2">
-                  <Label className="text-sm">Opponent</Label>
+                  <div className="hidden md:block">
+                    <Label className="text-sm">Opponent</Label>
+                  </div>
                   <ToggleGroup
                     type="single"
                     className="w-full"
@@ -736,7 +770,7 @@ export function PlayView() {
                 <Button
                   variant="ghost"
                   size="sm"
-                  className="w-full justify-start"
+                  className="min-h-11 w-full justify-start lg:min-h-8"
                   onClick={async () => {
                     const blob = await renderBoardImage(game, {
                       labels: true,
@@ -755,7 +789,7 @@ export function PlayView() {
                 <Button
                   variant="ghost"
                   size="sm"
-                  className="w-full justify-start"
+                  className="min-h-11 w-full justify-start lg:min-h-8"
                   onClick={() => {
                     setPgnExport({
                       text: toPgn(game),
@@ -769,7 +803,7 @@ export function PlayView() {
                 <Button
                   variant="ghost"
                   size="sm"
-                  className="w-full justify-start"
+                  className="min-h-11 w-full justify-start lg:min-h-8"
                   disabled={rendering !== null}
                   onClick={async () => {
                     const states = undoStack.length ? undoStack : [game]
@@ -804,7 +838,7 @@ export function PlayView() {
                 <Button
                   variant="ghost"
                   size="sm"
-                  className="w-full justify-start"
+                  className="min-h-11 w-full justify-start lg:min-h-8"
                   onClick={async () => {
                     const fen = toFen(game)
                     if (!fen) {
@@ -831,7 +865,7 @@ export function PlayView() {
               popoverClassName="w-80"
             >
               <div className="space-y-3">
-                <div>
+                <div className="hidden md:block">
                   <p className="text-sm font-medium">Time control</p>
                   <p className="text-muted-foreground text-xs">
                     Minutes per side, with seconds added after every move. The clock starts with the
@@ -872,7 +906,7 @@ export function PlayView() {
               popoverClassName="w-80"
             >
               <div className="space-y-3">
-                <div>
+                <div className="hidden md:block">
                   <p className="text-sm font-medium">Turn view</p>
                   <p className="text-xs text-muted-foreground">
                     For two players sharing one screen. The change happens after each move lands.

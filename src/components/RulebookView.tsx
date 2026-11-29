@@ -166,7 +166,7 @@ export function RulebookView() {
   }
 
   return (
-    <div className="space-y-3 lg:space-y-6">
+    <div className="space-y-2.5 lg:space-y-6">
       {/* Mobile compact Learn header — keeps tabs and content in the first viewport without a tall hero wall. */}
       <div className="flex items-center justify-between gap-2 lg:hidden">
         <div className="min-w-0">
@@ -281,7 +281,7 @@ export function RulebookView() {
                       onClick={() => openPieceInLab(piece.id)}
                       className="grid size-9 shrink-0 place-items-center rounded-md border bg-muted/40 transition-all hover:-translate-y-0.5 hover:border-primary/60 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-95"
                     >
-                      <PieceGlyph piece={piece} teamIndex={teamForPiece(piece.id)} size={26} />
+                      <PieceGlyph piece={piece} teamIndex={teamForPiece(piece.id)} size={26} contained />
                     </button>
                   ))}
                   {pieceTypes.length > 8 && (
@@ -300,25 +300,25 @@ export function RulebookView() {
         </CardContent>
       </Card>
 
-      <Tabs value={tab} onValueChange={(next) => setTab(next as LearnTab)} className="space-y-3 lg:space-y-6">
+      <Tabs value={tab} onValueChange={(next) => setTab(next as LearnTab)} className="space-y-2.5 lg:space-y-6">
         <TabsList className="grid h-11 w-full grid-cols-4 sm:h-10 lg:inline-flex lg:w-fit">
-          <TabsTrigger value="overview" className="gap-1 px-1.5 text-xs sm:gap-1.5 sm:px-3 sm:text-sm">
-            <Compass className="size-3.5 sm:size-4" />
+          <TabsTrigger value="overview" className="gap-1 px-1 text-[12px] sm:gap-1.5 sm:px-3 sm:text-sm">
+            <Compass className="hidden size-3.5 sm:inline sm:size-4" />
             <span className="truncate">Overview</span>
           </TabsTrigger>
-          <TabsTrigger value="pieces" className="gap-1 px-1.5 text-xs sm:gap-1.5 sm:px-3 sm:text-sm">
-            <Grid2x2 className="size-3.5 sm:size-4" />
+          <TabsTrigger value="pieces" className="gap-1 px-1 text-[12px] sm:gap-1.5 sm:px-3 sm:text-sm">
+            <Grid2x2 className="hidden size-3.5 sm:inline sm:size-4" />
             <span className="truncate">Pieces</span>
             <span className="bg-background/70 text-muted-foreground hidden rounded px-1.5 py-0.5 font-mono text-[10px] leading-none sm:inline">
               {pieceTypes.length}
             </span>
           </TabsTrigger>
-          <TabsTrigger value="tactics" className="gap-1 px-1.5 text-xs sm:gap-1.5 sm:px-3 sm:text-sm">
-            <Puzzle className="size-3.5 sm:size-4" />
+          <TabsTrigger value="tactics" className="gap-1 px-1 text-[12px] sm:gap-1.5 sm:px-3 sm:text-sm">
+            <Puzzle className="hidden size-3.5 sm:inline sm:size-4" />
             <span className="truncate">Tactics</span>
           </TabsTrigger>
-          <TabsTrigger value="modes" className="gap-1 px-1.5 text-xs sm:gap-1.5 sm:px-3 sm:text-sm">
-            <Layers className="size-3.5 sm:size-4" />
+          <TabsTrigger value="modes" className="gap-1 px-1 text-[12px] sm:gap-1.5 sm:px-3 sm:text-sm">
+            <Layers className="hidden size-3.5 sm:inline sm:size-4" />
             <span className="truncate">Modes</span>
             <span className="bg-background/70 text-muted-foreground hidden rounded px-1.5 py-0.5 font-mono text-[10px] leading-none sm:inline">
               {TEMPLATES.length}
@@ -326,9 +326,9 @@ export function RulebookView() {
           </TabsTrigger>
         </TabsList>
 
-        <TabsContent value="overview" className="mt-0 space-y-3 lg:space-y-6">
+        <TabsContent value="overview" className="mt-0 space-y-2.5 lg:space-y-6">
           {/* Mobile Overview: compact Rules / Start board switcher instead of a 2,400px vertical card wall. */}
-          <div className="space-y-3 lg:hidden">
+          <div className="space-y-2.5 lg:hidden">
             <div className="grid grid-cols-2 gap-1.5 rounded-lg bg-muted/60 p-1">
               <button
                 type="button"
@@ -357,7 +357,7 @@ export function RulebookView() {
             {mobileOverviewPane === 'board' ? (
               <InteractiveStartBoard variant={variant} onInspectPiece={openPieceInLab} />
             ) : (
-              <div className="space-y-3">
+              <div className="space-y-2.5">
                 {variant.description && (
                   <p className="text-muted-foreground px-0.5 text-sm leading-snug">
                     {variant.description}
@@ -462,7 +462,7 @@ export function RulebookView() {
                       <button
                         type="button"
                         onClick={() => setTab('pieces')}
-                        className="text-primary inline-flex items-center gap-1 text-xs font-medium active:opacity-80"
+                        className="text-primary inline-flex min-h-10 items-center gap-1 rounded-md px-2 text-xs font-medium active:opacity-80"
                       >
                         Piece Lab <ArrowRight className="size-3" />
                       </button>
@@ -475,7 +475,7 @@ export function RulebookView() {
                           onClick={() => openPieceInLab(piece.id)}
                           className="flex h-11 shrink-0 snap-start items-center gap-2 rounded-lg border bg-card px-2.5 text-left transition-all active:scale-95"
                         >
-                          <PieceGlyph piece={piece} teamIndex={teamForPiece(piece.id)} size={24} />
+                          <PieceGlyph piece={piece} teamIndex={teamForPiece(piece.id)} size={24} contained />
                           <span className="max-w-24 truncate text-xs font-medium">{piece.name}</span>
                           <span className="text-muted-foreground font-mono text-[10px]">
                             {piece.value}p

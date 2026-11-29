@@ -105,7 +105,7 @@ function BottomSheetContent({
         {showCloseButton && (
           <DialogPrimitive.Close
             data-slot="bottom-sheet-close"
-            className="text-muted-foreground hover:text-foreground active:scale-95 focus-visible:ring-ring absolute top-2 right-2 grid size-11 place-items-center rounded-full transition-all focus-visible:ring-2 focus-visible:outline-none pointer-fine:size-9"
+            className="text-muted-foreground hover:text-foreground active:scale-95 focus-visible:ring-ring absolute top-2 right-2 grid size-11 place-items-center rounded-full transition-all focus-visible:ring-2 focus-visible:outline-none"
           >
             <XIcon className="size-4" />
             <span className="sr-only">Close</span>

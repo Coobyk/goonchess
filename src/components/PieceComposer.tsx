@@ -149,13 +149,13 @@ export function PieceComposer({
             {/* The collection of premade pieces. */}
             <div className="space-y-1.5">
               <Label>Collection</Label>
-              <div className="grid max-h-52 grid-cols-4 gap-1.5 overflow-y-auto pr-1 sm:grid-cols-6">
+              <div className="scrollbar-none scroll-region flex snap-x gap-2 overflow-x-auto pb-1 sm:grid sm:max-h-52 sm:grid-cols-6 sm:gap-1.5 sm:overflow-x-visible sm:overflow-y-auto sm:pb-0 sm:pr-1">
                 {PREMADE_ART.map((item) => (
                   <button
                     key={item.id}
                     type="button"
                     title={`${item.name} — ${item.note}`}
-                    className="flex flex-col items-center gap-0.5 rounded-md border border-border bg-card p-1.5 transition-colors hover:border-foreground/40 hover:bg-accent"
+                    className="flex w-20 min-w-0 flex-none snap-start flex-col items-center gap-0.5 overflow-hidden rounded-md border border-border bg-card p-1.5 transition-colors hover:border-foreground/40 hover:bg-accent sm:w-auto"
                     onClick={() => {
                       onChange(item.art.map((l) => ({ ...l })))
                       setActive(0)
@@ -168,7 +168,7 @@ export function PieceComposer({
                       height={38}
                       draggable={false}
                     />
-                    <span className="truncate text-[10px] leading-tight">{item.name}</span>
+                    <span className="w-full truncate text-center text-[10px] leading-tight">{item.name}</span>
                   </button>
                 ))}
               </div>

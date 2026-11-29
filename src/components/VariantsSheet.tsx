@@ -72,6 +72,14 @@ export function VariantsSheet({
       ),
     [library, normalizedQuery],
   )
+  const activeSavedEntryId = useMemo(() => {
+    let best: SavedVariant | null = null
+    for (const entry of library) {
+      if (variant.id !== entry.variant.id || variant.name !== entry.variant.name) continue
+      if (!best || entry.updatedAt > best.updatedAt) best = entry
+    }
+    return best?.id ?? null
+  }, [library, variant.id, variant.name])
 
   const handleOpenChange = (nextOpen: boolean) => {
     if (!nextOpen) setQuery('')
@@ -106,8 +114,6 @@ export function VariantsSheet({
   }
 
   const isTemplateActive = (template: Template) => variant.id === template.id
-  const isSavedActive = (entry: SavedVariant) =>
-    variant.id === entry.variant.id && variant.name === entry.variant.name
 
   return (
     <BottomSheet open={open} onOpenChange={handleOpenChange}>
@@ -140,26 +146,29 @@ export function VariantsSheet({
           <Button
             type="button"
             variant="secondary"
-            className="h-11 px-2 text-xs"
+            className="h-11 px-2 text-[12px] font-medium"
             onClick={() => openBlank(8)}
           >
-            Blank 8×8
+            <span className="min-[390px]:hidden">8×8</span>
+            <span className="hidden min-[390px]:inline">Blank 8×8</span>
           </Button>
           <Button
             type="button"
             variant="secondary"
-            className="h-11 px-2 text-xs"
+            className="h-11 px-2 text-[12px] font-medium"
             onClick={() => openBlank(12)}
           >
-            Blank 12×12
+            <span className="min-[390px]:hidden">12×12</span>
+            <span className="hidden min-[390px]:inline">Blank 12×12</span>
           </Button>
           <Button
             type="button"
             variant="outline"
-            className="h-11 px-2 text-xs"
+            className="h-11 px-2 text-[12px] font-medium"
             onClick={manageLibrary}
           >
-            Manage saved
+            <span className="min-[390px]:hidden">Library</span>
+            <span className="hidden min-[390px]:inline">Manage saved</span>
           </Button>
         </div>
 
@@ -173,7 +182,7 @@ export function VariantsSheet({
             ) : (
               <div className="space-y-2">
                 {filteredLibrary.map((entry) => {
-                  const active = isSavedActive(entry)
+                  const active = entry.id === activeSavedEntryId
                   return (
                     <button
                       key={entry.id}

@@ -40,18 +40,19 @@ export function SetupTab() {
   const otherTeam = variant.teams.length === 2 ? variant.teams.find((t) => t.id !== activeTeam) : undefined
 
   return (
-    <div className="space-y-4">
-      <Card>
-        <CardHeader>
+    <div className="min-w-0 max-w-full space-y-3 sm:space-y-4">
+      <Card className="min-w-0 max-w-full gap-2 py-2 sm:gap-6 sm:py-6">
+        <CardHeader className="hidden px-3 sm:grid sm:px-6">
           <CardTitle className="text-base">Place your army</CardTitle>
           <CardDescription>
             Tap a piece, then tap squares on the board. Use Erase to clear squares.
           </CardDescription>
         </CardHeader>
-        <CardContent className="space-y-4">
+        <CardContent className="space-y-2 px-3 sm:space-y-4 sm:px-6">
           <ToggleGroup
             type="single"
-            className="h-auto flex-wrap justify-start"
+            aria-label="Team or erase brush"
+            className="h-auto w-full flex-wrap justify-start p-0 sm:p-1"
             value={brush.mode === 'erase' ? 'erase' : activeTeam}
             onValueChange={(v) => {
               if (!v) return
@@ -70,7 +71,7 @@ export function SetupTab() {
             </ToggleGroupItem>
           </ToggleGroup>
 
-          <div className="scrollbar-none flex snap-x gap-2 overflow-x-auto pb-1 sm:grid sm:grid-cols-3 sm:overflow-visible sm:pb-0">
+          <div className="scrollbar-none scroll-region flex min-w-0 w-full snap-x gap-2 overflow-x-auto sm:grid sm:grid-cols-3 sm:overflow-visible">
             {variant.pieceTypes.map((p) => {
               const active = brush.mode === 'piece' && brush.typeId === p.id && brush.team === activeTeam
               return (
@@ -89,11 +90,11 @@ export function SetupTab() {
                     setBrush({ mode: 'piece', terrain: brush.terrain, team: activeTeam, typeId: p.id })
                   }
                   className={cn(
-                    'flex min-h-14 min-w-36 flex-none snap-start items-center gap-2 rounded-lg border p-2 text-left text-sm transition-colors active:bg-accent sm:min-w-0',
+                    'flex min-h-14 w-28 min-w-[6.75rem] flex-none snap-start items-center gap-2 overflow-hidden rounded-lg border p-2 text-left text-sm transition-colors active:bg-accent sm:w-auto sm:min-w-0',
                     active ? 'border-ring bg-accent' : 'hover:bg-accent/60',
                   )}
                 >
-                  <PieceGlyph piece={p} teamIndex={teamIndex(activeTeam)} size={26} />
+                  <PieceGlyph piece={p} teamIndex={teamIndex(activeTeam)} size={26} contained />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-medium">{p.name}</span>
                     <span className="block text-xs text-muted-foreground">value {p.value}</span>
@@ -105,7 +106,7 @@ export function SetupTab() {
         </CardContent>
       </Card>
 
-      <Card>
+      <Card className="min-w-0 max-w-full">
         <CardHeader>
           <CardTitle className="text-base">Layout tools</CardTitle>
           <CardDescription>Symmetry helpers for building setups quickly.</CardDescription>
@@ -132,7 +133,7 @@ export function SetupTab() {
         </CardContent>
       </Card>
 
-      <Card>
+      <Card className="min-w-0 max-w-full">
         <CardHeader>
           <CardTitle className="text-base">Setup check</CardTitle>
         </CardHeader>

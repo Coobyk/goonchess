@@ -83,14 +83,14 @@ function BoardSizeControls({
   const [h, setH] = useState(height)
 
   return (
-    <Card>
-      <CardHeader>
+    <Card className="min-w-0 max-w-full gap-3 py-3 sm:gap-6 sm:py-6">
+      <CardHeader className="px-3 sm:px-6">
         <CardTitle className="flex items-center gap-2 text-base">
           <Grid3x3 className="size-4" /> Board size
         </CardTitle>
         <CardDescription>From tiny 3×3 duels to sprawling 16×16 campaigns.</CardDescription>
       </CardHeader>
-      <CardContent className="space-y-4">
+      <CardContent className="space-y-3 px-3 sm:space-y-4 sm:px-6">
         <div className="grid gap-3 sm:flex sm:flex-wrap sm:items-end">
           <DimensionControl id="board-w" label="Columns" value={w} onChange={setW} />
           <DimensionControl id="board-h" label="Rows" value={h} onChange={setH} />
@@ -128,19 +128,20 @@ export function BoardTab() {
     }, {})
 
   return (
-    <div className="space-y-4">
-      <Card>
-        <CardHeader>
+    <div className="min-w-0 max-w-full space-y-3 sm:space-y-4">
+      <Card className="min-w-0 max-w-full gap-2 py-2 sm:gap-6 sm:py-6">
+        <CardHeader className="hidden px-3 sm:grid sm:px-6">
           <CardTitle className="flex items-center gap-2 text-base">
             <Paintbrush className="size-4" /> Terrain brush
           </CardTitle>
           <CardDescription>Pick a terrain, then tap or swipe across squares on the board.</CardDescription>
         </CardHeader>
-        <CardContent className="space-y-4">
+        <CardContent className="space-y-2 px-3 sm:space-y-4 sm:px-6">
           <ToggleGroup
             type="single"
             variant="outline"
-            className="h-auto w-full flex-wrap justify-start"
+            aria-label="Terrain brush"
+            className="grid h-auto w-full grid-cols-3 gap-2 sm:flex sm:flex-wrap sm:justify-start"
             value={brush.mode === 'terrain' ? brush.terrain : ''}
             onValueChange={(v) => {
               if (!v) return
@@ -152,13 +153,13 @@ export function BoardTab() {
                 key={t.id}
                 value={t.id}
                 title={t.hint}
-                className="px-3 pointer-coarse:min-h-11 data-[state=on]:border-ring data-[state=on]:bg-accent"
+                className="min-h-10 w-full px-2 text-xs data-[state=on]:border-ring data-[state=on]:bg-accent sm:w-auto sm:px-3 sm:text-sm"
               >
                 {t.label}
               </ToggleGroupItem>
             ))}
           </ToggleGroup>
-          <div className="rounded-md bg-muted/60 px-3 py-2 text-xs text-muted-foreground">
+          <div className="hidden rounded-md bg-muted/60 px-3 py-1.5 text-xs text-muted-foreground sm:block sm:py-2">
             {portalPending
               ? 'Portal started — tap the destination square.'
               : (TERRAINS.find((t) => t.id === brush.terrain)?.hint ?? '')}

@@ -28,7 +28,7 @@ function SwitchRow({
   return (
     <label
       htmlFor={id}
-      className="-mx-1 flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-md px-1 active:bg-accent/60 pointer-fine:min-h-8"
+      className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 rounded-md px-1 active:bg-accent/60 pointer-fine:min-h-8"
     >
       <span className="min-w-0 flex-1 text-xs">{label}</span>
       <Switch id={id} checked={checked} onCheckedChange={onCheckedChange} />
@@ -165,13 +165,13 @@ export function AnalysisPanel() {
             if (value) setMode(value as 'off' | 'engine' | 'computer')
           }}
         >
-          <ToggleGroupItem value="off" className="flex-1">
+          <ToggleGroupItem value="off" className="min-h-10 flex-1 lg:min-h-8">
             Off
           </ToggleGroupItem>
-          <ToggleGroupItem value="engine" className="flex-1">
+          <ToggleGroupItem value="engine" className="min-h-10 flex-1 lg:min-h-8">
             Engine
           </ToggleGroupItem>
-          <ToggleGroupItem value="computer" className="flex-1">
+          <ToggleGroupItem value="computer" className="min-h-10 flex-1 lg:min-h-8">
             Computer
           </ToggleGroupItem>
         </ToggleGroup>
@@ -207,7 +207,7 @@ export function AnalysisPanel() {
                   <Button
                     variant="ghost"
                     size="sm"
-                    className="min-h-6 px-2 text-[11px] pointer-coarse:min-h-11"
+                    className="min-h-10 px-2 text-[11px] lg:min-h-8"
                     onClick={() => setAnalysis({ showLine: !analysis.showLine })}
                   >
                     {analysis.showLine ? 'Hide the line' : 'Show the line'}
@@ -336,10 +336,10 @@ export function AnalysisPanel() {
                   if (scope) setThreats({ scope: scope as 'turn' | 'both' })
                 }}
               >
-                <ToggleGroupItem value="turn" className="flex-1 text-xs">
+                <ToggleGroupItem value="turn" className="min-h-10 flex-1 text-xs lg:min-h-8">
                   Side to move
                 </ToggleGroupItem>
-                <ToggleGroupItem value="both" className="flex-1 text-xs">
+                <ToggleGroupItem value="both" className="min-h-10 flex-1 text-xs lg:min-h-8">
                   Both sides
                 </ToggleGroupItem>
               </ToggleGroup>

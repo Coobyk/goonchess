@@ -58,7 +58,7 @@ export function PatternGrid({
   }
 
   return (
-    <div className="rounded-lg border p-3">
+    <div className="min-w-0 max-w-full overflow-hidden rounded-lg border p-2 sm:p-3">
       <div className="mb-3 flex items-center justify-between gap-2">
         <ToggleGroup
           type="single"
@@ -69,8 +69,8 @@ export function PatternGrid({
           }}
           size="sm"
         >
-          <ToggleGroupItem value="leaper" className="pointer-coarse:min-h-10">Leaper</ToggleGroupItem>
-          <ToggleGroupItem value="slider" className="pointer-coarse:min-h-10">Slider</ToggleGroupItem>
+          <ToggleGroupItem value="leaper" className="min-h-11">Leaper</ToggleGroupItem>
+          <ToggleGroupItem value="slider" className="min-h-11">Slider</ToggleGroupItem>
         </ToggleGroup>
         <Button variant="ghost" size="icon" onClick={onRemove} aria-label="Remove pattern">
           <Trash2 className="text-muted-foreground" />
@@ -79,7 +79,7 @@ export function PatternGrid({
 
       <div className="flex flex-col gap-4 sm:flex-row">
         <div
-          className="mx-auto grid w-full max-w-[288px] shrink-0 gap-px rounded-md bg-border p-px sm:mx-0 sm:w-[198px]"
+          className="mx-auto grid w-full max-w-[324px] shrink-0 grid-cols-9 gap-px rounded-md bg-border p-px sm:mx-0 sm:w-[216px]"
           style={{ gridTemplateColumns: `repeat(${SIZE}, minmax(0, 1fr))` }}
         >
           {cells.map(({ x, y }) => {

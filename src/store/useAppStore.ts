@@ -336,6 +336,8 @@ export const useAppStore = create<AppState>((set, get) => {
       game,
       selected: null,
       legalMoves: [] as Move[],
+      pendingPromotion: null,
+      analysisResult: null,
       undoStack: [game],
       clockState: initialClockState(get().clock, variant),
       botSide: sideFor(get().bot, variant, get().botSide),
@@ -1296,13 +1298,19 @@ export const useAppStore = create<AppState>((set, get) => {
 
     addCurrentToLibrary: (name) => {
       const { variant, library } = get()
+      const savedName = (name ?? variant.name).trim() || variant.name
+      const normalized = savedName.toLowerCase()
+      const existing = library.find((entry) => entry.name.trim().toLowerCase() === normalized)
       const entry: SavedVariant = {
-        id: uid(),
-        name: name ?? variant.name,
+        id: existing?.id ?? uid(),
+        name: savedName,
         updatedAt: Date.now(),
-        variant: structuredClone({ ...variant, name: name ?? variant.name }),
+        variant: structuredClone({ ...variant, name: savedName }),
       }
-      const next = [entry, ...library]
+      const next = [
+        entry,
+        ...library.filter((item) => item.name.trim().toLowerCase() !== normalized),
+      ]
       saveLibrary(next)
       set({ library: next, variant: { ...variant, name: entry.name } })
       saveVariant({ ...variant, name: entry.name })

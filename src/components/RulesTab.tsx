@@ -34,8 +34,8 @@ export function RulesTab() {
   }
 
   return (
-    <div className="space-y-4">
-      <Card>
+    <div className="min-w-0 max-w-full space-y-4">
+      <Card className="min-w-0 max-w-full">
         <CardHeader>
           <CardTitle className="text-base">Variant identity</CardTitle>
           <CardDescription>Shown in the library and when you share a link.</CardDescription>
@@ -60,7 +60,7 @@ export function RulesTab() {
         </CardContent>
       </Card>
 
-      <Card>
+      <Card className="min-w-0 max-w-full">
         <CardHeader>
           <CardTitle className="text-base">Teams</CardTitle>
           <CardDescription>Names, colors and the direction each side advances.</CardDescription>
@@ -103,7 +103,7 @@ export function RulesTab() {
         </CardContent>
       </Card>
 
-      <Card>
+      <Card className="min-w-0 max-w-full">
         <CardHeader>
           <CardTitle className="text-base">Win conditions</CardTitle>
           <CardDescription>Any enabled condition can end the game.</CardDescription>
@@ -165,7 +165,7 @@ export function RulesTab() {
         </CardContent>
       </Card>
 
-      <Card>
+      <Card className="min-w-0 max-w-full">
         <CardHeader>
           <CardTitle className="text-base">Summary</CardTitle>
         </CardHeader>
@@ -179,7 +179,7 @@ export function RulesTab() {
             </Badge>
           </div>
           <Separator />
-          <Button size="sm" variant="outline" className="w-full sm:w-auto" onClick={resetGame}>
+          <Button size="sm" variant="outline" className="min-h-11 w-full sm:w-auto" onClick={resetGame}>
             <RotateCcw /> Restart game from this setup
           </Button>
         </CardContent>

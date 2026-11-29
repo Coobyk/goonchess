@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { TerrainOverlay } from './TerrainOverlay'
 import { BoardShell, tileBackground } from './BoardShell'
 import { PieceGlyph } from './PieceGlyph'
-import { boardCellSize, useElementWidth } from '@/lib/boardMetrics'
+import { boardCellSize, useElementWidth, useViewportHeight } from '@/lib/boardMetrics'
 import { PIECE_DRAG_TYPE } from '@/lib/dnd'
 import { useMediaQuery } from '@/lib/mediaQuery'
 import { useAppStore } from '@/store/useAppStore'
@@ -24,8 +24,11 @@ export function MakerBoard({ interactive = true }: { interactive?: boolean }) {
   const lastPaintedRef = useRef<string | null>(null)
 
   const isSm = useMediaQuery('(min-width: 640px)')
+  const isXl = useMediaQuery('(min-width: 1280px)')
+  const viewportHeight = useViewportHeight()
   const { width: cols, height: rows } = variant.board
-  const cell = boardCellSize(width, cols, 60, 22, isSm ? 44 : 0)
+  const maxBoardHeight = !isXl ? Math.max(210, viewportHeight - 340) : undefined
+  const cell = boardCellSize(width, cols, 60, 22, isSm ? 44 : 0, maxBoardHeight, rows)
 
   const setupAt = (x: number, y: number) => variant.setup.find((s) => s.x === x && s.y === y)
   const pieceType = (id?: string) => variant.pieceTypes.find((p) => p.id === id)

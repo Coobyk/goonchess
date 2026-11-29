@@ -137,13 +137,21 @@ function SoundSettings() {
 
   return (
     <div className="space-y-3">
-      <div className="flex min-h-11 items-center justify-between gap-3">
-        <div>
-          <p className="text-sm font-medium">Sounds</p>
-          <p className="text-muted-foreground text-xs">{soundEnabled ? 'On' : 'Muted'}</p>
-        </div>
-        <Switch aria-label="Enable sounds" checked={soundEnabled} onCheckedChange={setSoundEnabled} />
-      </div>
+      <label
+        htmlFor="sound-enabled"
+        className="flex min-h-12 cursor-pointer items-center justify-between gap-3 rounded-lg px-1 active:bg-muted/60"
+      >
+        <span>
+          <span className="block text-sm font-medium">Sounds</span>
+          <span className="text-muted-foreground block text-xs">{soundEnabled ? 'On' : 'Muted'}</span>
+        </span>
+        <Switch
+          id="sound-enabled"
+          aria-label="Enable sounds"
+          checked={soundEnabled}
+          onCheckedChange={setSoundEnabled}
+        />
+      </label>
       <Separator />
       <div className="space-y-2">
         <p className="text-sm font-medium">Sound pack</p>
@@ -176,7 +184,13 @@ function SoundPanel() {
   return (
     <ResponsivePanel
       trigger={
-        <Button variant="ghost" size="icon" aria-label="Sound settings" title="Sound settings">
+        <Button
+          variant="ghost"
+          size="icon"
+          className="size-10 sm:size-11 lg:size-9"
+          aria-label="Sound settings"
+          title="Sound settings"
+        >
           {soundEnabled ? <Volume2 /> : <VolumeX />}
         </Button>
       }
@@ -253,13 +267,13 @@ export function AppHeader({
 
   return (
     <header className="bg-background/80 safe-top sticky top-0 z-40 border-b backdrop-blur-xl">
-      <div className="mx-auto flex h-12 w-full max-w-[1500px] items-center gap-1 px-2 sm:px-4 lg:h-16 lg:gap-1.5 lg:px-8">
-        <div className="flex min-w-0 flex-1 items-center gap-2 lg:flex-none lg:gap-3">
+      <div className="mx-auto flex h-12 w-full max-w-[1500px] items-center gap-0.5 px-2 sm:px-4 lg:h-16 lg:gap-1.5 lg:px-8">
+        <div className="flex min-w-0 flex-1 items-center gap-1.5 lg:flex-none lg:gap-3">
           <a
             href="/"
             aria-label="Goonchess home"
             onClick={goHome}
-            className="flex h-11 shrink-0 items-center text-base font-extrabold tracking-tight transition-opacity hover:opacity-90 active:scale-[0.98] lg:text-xl"
+            className="flex h-11 shrink-0 items-center text-[17px] font-extrabold tracking-tight transition-opacity hover:opacity-90 active:scale-[0.98] lg:text-xl"
           >
             Goon
             <span className="ml-1 rounded-md bg-primary px-1.5 py-0.5 text-primary-foreground">
@@ -379,14 +393,16 @@ export function AppHeader({
           <Button
             variant="ghost"
             size="icon"
-            className="lg:hidden"
+            className="size-10 sm:size-11 lg:hidden"
             aria-label="Share and import"
             onClick={onOpenShare}
           >
             <FileJson />
           </Button>
           <SoundPanel />
-          <ThemeToggle />
+          <span className="inline-flex [&>button]:size-10 sm:[&>button]:size-11 lg:[&>button]:size-9">
+            <ThemeToggle />
+          </span>
         </div>
       </div>
     </header>

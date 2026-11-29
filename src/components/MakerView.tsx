@@ -79,22 +79,64 @@ export function MakerView() {
   const boardSize = `${variant.board.width}×${variant.board.height}`
 
   return (
-    <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(20rem,28rem)]">
+    <div className="grid min-w-0 max-w-full gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(20rem,28rem)]">
       <Tabs
         value={makerTab}
         onValueChange={(v) => setMakerTab(v as MakerTab)}
-        className="min-w-0"
+        className="min-w-0 max-w-full"
       >
-        <div className="flex items-center gap-2">
-          <TabsList className="scrollbar-none w-auto min-w-0 flex-1 justify-start overflow-x-auto">
+        <div className="flex min-w-0 max-w-full flex-col gap-2 xl:flex-row xl:items-center">
+          <div className="flex min-w-0 items-center justify-between gap-2 xl:hidden">
+            <div className="flex min-w-0 items-center gap-2">
+              <span className="min-w-0 truncate text-sm font-semibold">{variant.name}</span>
+              <Badge variant="secondary" className="shrink-0 font-mono text-[10px]">
+                {boardSize}
+              </Badge>
+            </div>
+            <div className="flex shrink-0 items-center gap-1">
+              {previewTab && (
+                <Button
+                  variant="outline"
+                  size="icon"
+                  className="lg:size-10"
+                  aria-label="Preview board"
+                  onClick={() => setPreviewOpen(true)}
+                >
+                  <Eye />
+                </Button>
+              )}
+              <Button
+                variant="ghost"
+                size="icon"
+                className="lg:size-10"
+                aria-label="Undo the last change"
+                disabled={!canUndoVariant}
+                onClick={undoVariant}
+              >
+                <Undo2 />
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="lg:size-10"
+                aria-label="Redo the last undone change"
+                disabled={!canRedoVariant}
+                onClick={redoVariant}
+              >
+                <Redo2 />
+              </Button>
+            </div>
+          </div>
+
+          <TabsList className="scrollbar-none grid h-11 w-full grid-cols-4 overflow-hidden p-0 xl:flex xl:h-9 xl:w-auto xl:min-w-0 xl:flex-1 xl:justify-start xl:overflow-x-auto xl:p-[3px]">
             {TABS.map((t) => (
-              <TabsTrigger key={t.id} value={t.id} className="flex-none px-2.5 sm:px-3">
+              <TabsTrigger key={t.id} value={t.id} className="min-h-11 min-w-0 px-1.5 sm:px-3 xl:flex-none">
                 <t.icon />
                 {t.label}
               </TabsTrigger>
             ))}
           </TabsList>
-          <div className="flex shrink-0 items-center gap-1">
+          <div className="hidden shrink-0 items-center gap-1 xl:flex">
             <Button
               variant="ghost"
               size="icon"
@@ -117,51 +159,29 @@ export function MakerView() {
         </div>
 
         {boardFirst && (
-          <div className="mt-4 space-y-3 xl:hidden">
+          <div className="mt-3 min-w-0 max-w-full space-y-2 xl:hidden">
             <MakerBoard interactive />
-            <div className="flex items-center justify-between gap-2">
-              <Badge variant="secondary" className="min-w-0 shrink truncate">
-                {brushLabel}
-              </Badge>
-              <Badge variant="outline" className="shrink-0 font-mono text-[10px]">
-                {boardSize}
-              </Badge>
-            </div>
-            <TerrainLegend />
+            <p className="truncate text-xs leading-4 text-muted-foreground" aria-live="polite">
+              {brushLabel}
+            </p>
           </div>
         )}
 
-        {previewTab && (
-          <div className="mt-3 xl:hidden">
-            <Button
-              type="button"
-              variant="outline"
-              className="w-full justify-between"
-              onClick={() => setPreviewOpen(true)}
-            >
-              <span className="flex items-center gap-2">
-                <Eye /> Preview board
-              </span>
-              <span className="font-mono text-xs text-muted-foreground">{boardSize}</span>
-            </Button>
-          </div>
-        )}
-
-        <TabsContent value="board" className="mt-4">
+        <TabsContent value="board" className="mt-3 min-w-0 max-w-full overflow-x-hidden sm:mt-4">
           <BoardTab />
         </TabsContent>
-        <TabsContent value="pieces" className="mt-4">
+        <TabsContent value="pieces" className="mt-3 min-w-0 max-w-full overflow-x-hidden sm:mt-4">
           <PiecesTab />
         </TabsContent>
-        <TabsContent value="setup" className="mt-4">
+        <TabsContent value="setup" className="mt-3 min-w-0 max-w-full overflow-x-hidden sm:mt-4">
           <SetupTab />
         </TabsContent>
-        <TabsContent value="rules" className="mt-4">
+        <TabsContent value="rules" className="mt-3 min-w-0 max-w-full overflow-x-hidden sm:mt-4">
           <RulesTab />
         </TabsContent>
       </Tabs>
 
-      <aside className="hidden h-fit space-y-4 xl:sticky xl:top-20 xl:block">
+      <aside className="hidden h-fit min-w-0 space-y-4 xl:sticky xl:top-20 xl:block">
         <Card className="py-4">
           <CardHeader className="px-4">
             <CardTitle className="flex items-center justify-between gap-2 text-sm">

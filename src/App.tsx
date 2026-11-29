@@ -108,14 +108,14 @@ export default function App() {
           </RouteErrorBoundary>
         </main>
         <footer className="border-t">
-          <div className="text-muted-foreground mx-auto flex w-full max-w-[1500px] flex-col items-center justify-center gap-x-4 gap-y-2 px-4 pt-4 pb-[calc(4.5rem_+_env(safe-area-inset-bottom,0px))] text-center text-xs sm:flex-row sm:justify-between sm:text-left lg:px-8 lg:pb-4">
+          <div className="text-muted-foreground mx-auto flex w-full max-w-[1500px] flex-col items-center justify-center gap-x-4 gap-y-2 px-4 pt-4 pb-[calc(4rem_+_env(safe-area-inset-bottom,0px))] text-center text-xs sm:flex-row sm:justify-between sm:text-left lg:px-8 lg:pb-4">
             <span>
               Goonchess · built by{' '}
               <a
                 href="https://coobyk.com"
                 target="_blank"
                 rel="noreferrer"
-                className="underline decoration-border underline-offset-4 hover:text-foreground"
+                className="inline-flex min-h-9 items-center px-1 underline decoration-border underline-offset-4 hover:text-foreground"
               >
                 Coobyk
               </a>
@@ -133,7 +133,7 @@ export default function App() {
                     href={`https://github.com/Coobyk/goonchess/commit/${__BUILD_COMMIT__}`}
                     target="_blank"
                     rel="noreferrer"
-                    className="underline decoration-border underline-offset-4 hover:text-foreground"
+                    className="inline-flex min-h-9 items-center px-1 underline decoration-border underline-offset-4 hover:text-foreground"
                   >
                     commit {__BUILD_COMMIT__.slice(0, 7)}
                   </a>
@@ -161,6 +161,7 @@ export default function App() {
               : { bottom: 'calc(4.5rem + env(safe-area-inset-bottom, 0px))' }
           }
           mobileOffset={{ bottom: 'calc(4.5rem + env(safe-area-inset-bottom, 0px))' }}
+          toastOptions={{ className: 'text-sm' }}
           closeButton
           richColors
         />

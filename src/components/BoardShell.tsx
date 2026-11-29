@@ -81,7 +81,7 @@ export function BoardShell({
                   <span
                     key={`rank-${rank}`}
                     aria-hidden="true"
-                    className="pointer-events-none absolute z-[6] flex select-none items-start justify-start pt-[2px] pl-[3px] font-mono text-[9px] leading-none font-semibold"
+                    className="pointer-events-none absolute z-[6] flex select-none items-start justify-start pt-[3px] pl-[4px] font-mono text-[9px] leading-none font-semibold"
                     style={{
                       left: 0,
                       top: dy * cellSize,
@@ -102,7 +102,7 @@ export function BoardShell({
                   <span
                     key={`file-${file}`}
                     aria-hidden="true"
-                    className="pointer-events-none absolute z-[6] flex select-none items-end justify-end pr-[3px] pb-[2px] font-mono text-[9px] leading-none font-semibold"
+                    className="pointer-events-none absolute z-[6] flex select-none items-end justify-end pr-[4px] pb-[3px] font-mono text-[9px] leading-none font-semibold"
                     style={{
                       left: dx * cellSize,
                       top: (height - 1) * cellSize,

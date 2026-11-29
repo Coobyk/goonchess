@@ -15,7 +15,7 @@ import { useAppStore } from '@/store/useAppStore'
 import { useBotWorker } from '@/lib/bot'
 import { loadPuzzleStats, savePuzzleStats } from '@/lib/persist'
 import { playSound } from '@/lib/sound'
-import { boardCellSize, useElementWidth } from '@/lib/boardMetrics'
+import { boardCellSize, useElementWidth, useViewportHeight } from '@/lib/boardMetrics'
 import { useMediaQuery } from '@/lib/mediaQuery'
 import {
   applyMove,
@@ -151,7 +151,7 @@ function PromotionPicker({
             )}
             style={{ padding: chipPad }}
           >
-            <PieceGlyph piece={type} teamIndex={teamIndex} size={glyph} />
+            <PieceGlyph piece={type} teamIndex={teamIndex} size={glyph} contained />
           </button>
         )
       })}
@@ -216,6 +216,7 @@ export function TacticsTrainer({ className }: { className?: string }) {
   const variantRef = useRef(variant.id)
   const arrowId = useId().replace(/:/g, '')
   const streakToggleId = `${arrowId}-streak`
+  const desktopStreakToggleId = `${arrowId}-streak-desktop`
 
   const clearAutoDeal = useCallback(() => {
     if (autoDealRef.current === null) return
@@ -420,12 +421,15 @@ export function TacticsTrainer({ className }: { className?: string }) {
   }, [active, clearAutoDeal, setPuzzle, setPuzzleStart, loadPosition, setView])
 
   const isSm = useMediaQuery('(min-width: 640px)')
+  const isLg = useMediaQuery('(min-width: 1024px)')
+  const viewportHeight = useViewportHeight()
   const previewState = useMemo(() => createInitialState(variant), [variant])
   const displayState = position ?? previewState
   const boardVariant = displayState.variant
   const cols = boardVariant.board.width
   const rows = boardVariant.board.height
-  const cell = boardCellSize(width, cols, 58, 22, isSm ? 44 : 0)
+  const maxBoardHeight = isLg ? undefined : Math.max(220, viewportHeight - 355)
+  const cell = boardCellSize(width, cols, 58, 22, isSm ? 44 : 0, maxBoardHeight, rows)
   const flipBoard = active ? variant.teams.findIndex((team) => team.id === active.side) === 1 : false
   const spinning = !!boardVariant.rules?.includes('spinning')
   const turning = !!boardVariant.rules?.includes('turning')
@@ -454,6 +458,15 @@ export function TacticsTrainer({ className }: { className?: string }) {
   const sideTeam = active ? variant.teams.find((team) => team.id === active.side) : undefined
   const solutionFrom = active ? squareName(boardVariant, active.from.x, active.from.y) : ''
   const solutionTo = active ? squareName(boardVariant, active.to.x, active.to.y) : ''
+  const statusPrimary = !active
+    ? 'Tactics · Deal a puzzle'
+    : status === 'solved'
+      ? `Solved! +${(active.gain / 100).toFixed(1)} pts`
+      : status === 'wrong'
+        ? 'Not the best move — try again or use a hint'
+        : status === 'revealed'
+          ? `Solution: ${solutionFrom} → ${solutionTo}`
+          : `${sideTeam?.name ?? active.side} to move · Find the best move`
 
   const boardOverlay = (
     <>
@@ -537,10 +550,16 @@ export function TacticsTrainer({ className }: { className?: string }) {
             ) : (
               <PuzzleIcon className="text-primary size-4 shrink-0" />
             )}
-            <p className="min-w-0 flex-1 truncate text-xs font-medium">
-              {active
-                ? `${sideTeam?.name ?? active.side} to move · Find the best move`
-                : 'Tactics · Deal a puzzle'}
+            <p
+              className={cn(
+                'min-w-0 flex-1 text-xs font-medium',
+                active && status === 'wrong' ? 'line-clamp-2 leading-4' : 'truncate',
+                active && status === 'solved' && 'text-emerald-600 dark:text-emerald-300',
+                active && status === 'wrong' && 'text-rose-600 dark:text-rose-300',
+                active && status === 'revealed' && 'text-muted-foreground',
+              )}
+            >
+              {statusPrimary}
             </p>
             {busy && <Loader2 className="text-muted-foreground size-3.5 shrink-0 animate-spin" />}
             <span
@@ -565,20 +584,6 @@ export function TacticsTrainer({ className }: { className?: string }) {
               </Badge>
             )}
           </div>
-          {active && status !== 'unsolved' && (
-            <p
-              className={cn(
-                'mt-1 truncate text-[11px]',
-                status === 'solved' && 'text-emerald-600 dark:text-emerald-300',
-                status === 'wrong' && 'text-rose-600 dark:text-rose-300',
-                status === 'revealed' && 'text-muted-foreground',
-              )}
-            >
-              {status === 'solved' && `Solved! +${(active.gain / 100).toFixed(1)} pts`}
-              {status === 'wrong' && 'Not the strongest move — retry or use a hint'}
-              {status === 'revealed' && `Solution: ${solutionFrom} → ${solutionTo}`}
-            </p>
-          )}
         </div>
 
       <div ref={container} className="flex min-w-0 justify-center overflow-hidden pb-1">
@@ -762,7 +767,7 @@ export function TacticsTrainer({ className }: { className?: string }) {
 
           <label
             htmlFor={streakToggleId}
-            className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 rounded-lg border px-3 py-2"
+            className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-lg border px-3 py-2"
           >
             <span className="flex items-center gap-1.5 text-xs font-medium">
               <Repeat className="text-muted-foreground size-3.5" /> Streak mode
@@ -820,7 +825,7 @@ export function TacticsTrainer({ className }: { className?: string }) {
                     className="border-border size-2.5 rounded-full border"
                     style={{ backgroundColor: sideTeam?.color ?? 'currentColor' }}
                   />
-                  {(sideTeam?.name ?? active.side)} to move
+                  {status === 'unsolved' ? `${sideTeam?.name ?? active.side} to move` : (sideTeam?.name ?? active.side)}
                 </span>
                 <Badge
                   variant="outline"
@@ -850,8 +855,8 @@ export function TacticsTrainer({ className }: { className?: string }) {
                 )}
               >
                 {status === 'unsolved' && 'Find the move that wins material.'}
-                {status === 'solved' && `Solved! Wins +${(active.gain / 100).toFixed(1)} pts of material.`}
-                {status === 'wrong' && 'Not the strongest move — try again or peek at a hint.'}
+                {status === 'solved' && `Solved! +${(active.gain / 100).toFixed(1)} pts`}
+                {status === 'wrong' && 'Not the best move — try again or use a hint'}
                 {status === 'revealed' && `Solution: ${solutionFrom} → ${solutionTo}`}
               </div>
 
@@ -909,16 +914,20 @@ export function TacticsTrainer({ className }: { className?: string }) {
             </>
           )}
 
-          <div className="flex items-center justify-between gap-3 rounded-lg border px-3 py-2">
+          <label
+            htmlFor={desktopStreakToggleId}
+            className="flex min-h-11 cursor-pointer items-center justify-between gap-2 rounded-lg border px-3 py-2"
+          >
             <span className="flex items-center gap-1.5 text-xs font-medium">
               <Repeat className="text-muted-foreground size-3.5" /> Streak mode
             </span>
             <Switch
+              id={desktopStreakToggleId}
               aria-label="Streak mode: automatically deal the next puzzle"
               checked={streakMode}
               onCheckedChange={setStreakMode}
             />
-          </div>
+          </label>
           {streakMode && (
             <p className="text-muted-foreground -mt-2 text-[10px] leading-4">
               Solving deals the next puzzle automatically. A miss resets the streak.

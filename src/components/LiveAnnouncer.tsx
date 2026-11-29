@@ -18,23 +18,27 @@ export function LiveAnnouncer() {
   if (count !== lastCount) {
     const first = lastCount === 0
     setLastCount(count)
-    const record = game.moveHistory[count - 1]
-    if (record) {
-      const team = variant.teams.find((t) => t.id === record.team)
-      const parts = [`${team?.name ?? record.team} played ${record.notation}`]
-      if (first) parts.unshift('The game has started.')
-      if (game.winner) {
-        parts.push(
-          game.winner === 'draw'
-            ? 'The game is a draw.'
-            : `${variant.teams.find((t) => t.id === game.winner)?.name ?? game.winner} wins.`,
-        )
-      } else if (isInCheck(game, game.turn)) {
-        parts.push('Check.')
-      } else {
-        parts.push(`${variant.teams.find((t) => t.id === game.turn)?.name ?? game.turn} to move.`)
+    if (count === 0) {
+      setMessage('')
+    } else {
+      const record = game.moveHistory[count - 1]
+      if (record) {
+        const team = variant.teams.find((t) => t.id === record.team)
+        const parts = [`${team?.name ?? record.team} played ${record.notation}`]
+        if (first) parts.unshift('The game has started.')
+        if (game.winner) {
+          parts.push(
+            game.winner === 'draw'
+              ? 'The game is a draw.'
+              : `${variant.teams.find((t) => t.id === game.winner)?.name ?? game.winner} wins.`,
+          )
+        } else if (isInCheck(game, game.turn)) {
+          parts.push('Check.')
+        } else {
+          parts.push(`${variant.teams.find((t) => t.id === game.turn)?.name ?? game.turn} to move.`)
+        }
+        setMessage(parts.join(' '))
       }
-      setMessage(parts.join(' '))
     }
   }
 

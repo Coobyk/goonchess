@@ -228,6 +228,7 @@ function PieceShowcase({ variant }: { variant: Variant }) {
             piece={piece}
             teamIndex={teamIndexForPiece(variant, piece.id)}
             size={26}
+            contained
           />
         </span>
       ))}
@@ -393,7 +394,7 @@ export function ModeAtlas({ onLearnVariant }: { onLearnVariant?: () => void }) {
             type="button"
             onClick={() => setActiveFilter(filter.id)}
             className={cn(
-              'min-h-10 shrink-0 snap-start rounded-full border px-3 py-1 text-sm font-medium transition-colors active:scale-[0.98]',
+              'min-h-11 shrink-0 snap-start rounded-full border px-3 py-1 text-sm font-medium transition-colors active:scale-[0.98] lg:min-h-9',
               effectiveFilter === filter.id
                 ? 'border-primary bg-primary text-primary-foreground'
                 : 'bg-secondary text-secondary-foreground hover:bg-secondary/80',
@@ -409,14 +410,14 @@ export function ModeAtlas({ onLearnVariant }: { onLearnVariant?: () => void }) {
       </div>
 
       {visibleItems.length > 0 ? (
-        <div className="-mx-2.5 flex snap-x snap-mandatory gap-3 overflow-x-auto scrollbar-none scroll-region px-2.5 pb-1 sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-4 sm:overflow-visible sm:px-0 sm:pb-0 lg:grid-cols-3">
+        <div className="-mx-2.5 flex snap-x snap-mandatory items-stretch gap-3 overflow-x-auto scrollbar-none scroll-region px-2.5 pb-1 sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-4 sm:overflow-visible sm:px-0 sm:pb-0 lg:grid-cols-3">
           {visibleItems.map((item) => {
             const current = isCurrent(item)
             const chips = featureChips(item.variant)
             return (
               <Card
                 key={item.key}
-                className="flex h-full w-[84vw] max-w-[320px] shrink-0 snap-center flex-col gap-0 overflow-hidden py-0 transition-colors hover:border-primary/60 sm:w-auto sm:max-w-none"
+                className="flex w-[84vw] max-w-[320px] shrink-0 snap-center flex-col gap-0 overflow-hidden py-0 transition-colors hover:border-primary/60 sm:w-auto sm:max-w-none"
               >
                 <CardHeader className="px-4 pt-4">
                   <div className="flex flex-wrap items-start justify-between gap-2">
@@ -437,7 +438,7 @@ export function ModeAtlas({ onLearnVariant }: { onLearnVariant?: () => void }) {
                 </CardHeader>
                 <CardContent className="flex flex-1 flex-col gap-3 px-4 pb-4 pt-3">
                   <PieceShowcase variant={item.variant} />
-                  <p className="text-muted-foreground line-clamp-3 text-sm leading-5">
+                  <p className="text-muted-foreground line-clamp-2 min-h-[2.5rem] text-sm leading-5">
                     {item.description}
                   </p>
                   <div className="mt-auto flex min-h-[26px] flex-wrap content-start gap-1.5">
@@ -448,12 +449,12 @@ export function ModeAtlas({ onLearnVariant }: { onLearnVariant?: () => void }) {
                     ))}
                   </div>
                 </CardContent>
-                <CardFooter className="flex gap-2 px-4 pb-4 pt-0">
+                <CardFooter className="mt-auto flex gap-2 px-4 pb-4 pt-0">
                   <Button
                     type="button"
                     size="sm"
                     variant="secondary"
-                    className="min-h-11 h-11 flex-1 pointer-fine:h-8 pointer-fine:min-h-8"
+                    className="h-11 min-h-11 flex-1 lg:h-8 lg:min-h-8"
                     onClick={() => learnVariant(item)}
                   >
                     <BookOpen /> Learn rules
@@ -461,7 +462,7 @@ export function ModeAtlas({ onLearnVariant }: { onLearnVariant?: () => void }) {
                   <Button
                     type="button"
                     size="sm"
-                    className="min-h-11 h-11 flex-1 pointer-fine:h-8 pointer-fine:min-h-8"
+                    className="h-11 min-h-11 flex-1 lg:h-8 lg:min-h-8"
                     onClick={() => playNow(item)}
                   >
                     <Play /> Play
