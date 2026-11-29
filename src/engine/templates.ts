@@ -563,7 +563,7 @@ export function turnChess(seed = Math.floor(Math.random() * 2 ** 31)): Variant {
     ...base,
     id: 'turn',
     name: 'Turn Chess',
-    description: 'After every move, each piece that has entered play randomly turns 45° left, 45° right, or not at all, and its moves turn with it. Pieces that have yet to move still face forward.',
+    description: 'After every move, each piece randomly turns 45° left, 45° right, or not at all, and its moves turn with it. A pawn’s opening charge follows its facing and dashes straight past whatever stands in between.',
     rules: ['turning'],
     randomSeed: seed,
   }

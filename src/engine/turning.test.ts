@@ -53,59 +53,89 @@ describe('turn chess', () => {
     expect(seen).toEqual(new Set([0, 1, 7]))
   })
 
-  it('never turns a piece that has not moved', () => {
+  it('turns every surviving piece independently after a move, moved or not', () => {
+    let sawMixed = false
+    let sawUntouchedTurned = false
     for (let seed = 1; seed <= 30; seed++) {
       const game = createInitialState(turnChess(seed))
       const move = getLegalMoves(game, 4, 6).find((candidate) => candidate.finalTo.x === 4 && candidate.finalTo.y === 4)
       expect(move).toBeTruthy()
       const next = applyMove(game, move!)
-      expect(Object.keys(next.pieces)).toHaveLength(32)
-      for (const [id, piece] of Object.entries(next.pieces)) {
-        if (id === move!.pieceId) continue
-        expect(piece.orientation ?? 0).toBe(0)
-      }
+      const orientations = Object.values(next.pieces).map((piece) => piece.orientation ?? 0)
+      expect(orientations).toHaveLength(32)
+      expect(orientations.every((orientation) => orientation === 0 || orientation === 1 || orientation === 7)).toBe(true)
+      if (new Set(orientations).size > 1) sawMixed = true
+      // Pieces neither player has touched are part of the lottery too.
+      const untouched = Object.entries(next.pieces).filter(([id]) => id !== move!.pieceId)
+      if (untouched.some(([, piece]) => (piece.orientation ?? 0) !== 0)) sawUntouchedTurned = true
     }
+    expect(sawMixed).toBe(true)
+    expect(sawUntouchedTurned).toBe(true)
   })
 
-  it('turns every piece that has entered play independently after a move', () => {
-    let sawTurned = false
-    let sawMixed = false
-    for (let seed = 1; seed <= 30; seed++) {
-      const game = bare(seed)
+  it('double-steps two squares in whatever direction the pawn is facing', () => {
+    const expected: Record<number, string> = {
+      0: '4,2',
+      1: '6,2',
+      2: '6,4',
+      3: '6,6',
+      4: '4,6',
+      5: '2,6',
+      6: '2,4',
+      7: '2,2',
+    }
+    for (let orientation = 0; orientation < 8; orientation++) {
+      const game = bare()
       place(game, 'King', 'white', 7, 0)
       place(game, 'King', 'black', 0, 7)
-      // Two rooks that have already entered play, one that is yet to move.
-      const active1 = place(game, 'Rook', 'white', 2, 4)
-      const active2 = place(game, 'Rook', 'white', 5, 4)
-      const waiting = place(game, 'Rook', 'white', 4, 6)
-      for (const id of [active1, active2]) game.pieces[id] = { ...game.pieces[id], hasMoved: true }
-      const move = getLegalMoves(game, 2, 4)[0]
-      expect(move).toBeTruthy()
-      const next = applyMove(game, move!)
-      // The moved rook itself plus the other active rook both take part in
-      // the turning; the rook that never moved keeps facing forward.
-      for (const id of [active1, active2]) {
-        const orientation = next.pieces[id]?.orientation ?? 0
-        expect(orientation === 0 || orientation === 1 || orientation === 7).toBe(true)
-        if (orientation !== 0) sawTurned = true
-      }
-      if ((next.pieces[active1]?.orientation ?? 0) !== (next.pieces[active2]?.orientation ?? 0)) sawMixed = true
-      expect(next.pieces[waiting].orientation ?? 0).toBe(0)
+      place(game, 'Pawn', 'white', 4, 4, orientation)
+      expect(targets(game, 4, 4)).toContain(expected[orientation])
     }
-    expect(sawTurned).toBe(true)
-    expect(sawMixed).toBe(true)
   })
 
-  it('keeps the double pawn step available on a pawn’s first move', () => {
-    for (let seed = 1; seed <= 30; seed++) {
-      let game = createInitialState(turnChess(seed))
-      // White opens, then black's untouched e7 pawn must still open normally.
-      const white = legalMovesForTeam(game, game.turn)[0]
-      game = applyMove(game, white!)
-      const targets = getLegalMoves(game, 4, 1).map((move) => `${move.finalTo.x},${move.finalTo.y}`)
-      expect(targets).toContain('4,2')
-      expect(targets).toContain('4,3')
-    }
+  it('dashes straight past whatever stands in the way of the charge', () => {
+    const game = bare()
+    place(game, 'King', 'white', 7, 0)
+    place(game, 'King', 'black', 0, 7)
+    place(game, 'Pawn', 'white', 4, 4, 1)
+    // A friend sitting on the in-between diagonal square cannot stop the dash.
+    place(game, 'Knight', 'white', 5, 3)
+    const moves = targets(game, 4, 4)
+    expect(moves).not.toContain('5,3')
+    expect(moves).toContain('6,2')
+  })
+
+  it('keeps the honest slide for a pawn that still faces forward', () => {
+    const game = bare()
+    place(game, 'King', 'white', 7, 0)
+    place(game, 'King', 'black', 0, 7)
+    place(game, 'Pawn', 'white', 4, 4, 0)
+    // As in chess: a piece directly in front means no two-square step.
+    place(game, 'Knight', 'white', 4, 3)
+    expect(targets(game, 4, 4)).not.toContain('4,2')
+  })
+
+  it('never lets a turned rook slide through pieces', () => {
+    const game = bare()
+    place(game, 'King', 'white', 7, 0)
+    place(game, 'King', 'black', 0, 7)
+    place(game, 'Rook', 'white', 4, 4, 1)
+    // The dash belongs to first-move charges only: the rook's diagonal slide
+    // still stops at the first piece it meets.
+    place(game, 'Knight', 'white', 5, 3)
+    expect(targets(game, 4, 4)).not.toContain('6,2')
+  })
+
+  it('stops the dash at the landing square like any quiet move', () => {
+    const game = bare()
+    place(game, 'King', 'white', 7, 0)
+    place(game, 'King', 'black', 0, 7)
+    place(game, 'Pawn', 'white', 4, 4, 1)
+    // The in-between square is free, but a friend on the landing square
+    // means there is no charge at all — the dash is not a capture.
+    place(game, 'Knight', 'white', 6, 2)
+    expect(targets(game, 4, 4)).not.toContain('6,2')
+    expect(targets(game, 4, 4)).toContain('5,3')
   })
 
   it('turns a rook’s orthogonal slide into a diagonal slide', () => {

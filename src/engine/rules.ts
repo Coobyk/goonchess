@@ -339,6 +339,14 @@ function generateMoves(state: GameState, x: number, y: number, seen: Uint8Array)
         const max = pattern.maxRange > 0
           ? pattern.maxRange
           : Math.max(variant.board.width, variant.board.height)
+        // A turned piece's opening charge is a dash, not a slide: muscle
+        // memory carries it the full distance the way it is facing, straight
+        // past whatever stands in between. Only the landing square has to be
+        // empty — anything less and a pawn that the wheel caught sideways
+        // could never charge at all. Pieces that still face forward slide
+        // as they always have, and walls, holes and portals end the line
+        // for everyone, dash or no dash.
+        const dashing = !!pattern.firstMoveOnly && ((inst.orientation ?? 0) % 8) !== 0
         for (let step = 1; step <= max; step++) {
           const tx = x + v.x * step
           const ty = y + v.y * step
@@ -354,8 +362,10 @@ function generateMoves(state: GameState, x: number, y: number, seen: Uint8Array)
           }
           const occupant = state.board[(finalIndex / geo.width) | 0][finalIndex % geo.width]
           push(tx, ty, mode, allowCapture)
-          // Portals swallow the rest of the line unless the piece leaps.
-          if ((isPortal || occupant !== null) && !piece.flags.jump) break
+          // Portals swallow the rest of the line unless the piece leaps,
+          // and so does whatever stands on it — unless this is the dash.
+          if (isPortal && !piece.flags.jump) break
+          if (occupant !== null && !piece.flags.jump && !dashing) break
         }
       }
     }
@@ -777,15 +787,10 @@ function turnPieces(state: GameState): void {
   for (const id in state.pieces) pieces[id] = state.pieces[id]
   for (const id of ids) {
     seed = nextSeed(seed)
-    const inst = pieces[id]
-    // Turning in place is not a move: a piece that has never moved keeps
-    // facing the way its army faces, so first-move privileges — a pawn's
-    // two-square opening step, castling, and the like — always work. The
-    // wheel only catches up with a piece once it has actually moved.
-    if (!inst.hasMoved) continue
     const roll = mulberry32(seed)()
     const delta = roll < 1 / 3 ? -1 : roll < 2 / 3 ? 1 : 0
     if (!delta) continue
+    const inst = pieces[id]
     pieces[id] = {
       ...inst,
       orientation: (((inst.orientation ?? 0) + delta) % 8 + 8) % 8,
