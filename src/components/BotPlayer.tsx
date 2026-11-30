@@ -4,9 +4,7 @@ import { useBotWorker } from '@/lib/bot'
 import { LEVELS } from '@/engine/ai/search'
 import { botLevelFor, isBotTeam } from '@/engine/ai/botSettings'
 import { clockIsOn } from '@/lib/clock'
-import { wouldRepeat } from '@/lib/replay'
-import { moveKey } from '@/engine/repetition'
-import { dropOptions, getLegalMoves, legalOptionsForTeam, staggerPass } from '@/engine/rules'
+import { dropOptions, getLegalMoves, staggerPass } from '@/engine/rules'
 import { intentMatches, type GameState, type Move } from '@/engine/types'
 
 /**
@@ -64,17 +62,10 @@ export function BotPlayer() {
     const budget = clockIsOn(clock)
       ? Math.max(200, Math.min(LEVELS[level].timeBudgetMs, remaining / 3 - 800))
       : undefined
-    // Playing a position that has been on the board before would be a draw, so
-    // those moves are taken off the table.
-    const repeating = legalOptionsForTeam(state, team)
-      .filter((option) => wouldRepeat(state, option.move))
-      .map((option) => moveKey(option.move))
-
     void client
       .think(state, team, level, {
         seed,
         timeBudgetMs: budget,
-        exclude: repeating,
       })
       .then((result) => {
         running.current = false

@@ -550,6 +550,15 @@ export function GameBoard() {
     return getLegalMoves(game, hover.x, hover.y)
   }, [selected, hover, game, board, turn])
 
+  const moveHighlights = useMemo(() => {
+    const targets = new Map<string, boolean>()
+    for (const move of [...legalMoves, ...hoverMoves]) {
+      const key = `${move.finalTo.x},${move.finalTo.y}`
+      targets.set(key, (targets.get(key) ?? false) || !!move.capturedId)
+    }
+    return targets
+  }, [legalMoves, hoverMoves])
+
   const checkedRoyals = useMemo(() => {
     const set = new Set<string>()
     if (!isInCheck(game, turn)) return set
@@ -639,9 +648,8 @@ export function GameBoard() {
           overlay={
             <>
               {Array.from({ length: rows }, (_, y) => Array.from({ length: cols }, (_, x) => {
-                const moves = [...legalMoves, ...hoverMoves].filter((m) => m.finalTo.x === x && m.finalTo.y === y)
-                if (!moves.length) return null
-                const captures = moves.some((m) => !!m.capturedId)
+                const captures = moveHighlights.get(`${x},${y}`)
+                if (captures === undefined) return null
                 return (
                   <span
                     key={`${x},${y}`}
@@ -731,6 +739,7 @@ export function GameBoard() {
               const isDropTarget = drag?.target?.dx === dx && drag.target.dy === dy
               const covered =
                 !!threats && threatSettings.coverage && threats.coverage.has(`${x},${y}`)
+              const isHidden = !!piece && (hiddenPieces.has(piece.id) || piece.id === draggingId)
 
               return (
                 <button
@@ -778,19 +787,22 @@ export function GameBoard() {
                     <span className="threat-coverage pointer-events-none absolute inset-0 z-[5]" />
                   )}
 
-                  {piece && pieceType && !hiddenPieces.has(piece.id) && piece.id !== draggingId && (
+                  {piece && pieceType && (
                     <span
                       className={cn(
                         'relative z-10 inline-flex',
+                        isHidden && 'invisible',
                         lastMove?.capturedId === piece.id && (pieceType.lives ?? 1) > 1 && 'boss-hit',
                         isSelected && 'piece-selected z-20',
                       )}
+                      aria-hidden={isHidden || undefined}
                       key={`${piece.id}-${piece.lives ?? 1}`}
                     >
                       <TurningPiece
                         orientation={turning ? piece.orientation ?? 0 : 0}
                         baseRotation={rotatePieces ? 180 : 0}
                         delay={anim?.turnDelay ?? 0}
+                        instant={isHidden}
                       >
                         <Spin on={spinning}>
                           <PieceGlyph

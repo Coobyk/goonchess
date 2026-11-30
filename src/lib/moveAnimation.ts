@@ -116,6 +116,9 @@ export function travelMs(from: Vec, to: Vec) {
   return Math.min(MAX_MS, BASE_MS + PER_SQUARE_MS * span(from, to))
 }
 
+let animSeq = 0
+const nextAnimId = () => ++animSeq
+
 /** Builds the animation for the move that was just played. */
 export function planMove(prev: GameState, game: GameState): Anim | null {
   if (game.moveHistory.length <= prev.moveHistory.length) return null
@@ -142,7 +145,7 @@ export function planMove(prev: GameState, game: GameState): Anim | null {
       orientation: 0,
     })
     return {
-      id: game.moveHistory.length,
+      id: nextAnimId(),
       flights,
       dissolves,
       pops,
@@ -308,7 +311,7 @@ export function planMove(prev: GameState, game: GameState): Anim | null {
   ) + (turning ? TURN_MS : 0)
 
   return {
-    id: game.moveHistory.length,
+    id: nextAnimId(),
     flights,
     dissolves,
     pops,
@@ -340,9 +343,6 @@ function collectPieces(game: GameState): PieceSpot[] {
   }
   return spots
 }
-
-let animSeq = 0
-const nextAnimId = () => ++animSeq
 
 /** Rings of the old board leave from the centre outwards. */
 function staggerFlights(flights: Flight[], from: GameState) {

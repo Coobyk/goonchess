@@ -1447,6 +1447,7 @@ export const useAppStore = create<AppState>((set, get) => {
  */
 useAppStore.subscribe((state, prev) => {
   if (state.game === prev.game) return
+  if (typeof window === 'undefined' || !window.location.hash) return
   if (positionKey(state.game) === positionKey(prev.game)) return
   if (prev.undoStack.includes(state.game)) return
   clearHash()

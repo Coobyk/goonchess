@@ -36,7 +36,7 @@
 @keyframes boss-flap { from { transform: rotate(-5deg); } to { transform: rotate(7deg); } }
 @keyframes boss-sway { from { transform: rotate(-8deg); } to { transform: rotate(9deg); } }
 @keyframes boss-drift { from { transform: translate(0, -1px); } to { transform: translate(2px, 2px); } }
-@keyframes boss-glow { to { opacity: .55; filter: drop-shadow(0 0 8px #ff002b); } }
+@keyframes boss-glow { to { opacity: .55; } }
 @keyframes boss-fall { to { transform: translate(20px, 90px) rotate(95deg); opacity: 0; } }
 @keyframes boss-wobble { from { transform: rotate(-4deg) translateY(2px); } to { transform: rotate(4deg) translateY(5px); } }
 @media (prefers-reduced-motion: reduce) {
@@ -393,6 +393,14 @@
     animation-timing-function: cubic-bezier(0.34, 1.3, 0.64, 1);
     animation-fill-mode: both;
   }
+  .piece-turn {
+    animation-name: piece-turn;
+    animation-duration: var(--turn-duration, 380ms);
+    animation-delay: var(--turn-delay, 0ms);
+    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+    animation-fill-mode: both;
+    will-change: transform;
+  }
   /* The selected piece grows a little and wiggles in place. */
   /* The rainbow of a random letter slides downwards, like a shimmer. */
   @keyframes rainbow-slide {
@@ -555,6 +563,15 @@
   }
 }
 
+@keyframes piece-turn {
+  from {
+    transform: rotate(var(--turn-from, 0deg));
+  }
+  to {
+    transform: rotate(var(--turn-to, 0deg));
+  }
+}
+
 @keyframes piece-selected {
   0%,
   100% {
@@ -599,6 +616,7 @@
   .piece-emerge,
   .piece-dissolve,
   .piece-pop,
+  .piece-turn,
   .piece-selected,
   .threat-hanging {
     animation-duration: 1ms;

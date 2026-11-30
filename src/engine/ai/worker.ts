@@ -1,6 +1,7 @@
 import { searchBestMove, type BotLevel } from './search'
 import { findPuzzle } from './puzzles'
-import { applyMove } from '../rules'
+import { applyMove, legalOptionsForTeam } from '../rules'
+import { countPosition, moveKey, positionKey } from '../repetition'
 import type { GameState, Move, Variant } from '../types'
 
 /**
@@ -23,6 +24,7 @@ export interface BotRequest {
   puzzle?: { variant: Variant; seed: number }
   /** Moves the bot must not play, by name. */
   exclude?: string[]
+  avoidRepetition?: boolean
   /** Send the best line back as well. */
   wantLine?: boolean
   /** Analyse a whole game, position by position. */
@@ -55,6 +57,12 @@ export interface BotReply {
   } | null
 }
 
+function repetitionExclusions(state: GameState, team: string): string[] {
+  return legalOptionsForTeam(state, team, { search: true })
+    .filter((option) => countPosition(option.next, positionKey(option.next)) > 0)
+    .map((option) => moveKey(option.move))
+}
+
 const scope = self as unknown as {
   onmessage: ((event: MessageEvent<BotRequest>) => void) | null
   postMessage: (data: BotReply) => void
@@ -71,6 +79,7 @@ scope.onmessage = (event) => {
     analyze,
     puzzle,
     exclude,
+    avoidRepetition,
     wantLine,
     analyseGame,
   } = event.data
@@ -128,7 +137,9 @@ scope.onmessage = (event) => {
       return
     }
     if (!state || !team || !level) return
-    const result = searchBestMove(state, { team, level, seed, timeBudgetMs, analyze, exclude })
+    const shouldAvoidRepetition = avoidRepetition ?? !analyze
+    const exclusions = exclude ?? (shouldAvoidRepetition ? repetitionExclusions(state, team) : undefined)
+    const result = searchBestMove(state, { team, level, seed, timeBudgetMs, analyze, exclude: exclusions })
     scope.postMessage({
       id,
       move: result.move,

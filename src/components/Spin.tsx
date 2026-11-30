@@ -12,7 +12,9 @@ const SPIN_PERIOD_MS = 2400
 export function Spin({ on, children }: { on: boolean; children: ReactNode }) {
   const ref = useRef<HTMLSpanElement>(null)
   useLayoutEffect(() => {
-    for (const animation of ref.current?.getAnimations?.() ?? []) animation.startTime = 0
+    const timelineNow = Number(document.timeline?.currentTime ?? performance.now())
+    const phase = ((timelineNow % SPIN_PERIOD_MS) + SPIN_PERIOD_MS) % SPIN_PERIOD_MS
+    for (const animation of ref.current?.getAnimations?.() ?? []) animation.currentTime = phase
   }, [on])
   if (!on) return children
   return (

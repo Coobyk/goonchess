@@ -102,6 +102,7 @@ export class BotWorker {
       timeBudgetMs?: number
       analyze?: boolean
       exclude?: string[]
+      avoidRepetition?: boolean
       /** Ask for the best line as well. */
       wantLine?: boolean
     } = {},

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { applyMove, createInitialState, getLegalMoves } from '@/engine/rules'
-import { classicChess, turnChess } from '@/engine/templates'
+import { applyMove, createInitialState, dropOptions, getLegalMoves } from '@/engine/rules'
+import { classicChess, crazyhouse, turnChess } from '@/engine/templates'
 import { parryTravel, planBoardTransition, planMove, TURN_MS } from './moveAnimation'
 
 type State = ReturnType<typeof createInitialState>
@@ -59,6 +59,31 @@ describe('planMove', () => {
     const before = createInitialState(classicChess())
     const after = play(before, [4, 6], [4, 4])
     expect(planMove(before, after)!.duration).toBeGreaterThan(0)
+  })
+
+  it('keeps animation ids strictly increasing across moves, undo and restart', () => {
+    const opening = createInitialState(classicChess())
+    const after = play(opening, [4, 6], [4, 4])
+    const move = planMove(opening, after)!
+    const undo = planBoardTransition(after, opening)!
+    const restart = planBoardTransition(after, createInitialState(after.variant))!
+    const replayed = planMove(opening, after)!
+    expect(undo.id).toBeGreaterThan(move.id)
+    expect(restart.id).toBeGreaterThan(undo.id)
+    expect(replayed.id).toBeGreaterThan(restart.id)
+  })
+
+  it('keeps drop animation ids unique too', () => {
+    const before = createInitialState(crazyhouse())
+    const pawn = before.variant.pieceTypes.find((piece) => piece.name === 'Pawn')!
+    before.hands![before.turn][pawn.id] = 1
+    const option = dropOptions(before, before.turn)[0]
+    expect(option).toBeTruthy()
+    const after = applyMove(before, option.move)
+    const first = planMove(before, after)!
+    const second = planMove(before, after)!
+    expect(first.pops[0]?.key).toBe('drop')
+    expect(second.id).toBeGreaterThan(first.id)
   })
 })
 
