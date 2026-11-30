@@ -438,9 +438,13 @@ export function PlayView() {
   const opponentOpen = useAppStore((s) => s.opponentOpen)
   const setOpponentOpen = useAppStore((s) => s.setOpponentOpen)
   const undoStack = useAppStore((s) => s.undoStack)
+  const exportGcn = useAppStore((s) => s.exportGcn)
+  const exportGcnBinary = useAppStore((s) => s.exportGcnBinary)
+  const exportGcnJson = useAppStore((s) => s.exportGcnJson)
   const soundPack = useAppStore((s) => s.soundPack)
   const [exportOpen, setExportOpen] = useState(false)
   const [pgnExport, setPgnExport] = useState<{ text: string; filename: string } | null>(null)
+  const [gcnExport, setGcnExport] = useState<{ text: string; binary: Uint8Array; json: string; filename: string } | null>(null)
   /** Fraction of the game video already rendered, while it records. */
   const [rendering, setRendering] = useState<number | null>(null)
   const exportTriggerRef = useRef<HTMLButtonElement>(null)
@@ -518,6 +522,69 @@ export function PlayView() {
                 }}
               >
                 <Download /> Download PGN
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+      <Dialog open={gcnExport !== null} onOpenChange={(open) => !open && setGcnExport(null)}>
+        <DialogContent
+          className="sm:max-w-xl [&>[data-slot=dialog-close]]:-m-3.5 [&>[data-slot=dialog-close]]:p-3.5"
+          onCloseAutoFocus={(event) => {
+            event.preventDefault()
+            exportTriggerRef.current?.focus()
+          }}
+        >
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <FileText className="size-4" /> Export game as GCN
+            </DialogTitle>
+            <DialogDescription>
+              Copy the transport string, download compact binary protobuf, or download editable ProtoJSON.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="min-w-0 space-y-3">
+            <Label htmlFor="export-gcn">Game GCN</Label>
+            <Textarea
+              id="export-gcn"
+              readOnly
+              value={gcnExport?.text ?? ''}
+              className="h-40 max-h-[30dvh] min-h-24 field-sizing-fixed font-mono text-xs"
+            />
+            <div className="flex flex-wrap gap-2">
+              <Button
+                className="min-h-11 w-full sm:w-auto"
+                onClick={async () => {
+                  if (!gcnExport) return
+                  await copyText(gcnExport.text, 'GCN')
+                }}
+              >
+                <ClipboardCopy /> Copy GCN
+              </Button>
+              <Button
+                variant="outline"
+                className="min-h-11 w-full sm:w-auto"
+                onClick={() => {
+                  if (!gcnExport) return
+                  downloadBlob(new Blob([gcnExport.binary as BlobPart], { type: 'application/x-protobuf' }), gcnExport.filename)
+                  toast.success('Game saved as GCN')
+                }}
+              >
+                <Download /> Download .gcn
+              </Button>
+              <Button
+                variant="outline"
+                className="min-h-11 w-full sm:w-auto"
+                onClick={() => {
+                  if (!gcnExport) return
+                  downloadBlob(
+                    new Blob([gcnExport.json], { type: 'application/json;charset=utf-8' }),
+                    gcnExport.filename.replace(/\.gcn$/, '.gcn.json'),
+                  )
+                  toast.success('Game saved as GCN JSON')
+                }}
+              >
+                <Download /> Download .gcn.json
               </Button>
             </div>
           </div>
@@ -800,6 +867,22 @@ export function PlayView() {
                   }}
                 >
                   <FileText /> View game as PGN
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="min-h-11 w-full justify-start lg:min-h-8"
+                  onClick={() => {
+                    setGcnExport({
+                      text: exportGcn(),
+                      binary: exportGcnBinary(),
+                      json: exportGcnJson(),
+                      filename: fileNameFor(positionName(game), 'gcn'),
+                    })
+                    setExportOpen(false)
+                  }}
+                >
+                  <FileText /> Export game as GCN
                 </Button>
                 <Button
                   variant="ghost"

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { ClipboardType, Copy, Download, FileJson, FileText, Link2, Loader2, Upload, Users } from 'lucide-react'
 import { useAppStore } from '@/store/useAppStore'
@@ -6,9 +6,11 @@ import { captchaMessage } from '@/lib/captcha'
 import { ApiError } from '@/lib/online'
 import { copyText } from '@/lib/clipboard'
 import { fileNameFor } from '@/lib/image'
-import { gameToHash, variantToHash } from '@/lib/encoding'
+import { gameToHash, GCN_HASH_KEY, variantToHash } from '@/lib/encoding'
 import { fromFen, toFen } from '@/lib/fen'
 import { fromPgn, toPgn } from '@/lib/pgn'
+import { decodeGcn, encodeGcn, fromGcn, type GcnMoveClockInput } from '@/lib/gcn'
+import type { GcnDocument } from '@/lib/gcn_pb'
 import { Button } from './ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from './ui/dialog'
 import { Textarea } from './ui/textarea'
@@ -26,6 +28,9 @@ export function ShareDialog({
   const variant = useAppStore((s) => s.variant)
   const game = useAppStore((s) => s.game)
   const exportVariant = useAppStore((s) => s.exportVariant)
+  const exportGcn = useAppStore((s) => s.exportGcn)
+  const exportGcnBinary = useAppStore((s) => s.exportGcnBinary)
+  const exportGcnJson = useAppStore((s) => s.exportGcnJson)
   const importVariant = useAppStore((s) => s.importVariant)
   const loadVariantIntoMaker = useAppStore((s) => s.loadVariantIntoMaker)
   const startOnlineGame = useAppStore((s) => s.startOnlineGame)
@@ -34,9 +39,12 @@ export function ShareDialog({
   const [importText, setImportText] = useState('')
   const [fenText, setFenText] = useState('')
   const [pgnText, setPgnText] = useState('')
+  const [gcnText, setGcnText] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [fenError, setFenError] = useState<string | null>(null)
   const [pgnError, setPgnError] = useState<string | null>(null)
+  const [gcnError, setGcnError] = useState<string | null>(null)
+  const gcnFileRef = useRef<HTMLInputElement>(null)
   const [creating, setCreating] = useState(false)
   const [playError, setPlayError] = useState<string | null>(null)
   /** Which side the link's creator plays, as a seat index or 'random'. */
@@ -50,6 +58,55 @@ export function ShareDialog({
   )
 
   const copy = (text: string, label: string) => copyText(text, label)
+
+  const clocksFromDocument = (document: GcnDocument): (GcnMoveClockInput | undefined)[] =>
+    document.moves
+      .filter((move) => move.fork === 0)
+      .sort((a, b) => a.index - b.index)
+      .map((move) => move.clock
+        ? {
+            ...(move.clock.elapsedMs !== undefined ? { elapsedMs: Number(move.clock.elapsedMs) } : {}),
+            ...(move.clock.remainingMs !== undefined ? { remainingMs: Number(move.clock.remainingMs) } : {}),
+            ...(move.clock.playedAt !== undefined ? { playedAt: move.clock.playedAt } : {}),
+          }
+        : undefined)
+
+  const importGcnGame = (input: string | Uint8Array) => {
+    const result = fromGcn(input)
+    if (!result.ok) {
+      setGcnError(result.error)
+      return
+    }
+    const moveClocks = clocksFromDocument(result.document)
+    loadPosition(result.game, result.states, {
+      gameStartedAt: result.document.meta?.startedAt || new Date().toISOString(),
+      moveClocks,
+    })
+    try {
+      history.replaceState(
+        null,
+        '',
+        window.location.pathname + window.location.search + `#${GCN_HASH_KEY}=${encodeGcn(result.document)}`,
+      )
+    } catch {
+      /* history is unavailable in some embedded contexts */
+    }
+    setView('play')
+    toast.success('GCN game imported')
+    setGcnText('')
+    setGcnError(null)
+    onOpenChange(false)
+  }
+
+  const downloadGcn = (data: BlobPart, extension: string, type: string) => {
+    const blob = new Blob([data], { type })
+    const href = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = href
+    a.download = fileNameFor(variant.name, extension)
+    a.click()
+    URL.revokeObjectURL(href)
+  }
 
   const createGame = async () => {
     setPlayError(null)
@@ -121,6 +178,9 @@ export function ShareDialog({
             </TabsTrigger>
             <TabsTrigger value="pgn" className="min-h-10 px-2 text-xs sm:text-sm">
               <FileText /> PGN
+            </TabsTrigger>
+            <TabsTrigger value="gcn" className="min-h-10 px-2 text-xs sm:text-sm">
+              <FileText /> GCN
             </TabsTrigger>
           </TabsList>
 
@@ -281,6 +341,79 @@ export function ShareDialog({
             <p className="text-muted-foreground text-xs">
               A FEN describes a standard chess position. It is imported as a classic variant that you
               can then edit in the Maker.
+            </p>
+          </TabsContent>
+          <TabsContent value="gcn" className="space-y-3 pt-3">
+            <Label htmlFor="gcn-input">Paste a GCN transport string or ProtoJSON</Label>
+            <Textarea
+              id="gcn-input"
+              value={gcnText}
+              onChange={(e) => {
+                setGcnText(e.target.value)
+                setGcnError(null)
+              }}
+              placeholder="gcn0...."
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              className="h-32 max-h-[30dvh] font-mono"
+            />
+            {gcnError && <p className="text-sm text-destructive">{gcnError}</p>}
+            <input
+              ref={gcnFileRef}
+              type="file"
+              accept=".gcn,.json,application/json"
+              className="hidden"
+              onChange={async (event) => {
+                const file = event.target.files?.[0]
+                event.target.value = ''
+                if (!file) return
+                try {
+                  if (file.name.endsWith('.json')) {
+                    setGcnText(await file.text())
+                  } else {
+                    const decoded = decodeGcn(new Uint8Array(await file.arrayBuffer()))
+                    if (!decoded.ok) {
+                      setGcnError(decoded.error)
+                      return
+                    }
+                    setGcnText(encodeGcn(decoded.document))
+                  }
+                  setGcnError(null)
+                } catch {
+                  setGcnError('That file could not be read.')
+                }
+              }}
+            />
+            <div className="flex flex-wrap gap-2">
+              <Button className="w-full sm:w-auto min-h-11" onClick={() => importGcnGame(gcnText)} disabled={!gcnText.trim()}>
+                <Upload /> Import GCN
+              </Button>
+              <Button variant="outline" onClick={() => gcnFileRef.current?.click()}>
+                <Upload /> Upload file
+              </Button>
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setGcnText(exportGcn())
+                  setGcnError(null)
+                }}
+              >
+                Use the current game
+              </Button>
+              <Button variant="outline" onClick={() => copy(gcnText.trim() || exportGcn(), 'GCN')}>
+                <Copy /> Copy GCN
+              </Button>
+              <Button variant="outline" onClick={() => downloadGcn(exportGcnBinary() as BlobPart, 'gcn', 'application/x-protobuf')}>
+                <Download /> Download .gcn
+              </Button>
+              <Button variant="outline" onClick={() => downloadGcn(exportGcnJson(), 'gcn.json', 'application/json;charset=utf-8')}>
+                <Download /> Download JSON
+              </Button>
+            </div>
+            <p className="text-muted-foreground text-xs">
+              GCN carries the exact variant, moves, forks, dice rolls, orientations, clocks, and replay
+              checks. Use the binary file for compact storage or ProtoJSON when you want to edit it.
             </p>
           </TabsContent>
           <TabsContent value="pgn" className="space-y-3 pt-3">

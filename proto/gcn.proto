@@ -1,0 +1,209 @@
+syntax = "proto3";
+
+package goonchess.gcn.v0;
+
+message GcnDocument {
+  uint32 version = 1;
+  Metadata meta = 2;
+  Variant variant = 3;
+  Start start = 4;
+  repeated Fork forks = 5;
+  repeated GcnMove moves = 6;
+  Ending ending = 7;
+  repeated Note notes = 8;
+}
+
+message Metadata {
+  string event = 1;
+  repeated Player players = 2;
+  string started_at = 3;
+  string ended_at = 4;
+  string source = 5;
+}
+
+message Player {
+  string team = 1;
+  string name = 2;
+}
+
+message Variant {
+  uint32 schema = 1;
+  string id = 2;
+  string name = 3;
+  string description = 4;
+  BoardConfig board = 5;
+  repeated TeamConfig teams = 6;
+  repeated PieceType piece_types = 7;
+  repeated SetupPiece setup = 8;
+  repeated WinCondition win_conditions = 9;
+  repeated string rules = 10;
+  optional uint32 random_seed = 11;
+}
+
+message BoardConfig {
+  uint32 width = 1;
+  uint32 height = 2;
+  repeated Tile tiles = 3;
+}
+
+message Tile {
+  string terrain = 1;
+  optional Vec target = 2;
+}
+
+message Vec {
+  sint32 x = 1;
+  sint32 y = 2;
+}
+
+message TeamConfig {
+  string id = 1;
+  string name = 2;
+  string color = 3;
+  string forward = 4;
+}
+
+message PieceType {
+  string id = 1;
+  string name = 2;
+  string icon = 3;
+  string symbol = 4;
+  sint32 value = 5;
+  repeated MovePattern move = 6;
+  repeated MovePattern capture = 7;
+  PieceFlags flags = 8;
+  repeated Effect effects = 9;
+  Promotion promotion = 10;
+  repeated PieceArtLayer art = 11;
+  repeated string images = 12;
+  optional uint32 lives = 13;
+  optional string presentation = 14;
+}
+
+message MovePattern {
+  string id = 1;
+  string kind = 2;
+  repeated Vec vectors = 3;
+  uint32 max_range = 4;
+  bool first_move_only = 5;
+}
+
+message PieceFlags {
+  bool jump = 1;
+  bool must_capture = 2;
+  bool uncapturable = 3;
+  bool royal = 4;
+  bool moves_once = 5;
+  bool mirror = 6;
+  bool en_passant = 7;
+  bool dice = 8;
+  bool random = 9;
+  bool predator = 10;
+}
+
+message Effect {
+  string kind = 1;
+  optional uint32 radius = 2;
+  optional string piece_type_id = 3;
+  optional Vec offset = 4;
+}
+
+message Promotion {
+  repeated string type_ids = 1;
+}
+
+message PieceArtLayer {
+  string shape = 1;
+  double x = 2;
+  double y = 3;
+  double scale = 4;
+  bool crown = 5;
+}
+
+message SetupPiece {
+  string type_id = 1;
+  string team = 2;
+  sint32 x = 3;
+  sint32 y = 4;
+}
+
+message WinCondition {
+  string id = 1;
+  string kind = 2;
+  optional sint32 threshold = 3;
+}
+
+message Start {
+  string kind = 1;
+  optional ClockConfig clock = 2;
+}
+
+message ClockConfig {
+  uint64 initial_ms = 1;
+  uint64 increment_ms = 2;
+  uint64 delay_ms = 3;
+}
+
+message Fork {
+  uint32 id = 1;
+  optional uint32 parent = 2;
+  sint32 after_index = 3;
+}
+
+message GcnMove {
+  uint32 index = 1;
+  uint32 fork = 2;
+  bool pass = 3;
+  Vec from = 4;
+  Vec to = 5;
+  Vec final_to = 6;
+  Drop drop = 7;
+  optional string promotion_type_id = 8;
+  optional uint32 roll = 9;
+  MoveClock clock = 10;
+  MoveTrace trace = 11;
+  repeated Note notes = 12;
+}
+
+message Drop {
+  string type_id = 1;
+}
+
+message MoveClock {
+  optional uint64 elapsed_ms = 1;
+  optional uint64 remaining_ms = 2;
+  optional string played_at = 3;
+}
+
+message MoveTrace {
+  optional string san = 1;
+  repeated TraceEvent events = 2;
+  optional uint32 random_seed_before = 3;
+  optional uint32 random_seed_after = 4;
+  map<string, uint32> orientations_after = 5;
+  optional string position_key = 6;
+}
+
+message TraceEvent {
+  string kind = 1;
+  optional Vec to = 2;
+  optional Vec final_to = 3;
+  optional uint32 radius = 4;
+  repeated Vec victims = 5;
+  optional string promotion_type_id = 6;
+  optional Vec captured_at = 7;
+  optional string spawned_type_id = 8;
+}
+
+message Note {
+  optional string author = 1;
+  string text = 2;
+}
+
+message Ending {
+  string winner = 1;
+  string status = 2;
+  optional string reason = 3;
+  map<string, sint32> rating_changes = 4;
+  map<string, uint64> clock_ms = 5;
+}

@@ -26,7 +26,7 @@ import {
   type BotSettings,
 } from '@/engine/ai/botSettings'
 import { positionKey } from '@/engine/repetition'
-import { clearHash, gameFromHash, variantFromHash } from '@/lib/encoding'
+import { clearHash, gameFromHash, gcnFromHash, variantFromHash } from '@/lib/encoding'
 import { DEFAULT_ANALYSIS_SETTINGS, type AnalysisSettings } from '@/lib/analysis'
 import {
   loadAnalysisSettings,
@@ -71,6 +71,7 @@ import {
 import { pushRoute, routeFromLocation, type MakerTab, type View } from '@/lib/router'
 import { fromPgn } from '@/lib/pgn'
 import { undoPly } from '@/lib/replay'
+import { fromGcn, toGcn, toGcnBinary, toGcnJson, type GcnExportOptions, type GcnMoveClockInput } from '@/lib/gcn'
 import { normalizeVariant, validateVariant } from '@/lib/variantValidation'
 import { proveWork } from '@/lib/captcha'
 import { toast } from 'sonner'
@@ -130,6 +131,10 @@ interface AppState {
   selected: Vec | null
   legalMoves: Move[]
   undoStack: GameState[]
+  /** UTC time this game began, for GCN metadata. */
+  gameStartedAt: string
+  /** Timing and acceptance time of each ply, aligned with the mainline moves. */
+  moveClocks: (GcnMoveClockInput | undefined)[]
   bot: BotSettings
   /** The side the bot plays in the current game, when it plays one side. */
   botSide: string | null
@@ -196,7 +201,7 @@ interface AppState {
   pendingPromotion: { move: Move; origin?: Vec } | null
   choosePromotion: (typeId: string) => void
   cancelPromotion: () => void
-  loadPosition: (state: GameState, history?: GameState[]) => void
+  loadPosition: (state: GameState, history?: GameState[], tracking?: { gameStartedAt?: string; moveClocks?: (GcnMoveClockInput | undefined)[] }) => void
   resetGame: () => void
   /** The position a puzzle started from, so the puzzle can be set up again. */
   puzzleStart: GameState | null
@@ -262,6 +267,10 @@ interface AppState {
   deleteFromLibrary: (id: string) => void
   importVariant: (json: string) => { ok: boolean; error?: string }
   exportVariant: () => string
+  exportGcnOptions: () => GcnExportOptions
+  exportGcn: () => string
+  exportGcnBinary: () => Uint8Array
+  exportGcnJson: () => string
 }
 
 export interface Brush {
@@ -284,7 +293,37 @@ function localVariant(input: unknown): Variant | null {
   return validation.ok ? validation.value : null
 }
 
-function initialSetup(): { variant: Variant; game: GameState; stack: GameState[] } {
+function initialSetup(): {
+  variant: Variant
+  game: GameState
+  stack: GameState[]
+  gameStartedAt: string
+  moveClocks: (GcnMoveClockInput | undefined)[]
+} {
+  const startedNow = new Date().toISOString()
+  const gcn = gcnFromHash()
+  if (gcn) {
+    const imported = fromGcn(gcn)
+    if (imported.ok) {
+      const mainline = imported.document.moves
+        .filter((move) => move.fork === 0)
+        .sort((a, b) => a.index - b.index)
+      return {
+        variant: imported.game.variant,
+        game: imported.game,
+        stack: imported.states,
+        gameStartedAt: imported.document.meta?.startedAt || startedNow,
+        moveClocks: mainline.map((move) => move.clock
+          ? {
+              ...(move.clock.elapsedMs !== undefined ? { elapsedMs: Number(move.clock.elapsedMs) } : {}),
+              ...(move.clock.remainingMs !== undefined ? { remainingMs: Number(move.clock.remainingMs) } : {}),
+              ...(move.clock.playedAt !== undefined ? { playedAt: move.clock.playedAt } : {}),
+            }
+          : undefined),
+      }
+    }
+  }
+
   const fromHash = variantFromHash()
   let variant = fromHash ? localVariant(fromHash) : null
   if (!variant) {
@@ -296,11 +335,11 @@ function initialSetup(): { variant: Variant; game: GameState; stack: GameState[]
   const pgn = gameFromHash()
   const imported = pgn ? (fromPgn(pgn, variant) ?? fromPgn(pgn)) : null
   if (imported) {
-    return { variant: imported.game.variant, game: imported.game, stack: imported.states }
+    return { variant: imported.game.variant, game: imported.game, stack: imported.states, gameStartedAt: startedNow, moveClocks: [] }
   }
-  if (fromHash || pgn) clearHash()
+  if (fromHash || pgn || gcn) clearHash()
   const game = createInitialState(variant)
-  return { variant, game, stack: [game] }
+  return { variant, game, stack: [game], gameStartedAt: startedNow, moveClocks: [] }
 }
 
 export const useAppStore = create<AppState>((set, get) => {
@@ -339,6 +378,8 @@ export const useAppStore = create<AppState>((set, get) => {
       pendingPromotion: null,
       analysisResult: null,
       undoStack: [game],
+      gameStartedAt: new Date().toISOString(),
+      moveClocks: [],
       clockState: initialClockState(get().clock, variant),
       botSide: sideFor(get().bot, variant, get().botSide),
       puzzle: null,
@@ -395,6 +436,9 @@ export const useAppStore = create<AppState>((set, get) => {
   const rebaseClock = (state: ClockState | null | undefined): ClockState | null =>
     state ? { ...state, lastMoveAt: state.running ? Date.now() : null } : null
 
+  const resizeMoveClocks = (clocks: (GcnMoveClockInput | undefined)[], length: number) =>
+    Array.from({ length }, (_, index) => clocks[index])
+
   /** Folds a message from the room into the store. */
   const receive = (code: string, message: ServerMessage) => {
     const online = get().online
@@ -413,6 +457,8 @@ export const useAppStore = create<AppState>((set, get) => {
         clock,
         clockState,
         undoStack: [game],
+        gameStartedAt: new Date().toISOString(),
+        moveClocks: Array.from({ length: game.moveHistory.length }, () => undefined),
         selected: null,
         legalMoves: [],
         pendingPromotion: null,
@@ -515,6 +561,7 @@ export const useAppStore = create<AppState>((set, get) => {
       set({
         game: state,
         undoStack: stack,
+        moveClocks: resizeMoveClocks(get().moveClocks, ply),
         clockState: rebaseClock(message.clockState) ?? get().clockState,
         selected: null,
         legalMoves: [],
@@ -546,8 +593,15 @@ export const useAppStore = create<AppState>((set, get) => {
     const last = next.moveHistory[next.moveHistory.length - 1]
     if (fresh && last) playSound(last.move.capturedId ? 'capture' : 'move')
 
+    const nextClocks = resizeMoveClocks(get().moveClocks, next.moveHistory.length)
+    if (fresh && next.moveHistory.length && !nextClocks[next.moveHistory.length - 1]) {
+      nextClocks[next.moveHistory.length - 1] = { playedAt: new Date().toISOString() }
+    }
+
     set({
       game: next,
+      moveClocks: nextClocks,
+      ...(shrank && next.moveHistory.length === 0 ? { gameStartedAt: new Date().toISOString() } : {}),
       // A move taken back, or a rematch, rewinds the history: the board shows
       // what the room holds, and the take-backs start from there.
       undoStack: fresh
@@ -593,6 +647,8 @@ export const useAppStore = create<AppState>((set, get) => {
     legalMoves: [],
     // Every position the game has been in, the opening one first.
     undoStack: setup.stack,
+    gameStartedAt: setup.gameStartedAt,
+    moveClocks: setup.moveClocks,
     pendingPromotion: null,
     boardAnimating: false,
     queuedMove: null,
@@ -944,9 +1000,12 @@ export const useAppStore = create<AppState>((set, get) => {
 
     cancelPromotion: () => set({ pendingPromotion: null }),
 
-    loadPosition: (state, history) => {
+    loadPosition: (state, history, tracking) => {
       set({
+        variant: state.variant,
         game: state,
+        gameStartedAt: tracking?.gameStartedAt ?? new Date().toISOString(),
+        moveClocks: tracking?.moveClocks ?? [],
         selected: null,
         legalMoves: [],
         // A loaded game may come with every position it passed through, so
@@ -968,7 +1027,7 @@ export const useAppStore = create<AppState>((set, get) => {
       if (!mayAct(online, game)) return
       // What the board looked like before this move, so a move the room never
       // accepted can be taken back again.
-      const before = { game, undoStack: get().undoStack, clockState }
+      const before = { game, undoStack: get().undoStack, clockState, moveClocks: get().moveClocks }
       if (boardAnimating) {
         // A piece is still gliding across the board. The move waits its turn,
         // so an animation is never cut in half.
@@ -995,6 +1054,16 @@ export const useAppStore = create<AppState>((set, get) => {
         ? settleClock(clockState, clock, mover, now)
         : clockState
 
+      const playedAt = new Date(now).toISOString()
+      const moveClock: GcnMoveClockInput = clockIsOn(clock)
+        ? {
+            elapsedMs: clockState.running && clockState.lastMoveAt !== null ? Math.max(0, now - clockState.lastMoveAt) : 0,
+            remainingMs: clockNext.times[mover] ?? 0,
+            playedAt,
+          }
+        : { playedAt }
+      const moveClocks = [...get().moveClocks.slice(0, game.moveHistory.length), moveClock]
+
       const next = applyMove(game, { ...move, promotionTypeId }, { origin, san: true })
       // A piece marked random turns into another kind after every move. The
       // piece that has just moved keeps its kind, so a promotion is seen.
@@ -1007,6 +1076,7 @@ export const useAppStore = create<AppState>((set, get) => {
         // The position the move leads to joins the history.
         undoStack: pushHistory(game, next),
         clockState: clockNext,
+        moveClocks,
       })
 
       // The board already shows the move; the room validates it and sends the
@@ -1030,6 +1100,7 @@ export const useAppStore = create<AppState>((set, get) => {
             game: before.game,
             undoStack: before.undoStack,
             clockState: before.clockState,
+            moveClocks: before.moveClocks,
             selected: null,
             legalMoves: [],
             online: { ...online, error: 'offline' },
@@ -1071,6 +1142,8 @@ export const useAppStore = create<AppState>((set, get) => {
         selected: null,
         legalMoves: [],
         undoStack: [],
+        gameStartedAt: new Date().toISOString(),
+        moveClocks: [],
         queuedMove: null,
         pendingPromotion: null,
         clockState: initialClockState(get().clock, variant),
@@ -1223,6 +1296,7 @@ export const useAppStore = create<AppState>((set, get) => {
       set({
         game: prev,
         undoStack: undoStack.slice(0, target + 1),
+        moveClocks: get().moveClocks.slice(0, target),
         // The side now to move thinks again — the time spent reviewing is not
         // charged to it, the same as when a room grants the take-back.
         ...(clockState.running
@@ -1340,6 +1414,29 @@ export const useAppStore = create<AppState>((set, get) => {
     },
 
     exportVariant: () => JSON.stringify(get().variant, null, 2),
+
+    exportGcnOptions: () => {
+      const { clock, clockState, game, gameStartedAt, moveClocks } = get()
+      const timed = clockIsOn(clock)
+      const slicedClocks = moveClocks.slice(0, game.moveHistory.length)
+      const lastPlayedAt = slicedClocks[slicedClocks.length - 1]?.playedAt
+      return {
+        meta: {
+          players: game.variant.teams.map((team) => ({ team: team.id, name: team.name })),
+          startedAt: gameStartedAt,
+          endedAt: game.winner ? (lastPlayedAt ?? new Date().toISOString()) : undefined,
+          source: 'goonchess',
+        },
+        clock: timed
+          ? { initialMs: clock.minutes * 60_000, incrementMs: clock.increment * 1000, delayMs: 0 }
+          : undefined,
+        moveClocks: slicedClocks,
+        clockMs: timed && game.winner ? { ...clockState.times } : undefined,
+      }
+    },
+    exportGcn: () => toGcn(get().game, get().exportGcnOptions()),
+    exportGcnBinary: () => toGcnBinary(get().game, get().exportGcnOptions()),
+    exportGcnJson: () => toGcnJson(get().game, get().exportGcnOptions()),
   }
 })
 

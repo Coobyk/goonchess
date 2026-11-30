@@ -2,12 +2,15 @@ import { deflateSync, inflateSync, strFromU8, strToU8 } from 'fflate'
 import type { GameState, Variant } from '@/engine/types'
 import { fromBase64Url, toBase64Url } from './base64'
 import { packVariant, unpackVariant } from './variantCodec'
+import { toGcn, type GcnExportOptions } from './gcn'
 
 /** Current link format. `#v=<...>` is the older, uncompressed JSON form. */
 export const HASH_KEY = 'v2'
 const LEGACY_HASH_KEY = 'v'
 /** The move list of a shared game, deflated the same way the variant is. */
 export const GAME_HASH_KEY = 'g'
+/** The whole game in Goonchess Notation, protobuf binary in base64url. */
+export const GCN_HASH_KEY = 'gcn'
 
 /**
  * Compact + deflated + URL-safe code for a whole variant. A classic chess
@@ -75,6 +78,16 @@ export function gameFromHash(): string | null {
   } catch {
     return null
   }
+}
+
+export function gcnToHash(game: GameState, options?: GcnExportOptions): string {
+  return `#${GCN_HASH_KEY}=${toGcn(game, options)}`
+}
+
+export function gcnFromHash(): string | null {
+  if (typeof window === 'undefined') return null
+  const match = window.location.hash.match(new RegExp(`[#&]${GCN_HASH_KEY}=([^&]+)`))
+  return match ? match[1] : null
 }
 
 /** Drops everything the hash carried — the variant and the game alike. */
