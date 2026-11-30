@@ -140,6 +140,7 @@ function TeamPlate({
                     teamIndex={variant.teams.findIndex((t) => t.id === team.id)}
                     size={18}
                     contained
+                    smooth
                   />
                   <span className="text-xs tabular-nums">×{count}</span>
                 </button>
@@ -161,7 +162,7 @@ function TeamPlate({
               <div key={typeId} className="flex -space-x-2">
                 {grp.map((_c, i) => (
                   <span key={i} title={pt?.name}>
-                    <PieceGlyph piece={pt} teamIndex={dark ? 0 : 1} size={18} muted contained />
+                    <PieceGlyph piece={pt} teamIndex={dark ? 0 : 1} size={18} muted contained smooth />
                   </span>
                 ))}
               </div>
