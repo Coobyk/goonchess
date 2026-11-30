@@ -20,22 +20,24 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
 
       - name: Install dependencies
-        run: npm ci
+        run: bun install --frozen-lockfile
 
       - name: Lint
-        run: npm run lint
+        run: bun run lint
 
       - name: Test
-        run: npm test
+        run: bun run test
 
       - name: Build
-        run: npm run build
+        run: bun run build
 
       # Uses a temporary local `wrangler dev` with the test-only
       # `--var CAPTCHA_SECRET:goonchess-room-e2e`; no deployment secret is used.
       # The script signals Wrangler's Linux process group so workerd is cleaned up.
       - name: Test online room end to end
-        run: npm run test:room
+        run: bun run test:room
