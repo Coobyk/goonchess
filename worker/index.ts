@@ -16,6 +16,7 @@ import {
   type GameSource,
 } from '../src/lib/archive'
 import type { MoveRequest } from '../src/lib/replay'
+import { MAX_SHARE_GCN_LENGTH, SHARE_ID_PATTERN } from '../src/lib/share'
 import { normalizeVariant, validateVariant } from '../src/lib/variantValidation'
 
 export { GameArchive, GameRoom }
@@ -45,6 +46,18 @@ export default {
     if (path === '/api/games') {
       if (request.method !== 'POST') return json({ error: 'method_not_allowed' }, 405)
       return createGame(request, env)
+    }
+
+    if (path === '/api/shares') {
+      if (request.method !== 'POST') return json({ error: 'method_not_allowed' }, 405)
+      return createShare(request, env)
+    }
+
+    const share = path.match(/^\/api\/shares\/([^/]+)$/)
+    if (share) {
+      if (request.method !== 'GET') return json({ error: 'method_not_allowed' }, 405)
+      if (!SHARE_ID_PATTERN.test(share[1])) return json({ error: 'bad_share_id' }, 400)
+      return archiveStub(env).fetch(new Request(`https://archive.internal/share/${share[1]}`, request))
     }
 
     if (path === '/api/archive') {
@@ -114,6 +127,27 @@ async function createGame(request: Request, env: Env): Promise<Response> {
   if (!created.ok) return json({ error: 'create_failed' }, 502)
 
   return json({ code, token, path: `/g/${code}` }, 201)
+}
+
+/** Store an exact GCN transport payload behind a short, content-addressed id. */
+async function createShare(request: Request, env: Env): Promise<Response> {
+  const secret = env.CAPTCHA_SECRET
+  if (!secret) return json({ error: 'captcha_unconfigured' }, 503)
+  const raw = await request.text()
+  if (raw.length > MAX_SHARE_GCN_LENGTH + 4096) return json({ error: 'too_large' }, 413)
+  let body: { gcn?: unknown; captcha?: { challenge?: unknown; solution?: unknown } }
+  try { body = JSON.parse(raw) } catch { return json({ error: 'bad_json' }, 400) }
+  const check = await verifyChallenge(secret, body?.captcha?.challenge, body?.captcha?.solution)
+  if (!check.ok) return json({ error: check.reason }, 403)
+  const forwarded = new Request('https://archive.internal/share', {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      'x-share-ip': request.headers.get('CF-Connecting-IP') ?? 'local',
+    },
+    body: JSON.stringify({ gcn: body.gcn, challenge: body.captcha?.challenge }),
+  })
+  return archiveStub(env).fetch(forwarded)
 }
 
 /**

@@ -15,6 +15,13 @@ export interface ChatLine {
   at: number
 }
 
+/** Server-authoritative timing of one ply, aligned with game.moveHistory. */
+export interface MoveClockInfo {
+  elapsedMs?: number
+  remainingMs?: number
+  playedAt?: string
+}
+
 /** The longest a chat line can run, and how many the room remembers. */
 export const CHAT_MAX_LENGTH = 280
 export const CHAT_HISTORY = 30
@@ -45,14 +52,17 @@ export type ServerMessage =
       /** The time control the room enforces, and where it stands. */
       clock: ClockSettings
       clockState: ClockState | null
+      moveClocks?: MoveClockInfo[]
       seats: boolean[]
       started: boolean
+      /** Unix milliseconds when the current game began, once it has. */
+      startedAt?: number | null
       name: string
       teams: string[]
       /** The chat so far, as the room remembers it. */
       chat?: ChatLine[]
     }
-  | { t: 'state'; game: GameState; clockState?: ClockState | null }
+  | { t: 'state'; game: GameState; clockState?: ClockState | null; moveClocks?: MoveClockInfo[]; startedAt?: number | null }
   /**
    * A room made with random sides deals them again for every game: this is
    * the seat the browser holds for the new one.
@@ -68,4 +78,4 @@ export type ServerMessage =
    * A refusal carries the position and clock the room holds, so the board can
    * be put back.
    */
-  | { t: 'error'; code: string; game?: GameState; clockState?: ClockState | null }
+  | { t: 'error'; code: string; game?: GameState; clockState?: ClockState | null; moveClocks?: MoveClockInfo[] }

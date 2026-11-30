@@ -10,7 +10,7 @@ import type {
   Variant,
   Vec,
 } from './types'
-import { positionKey } from './repetition'
+import { countPosition, positionKey, previousMove } from './repetition'
 import { mulberry32, nextSeed } from './rand'
 import { PASS_SQUARE, SAN_LETTERS } from './types'
 
@@ -186,6 +186,39 @@ export function createInitialState(variant: Variant): GameState {
   // The opening position counts towards a repetition.
   state.startKey = positionKey(state)
   return state
+}
+
+/** Plies that led here, including any history collapsed into a custom start. */
+export function totalPly(state: GameState): number {
+  return (state.plyOffset ?? 0) + state.moveHistory.length
+}
+
+/**
+ * Collapses everything before a position into that position itself. The move
+ * list becomes empty while en passant, repetition counts, deterministic ids,
+ * pockets, scores and piece state are preserved — exactly what a custom GCN
+ * start needs.
+ */
+export function positionAsStart(state: GameState): GameState {
+  const counts: Record<string, number> = { ...(state.positionCounts ?? {}) }
+  if (!state.positionCounts && state.startKey) counts[state.startKey] = (counts[state.startKey] ?? 0) + 1
+  for (const record of state.moveHistory) {
+    if (record.positionKey) counts[record.positionKey] = (counts[record.positionKey] ?? 0) + 1
+  }
+  const priorMove = state.moveHistory[state.moveHistory.length - 1]?.move ?? state.priorMove
+  const draft: GameState = {
+    ...cloneState(state),
+    moveHistory: [],
+    priorMove,
+    positionCounts: counts,
+    plyOffset: totalPly(state),
+    roll: undefined,
+  }
+  const key = positionKey(draft)
+  counts[key] = Math.max(1, counts[key] ?? 0)
+  draft.positionCounts = counts
+  draft.startKey = key
+  return draft
 }
 
 /** The pattern a die picked out of a piece's patterns. */
@@ -513,9 +546,8 @@ function enPassantMove(
   seen: Uint8Array,
   forward: 'up' | 'down',
 ): Move | null {
-  const last = state.moveHistory[state.moveHistory.length - 1]
-  if (!last) return null
-  const previous = last.move
+  const previous = previousMove(state)
+  if (!previous) return null
   const jumped = state.pieces[previous.pieceId]
   if (!jumped || jumped.team === inst.team) return null
   const jumpedPiece = state.pieceTypes[jumped.typeId]
@@ -1128,7 +1160,7 @@ function collectDrops(
         const move: Move = {
           from: { x, y },
           to: { x, y },
-          pieceId: `drop|${state.moveHistory.length}|${typeId}|${teamId}|${x},${y}`,
+          pieceId: `drop|${totalPly(state)}|${typeId}|${teamId}|${x},${y}`,
           drop: { typeId },
           effects: [],
           finalTo: { x, y },
@@ -1666,7 +1698,7 @@ export function applyMove(
         if (inBounds(next.variant.board, sx, sy) && next.board[sy][sx] === null) {
           // Spawned pieces are named after the move that made them, so the
           // game can be rebuilt later.
-          const sid = `spawn|${state.moveHistory.length}|${eff.pieceTypeId}|${eff.offset.x},${eff.offset.y}`
+          const sid = `spawn|${totalPly(state)}|${eff.pieceTypeId}|${eff.offset.x},${eff.offset.y}`
           next.pieces[sid] = {
             id: sid,
             typeId: eff.pieceTypeId,
@@ -1886,11 +1918,9 @@ function finishMove(
   // the move is in the history — the position depends on both.
   if (options.san) {
     const key = positionKey(next)
-    let repeats = 1
-    if (next.startKey === key) repeats += 1
-    for (const earlier of next.moveHistory) {
-      if (earlier.positionKey === key) repeats += 1
-    }
+    // The current record has no key yet, so the count is every earlier
+    // occurrence plus this one.
+    const repeats = countPosition(next, key) + 1
     record.positionKey = key
     record.repeats = repeats
   }

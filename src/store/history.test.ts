@@ -1,8 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
 import { decodeGame, encodeGame } from '@/lib/encoding'
 import { fromPgn } from '@/lib/pgn'
-import { createInitialState, getLegalMoves, staggerPass } from '@/engine/rules'
-import { bossFight } from '@/engine/templates'
+import { applyMove, createInitialState, getLegalMoves, staggerPass } from '@/engine/rules'
+import { bossFight, classicChess } from '@/engine/templates'
+import { decodeGcn } from '@/lib/gcn'
 import { replayMoves, undoPly } from '@/lib/replay'
 import { positionKey } from '@/engine/repetition'
 
@@ -72,5 +73,54 @@ describe('imported games keep their history', () => {
     store().undo()
     expect(store().game).toBe(opening)
     expect(store().undoStack).toEqual([opening])
+  })
+
+  it('keeps a history-less loaded position as the GCN export start', () => {
+    const opening = createInitialState(classicChess())
+    store().setBot({ mode: 'off' })
+    store().loadPosition(opening)
+    const move = getLegalMoves(opening, 4, 6).find((candidate) => candidate.finalTo.y === 4)
+    expect(move).toBeDefined()
+    store().playMove(move!)
+
+    expect(store().undoStack[0]).toBe(opening)
+    const exported = decodeGcn(store().exportGcn())
+    expect(exported.ok).toBe(true)
+    if (exported.ok) {
+      expect(exported.document.start?.kind).toBe('variant-setup')
+      expect(exported.document.moves).toHaveLength(1)
+    }
+  })
+
+  it('exports a complete move list and clocks when only the current online state is hydrated', () => {
+    const play = (state: ReturnType<typeof createInitialState>, from: [number, number], to: [number, number]) => {
+      const move = getLegalMoves(state, from[0], from[1]).find(
+        (candidate) => candidate.finalTo.x === to[0] && candidate.finalTo.y === to[1],
+      )
+      expect(move).toBeDefined()
+      return applyMove(state, move!, { san: true })
+    }
+    let game = createInitialState(classicChess())
+    game = play(game, [4, 6], [4, 4])
+    game = play(game, [4, 1], [4, 3])
+    expect(game.moveHistory).toHaveLength(2)
+
+    store().setBot({ mode: 'off' })
+    store().loadPosition(game, undefined, {
+      moveClocks: [
+        { elapsedMs: 1200, remainingMs: 298800, playedAt: '2026-01-01T00:00:01.000Z' },
+        { elapsedMs: 800, remainingMs: 299200, playedAt: '2026-01-01T00:00:02.000Z' },
+      ],
+    })
+    expect(store().undoStack).toEqual([game])
+
+    const exported = decodeGcn(store().exportGcn())
+    expect(exported.ok).toBe(true)
+    if (exported.ok) {
+      expect(exported.document.start?.kind).toBe('variant-setup')
+      expect(exported.document.moves).toHaveLength(2)
+      expect(Number(exported.document.moves[0].clock?.elapsedMs)).toBe(1200)
+      expect(Number(exported.document.moves[1].clock?.elapsedMs)).toBe(800)
+    }
   })
 })

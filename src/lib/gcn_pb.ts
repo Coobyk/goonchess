@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file gcn.proto.
  */
 export const file_gcn: GenFile = /*@__PURE__*/
-  fileDesc("CglnY24ucHJvdG8SEGdvb25jaGVzcy5nY24udjAivgIKC0djbkRvY3VtZW50Eg8KB3ZlcnNpb24YASABKA0SKAoEbWV0YRgCIAEoCzIaLmdvb25jaGVzcy5nY24udjAuTWV0YWRhdGESKgoHdmFyaWFudBgDIAEoCzIZLmdvb25jaGVzcy5nY24udjAuVmFyaWFudBImCgVzdGFydBgEIAEoCzIXLmdvb25jaGVzcy5nY24udjAuU3RhcnQSJQoFZm9ya3MYBSADKAsyFi5nb29uY2hlc3MuZ2NuLnYwLkZvcmsSKAoFbW92ZXMYBiADKAsyGS5nb29uY2hlc3MuZ2NuLnYwLkdjbk1vdmUSKAoGZW5kaW5nGAcgASgLMhguZ29vbmNoZXNzLmdjbi52MC5FbmRpbmcSJQoFbm90ZXMYCCADKAsyFi5nb29uY2hlc3MuZ2NuLnYwLk5vdGUiegoITWV0YWRhdGESDQoFZXZlbnQYASABKAkSKQoHcGxheWVycxgCIAMoCzIYLmdvb25jaGVzcy5nY24udjAuUGxheWVyEhIKCnN0YXJ0ZWRfYXQYAyABKAkSEAoIZW5kZWRfYXQYBCABKAkSDgoGc291cmNlGAUgASgJIiQKBlBsYXllchIMCgR0ZWFtGAEgASgJEgwKBG5hbWUYAiABKAki8wIKB1ZhcmlhbnQSDgoGc2NoZW1hGAEgASgNEgoKAmlkGAIgASgJEgwKBG5hbWUYAyABKAkSEwoLZGVzY3JpcHRpb24YBCABKAkSLAoFYm9hcmQYBSABKAsyHS5nb29uY2hlc3MuZ2NuLnYwLkJvYXJkQ29uZmlnEisKBXRlYW1zGAYgAygLMhwuZ29vbmNoZXNzLmdjbi52MC5UZWFtQ29uZmlnEjAKC3BpZWNlX3R5cGVzGAcgAygLMhsuZ29vbmNoZXNzLmdjbi52MC5QaWVjZVR5cGUSKwoFc2V0dXAYCCADKAsyHC5nb29uY2hlc3MuZ2NuLnYwLlNldHVwUGllY2USNgoOd2luX2NvbmRpdGlvbnMYCSADKAsyHi5nb29uY2hlc3MuZ2NuLnYwLldpbkNvbmRpdGlvbhINCgVydWxlcxgKIAMoCRIYCgtyYW5kb21fc2VlZBgLIAEoDUgAiAEBQg4KDF9yYW5kb21fc2VlZCJTCgtCb2FyZENvbmZpZxINCgV3aWR0aBgBIAEoDRIOCgZoZWlnaHQYAiABKA0SJQoFdGlsZXMYAyADKAsyFi5nb29uY2hlc3MuZ2NuLnYwLlRpbGUiTgoEVGlsZRIPCgd0ZXJyYWluGAEgASgJEioKBnRhcmdldBgCIAEoCzIVLmdvb25jaGVzcy5nY24udjAuVmVjSACIAQFCCQoHX3RhcmdldCIbCgNWZWMSCQoBeBgBIAEoERIJCgF5GAIgASgRIkYKClRlYW1Db25maWcSCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRINCgVjb2xvchgDIAEoCRIPCgdmb3J3YXJkGAQgASgJIr8DCglQaWVjZVR5cGUSCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIMCgRpY29uGAMgASgJEg4KBnN5bWJvbBgEIAEoCRINCgV2YWx1ZRgFIAEoERIrCgRtb3ZlGAYgAygLMh0uZ29vbmNoZXNzLmdjbi52MC5Nb3ZlUGF0dGVybhIuCgdjYXB0dXJlGAcgAygLMh0uZ29vbmNoZXNzLmdjbi52MC5Nb3ZlUGF0dGVybhIrCgVmbGFncxgIIAEoCzIcLmdvb25jaGVzcy5nY24udjAuUGllY2VGbGFncxIpCgdlZmZlY3RzGAkgAygLMhguZ29vbmNoZXNzLmdjbi52MC5FZmZlY3QSLgoJcHJvbW90aW9uGAogASgLMhsuZ29vbmNoZXNzLmdjbi52MC5Qcm9tb3Rpb24SLAoDYXJ0GAsgAygLMh8uZ29vbmNoZXNzLmdjbi52MC5QaWVjZUFydExheWVyEg4KBmltYWdlcxgMIAMoCRISCgVsaXZlcxgNIAEoDUgAiAEBEhkKDHByZXNlbnRhdGlvbhgOIAEoCUgBiAEBQggKBl9saXZlc0IPCg1fcHJlc2VudGF0aW9uInsKC01vdmVQYXR0ZXJuEgoKAmlkGAEgASgJEgwKBGtpbmQYAiABKAkSJgoHdmVjdG9ycxgDIAMoCzIVLmdvb25jaGVzcy5nY24udjAuVmVjEhEKCW1heF9yYW5nZRgEIAEoDRIXCg9maXJzdF9tb3ZlX29ubHkYBSABKAgivQEKClBpZWNlRmxhZ3MSDAoEanVtcBgBIAEoCBIUCgxtdXN0X2NhcHR1cmUYAiABKAgSFAoMdW5jYXB0dXJhYmxlGAMgASgIEg0KBXJveWFsGAQgASgIEhIKCm1vdmVzX29uY2UYBSABKAgSDgoGbWlycm9yGAYgASgIEhIKCmVuX3Bhc3NhbnQYByABKAgSDAoEZGljZRgIIAEoCBIOCgZyYW5kb20YCSABKAgSEAoIcHJlZGF0b3IYCiABKAgimwEKBkVmZmVjdBIMCgRraW5kGAEgASgJEhMKBnJhZGl1cxgCIAEoDUgAiAEBEhoKDXBpZWNlX3R5cGVfaWQYAyABKAlIAYgBARIqCgZvZmZzZXQYBCABKAsyFS5nb29uY2hlc3MuZ2NuLnYwLlZlY0gCiAEBQgkKB19yYWRpdXNCEAoOX3BpZWNlX3R5cGVfaWRCCQoHX29mZnNldCIdCglQcm9tb3Rpb24SEAoIdHlwZV9pZHMYASADKAkiUgoNUGllY2VBcnRMYXllchINCgVzaGFwZRgBIAEoCRIJCgF4GAIgASgBEgkKAXkYAyABKAESDQoFc2NhbGUYBCABKAESDQoFY3Jvd24YBSABKAgiQQoKU2V0dXBQaWVjZRIPCgd0eXBlX2lkGAEgASgJEgwKBHRlYW0YAiABKAkSCQoBeBgDIAEoERIJCgF5GAQgASgRIk4KDFdpbkNvbmRpdGlvbhIKCgJpZBgBIAEoCRIMCgRraW5kGAIgASgJEhYKCXRocmVzaG9sZBgDIAEoEUgAiAEBQgwKCl90aHJlc2hvbGQiUgoFU3RhcnQSDAoEa2luZBgBIAEoCRIxCgVjbG9jaxgCIAEoCzIdLmdvb25jaGVzcy5nY24udjAuQ2xvY2tDb25maWdIAIgBAUIICgZfY2xvY2siSQoLQ2xvY2tDb25maWcSEgoKaW5pdGlhbF9tcxgBIAEoBBIUCgxpbmNyZW1lbnRfbXMYAiABKAQSEAoIZGVsYXlfbXMYAyABKAQiRwoERm9yaxIKCgJpZBgBIAEoDRITCgZwYXJlbnQYAiABKA1IAIgBARITCgthZnRlcl9pbmRleBgDIAEoEUIJCgdfcGFyZW50IpwDCgdHY25Nb3ZlEg0KBWluZGV4GAEgASgNEgwKBGZvcmsYAiABKA0SDAoEcGFzcxgDIAEoCBIjCgRmcm9tGAQgASgLMhUuZ29vbmNoZXNzLmdjbi52MC5WZWMSIQoCdG8YBSABKAsyFS5nb29uY2hlc3MuZ2NuLnYwLlZlYxInCghmaW5hbF90bxgGIAEoCzIVLmdvb25jaGVzcy5nY24udjAuVmVjEiQKBGRyb3AYByABKAsyFi5nb29uY2hlc3MuZ2NuLnYwLkRyb3ASHgoRcHJvbW90aW9uX3R5cGVfaWQYCCABKAlIAIgBARIRCgRyb2xsGAkgASgNSAGIAQESKgoFY2xvY2sYCiABKAsyGy5nb29uY2hlc3MuZ2NuLnYwLk1vdmVDbG9jaxIqCgV0cmFjZRgLIAEoCzIbLmdvb25jaGVzcy5nY24udjAuTW92ZVRyYWNlEiUKBW5vdGVzGAwgAygLMhYuZ29vbmNoZXNzLmdjbi52MC5Ob3RlQhQKEl9wcm9tb3Rpb25fdHlwZV9pZEIHCgVfcm9sbCIXCgREcm9wEg8KB3R5cGVfaWQYASABKAkihQEKCU1vdmVDbG9jaxIXCgplbGFwc2VkX21zGAEgASgESACIAQESGQoMcmVtYWluaW5nX21zGAIgASgESAGIAQESFgoJcGxheWVkX2F0GAMgASgJSAKIAQFCDQoLX2VsYXBzZWRfbXNCDwoNX3JlbWFpbmluZ19tc0IMCgpfcGxheWVkX2F0IvcCCglNb3ZlVHJhY2USEAoDc2FuGAEgASgJSACIAQESLAoGZXZlbnRzGAIgAygLMhwuZ29vbmNoZXNzLmdjbi52MC5UcmFjZUV2ZW50Eh8KEnJhbmRvbV9zZWVkX2JlZm9yZRgDIAEoDUgBiAEBEh4KEXJhbmRvbV9zZWVkX2FmdGVyGAQgASgNSAKIAQESTgoSb3JpZW50YXRpb25zX2FmdGVyGAUgAygLMjIuZ29vbmNoZXNzLmdjbi52MC5Nb3ZlVHJhY2UuT3JpZW50YXRpb25zQWZ0ZXJFbnRyeRIZCgxwb3NpdGlvbl9rZXkYBiABKAlIA4gBARo4ChZPcmllbnRhdGlvbnNBZnRlckVudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoDToCOAFCBgoEX3NhbkIVChNfcmFuZG9tX3NlZWRfYmVmb3JlQhQKEl9yYW5kb21fc2VlZF9hZnRlckIPCg1fcG9zaXRpb25fa2V5IvUCCgpUcmFjZUV2ZW50EgwKBGtpbmQYASABKAkSJgoCdG8YAiABKAsyFS5nb29uY2hlc3MuZ2NuLnYwLlZlY0gAiAEBEiwKCGZpbmFsX3RvGAMgASgLMhUuZ29vbmNoZXNzLmdjbi52MC5WZWNIAYgBARITCgZyYWRpdXMYBCABKA1IAogBARImCgd2aWN0aW1zGAUgAygLMhUuZ29vbmNoZXNzLmdjbi52MC5WZWMSHgoRcHJvbW90aW9uX3R5cGVfaWQYBiABKAlIA4gBARIvCgtjYXB0dXJlZF9hdBgHIAEoCzIVLmdvb25jaGVzcy5nY24udjAuVmVjSASIAQESHAoPc3Bhd25lZF90eXBlX2lkGAggASgJSAWIAQFCBQoDX3RvQgsKCV9maW5hbF90b0IJCgdfcmFkaXVzQhQKEl9wcm9tb3Rpb25fdHlwZV9pZEIOCgxfY2FwdHVyZWRfYXRCEgoQX3NwYXduZWRfdHlwZV9pZCI0CgROb3RlEhMKBmF1dGhvchgBIAEoCUgAiAEBEgwKBHRleHQYAiABKAlCCQoHX2F1dGhvciKsAgoGRW5kaW5nEg4KBndpbm5lchgBIAEoCRIOCgZzdGF0dXMYAiABKAkSEwoGcmVhc29uGAMgASgJSACIAQESQwoOcmF0aW5nX2NoYW5nZXMYBCADKAsyKy5nb29uY2hlc3MuZ2NuLnYwLkVuZGluZy5SYXRpbmdDaGFuZ2VzRW50cnkSNwoIY2xvY2tfbXMYBSADKAsyJS5nb29uY2hlc3MuZ2NuLnYwLkVuZGluZy5DbG9ja01zRW50cnkaNAoSUmF0aW5nQ2hhbmdlc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoEToCOAEaLgoMQ2xvY2tNc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoBDoCOAFCCQoHX3JlYXNvbmIGcHJvdG8z");
+  fileDesc("CglnY24ucHJvdG8SEGdvb25jaGVzcy5nY24udjAivgIKC0djbkRvY3VtZW50Eg8KB3ZlcnNpb24YASABKA0SKAoEbWV0YRgCIAEoCzIaLmdvb25jaGVzcy5nY24udjAuTWV0YWRhdGESKgoHdmFyaWFudBgDIAEoCzIZLmdvb25jaGVzcy5nY24udjAuVmFyaWFudBImCgVzdGFydBgEIAEoCzIXLmdvb25jaGVzcy5nY24udjAuU3RhcnQSJQoFZm9ya3MYBSADKAsyFi5nb29uY2hlc3MuZ2NuLnYwLkZvcmsSKAoFbW92ZXMYBiADKAsyGS5nb29uY2hlc3MuZ2NuLnYwLkdjbk1vdmUSKAoGZW5kaW5nGAcgASgLMhguZ29vbmNoZXNzLmdjbi52MC5FbmRpbmcSJQoFbm90ZXMYCCADKAsyFi5nb29uY2hlc3MuZ2NuLnYwLk5vdGUiegoITWV0YWRhdGESDQoFZXZlbnQYASABKAkSKQoHcGxheWVycxgCIAMoCzIYLmdvb25jaGVzcy5nY24udjAuUGxheWVyEhIKCnN0YXJ0ZWRfYXQYAyABKAkSEAoIZW5kZWRfYXQYBCABKAkSDgoGc291cmNlGAUgASgJIiQKBlBsYXllchIMCgR0ZWFtGAEgASgJEgwKBG5hbWUYAiABKAki8wIKB1ZhcmlhbnQSDgoGc2NoZW1hGAEgASgNEgoKAmlkGAIgASgJEgwKBG5hbWUYAyABKAkSEwoLZGVzY3JpcHRpb24YBCABKAkSLAoFYm9hcmQYBSABKAsyHS5nb29uY2hlc3MuZ2NuLnYwLkJvYXJkQ29uZmlnEisKBXRlYW1zGAYgAygLMhwuZ29vbmNoZXNzLmdjbi52MC5UZWFtQ29uZmlnEjAKC3BpZWNlX3R5cGVzGAcgAygLMhsuZ29vbmNoZXNzLmdjbi52MC5QaWVjZVR5cGUSKwoFc2V0dXAYCCADKAsyHC5nb29uY2hlc3MuZ2NuLnYwLlNldHVwUGllY2USNgoOd2luX2NvbmRpdGlvbnMYCSADKAsyHi5nb29uY2hlc3MuZ2NuLnYwLldpbkNvbmRpdGlvbhINCgVydWxlcxgKIAMoCRIYCgtyYW5kb21fc2VlZBgLIAEoDUgAiAEBQg4KDF9yYW5kb21fc2VlZCJTCgtCb2FyZENvbmZpZxINCgV3aWR0aBgBIAEoDRIOCgZoZWlnaHQYAiABKA0SJQoFdGlsZXMYAyADKAsyFi5nb29uY2hlc3MuZ2NuLnYwLlRpbGUiTgoEVGlsZRIPCgd0ZXJyYWluGAEgASgJEioKBnRhcmdldBgCIAEoCzIVLmdvb25jaGVzcy5nY24udjAuVmVjSACIAQFCCQoHX3RhcmdldCIbCgNWZWMSCQoBeBgBIAEoERIJCgF5GAIgASgRIkYKClRlYW1Db25maWcSCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRINCgVjb2xvchgDIAEoCRIPCgdmb3J3YXJkGAQgASgJIr8DCglQaWVjZVR5cGUSCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIMCgRpY29uGAMgASgJEg4KBnN5bWJvbBgEIAEoCRINCgV2YWx1ZRgFIAEoERIrCgRtb3ZlGAYgAygLMh0uZ29vbmNoZXNzLmdjbi52MC5Nb3ZlUGF0dGVybhIuCgdjYXB0dXJlGAcgAygLMh0uZ29vbmNoZXNzLmdjbi52MC5Nb3ZlUGF0dGVybhIrCgVmbGFncxgIIAEoCzIcLmdvb25jaGVzcy5nY24udjAuUGllY2VGbGFncxIpCgdlZmZlY3RzGAkgAygLMhguZ29vbmNoZXNzLmdjbi52MC5FZmZlY3QSLgoJcHJvbW90aW9uGAogASgLMhsuZ29vbmNoZXNzLmdjbi52MC5Qcm9tb3Rpb24SLAoDYXJ0GAsgAygLMh8uZ29vbmNoZXNzLmdjbi52MC5QaWVjZUFydExheWVyEg4KBmltYWdlcxgMIAMoCRISCgVsaXZlcxgNIAEoDUgAiAEBEhkKDHByZXNlbnRhdGlvbhgOIAEoCUgBiAEBQggKBl9saXZlc0IPCg1fcHJlc2VudGF0aW9uInsKC01vdmVQYXR0ZXJuEgoKAmlkGAEgASgJEgwKBGtpbmQYAiABKAkSJgoHdmVjdG9ycxgDIAMoCzIVLmdvb25jaGVzcy5nY24udjAuVmVjEhEKCW1heF9yYW5nZRgEIAEoDRIXCg9maXJzdF9tb3ZlX29ubHkYBSABKAgivQEKClBpZWNlRmxhZ3MSDAoEanVtcBgBIAEoCBIUCgxtdXN0X2NhcHR1cmUYAiABKAgSFAoMdW5jYXB0dXJhYmxlGAMgASgIEg0KBXJveWFsGAQgASgIEhIKCm1vdmVzX29uY2UYBSABKAgSDgoGbWlycm9yGAYgASgIEhIKCmVuX3Bhc3NhbnQYByABKAgSDAoEZGljZRgIIAEoCBIOCgZyYW5kb20YCSABKAgSEAoIcHJlZGF0b3IYCiABKAgimwEKBkVmZmVjdBIMCgRraW5kGAEgASgJEhMKBnJhZGl1cxgCIAEoDUgAiAEBEhoKDXBpZWNlX3R5cGVfaWQYAyABKAlIAYgBARIqCgZvZmZzZXQYBCABKAsyFS5nb29uY2hlc3MuZ2NuLnYwLlZlY0gCiAEBQgkKB19yYWRpdXNCEAoOX3BpZWNlX3R5cGVfaWRCCQoHX29mZnNldCIdCglQcm9tb3Rpb24SEAoIdHlwZV9pZHMYASADKAkiUgoNUGllY2VBcnRMYXllchINCgVzaGFwZRgBIAEoCRIJCgF4GAIgASgBEgkKAXkYAyABKAESDQoFc2NhbGUYBCABKAESDQoFY3Jvd24YBSABKAgiQQoKU2V0dXBQaWVjZRIPCgd0eXBlX2lkGAEgASgJEgwKBHRlYW0YAiABKAkSCQoBeBgDIAEoERIJCgF5GAQgASgRIk4KDFdpbkNvbmRpdGlvbhIKCgJpZBgBIAEoCRIMCgRraW5kGAIgASgJEhYKCXRocmVzaG9sZBgDIAEoEUgAiAEBQgwKCl90aHJlc2hvbGQilwEKBVN0YXJ0EgwKBGtpbmQYASABKAkSMQoFY2xvY2sYAiABKAsyHS5nb29uY2hlc3MuZ2NuLnYwLkNsb2NrQ29uZmlnSACIAQESNgoIcG9zaXRpb24YAyABKAsyHy5nb29uY2hlc3MuZ2NuLnYwLlBvc2l0aW9uU3RhcnRIAYgBAUIICgZfY2xvY2tCCwoJX3Bvc2l0aW9uIooGCg1Qb3NpdGlvblN0YXJ0EgwKBHR1cm4YASABKAkSLwoGcGllY2VzGAIgAygLMh8uZ29vbmNoZXNzLmdjbi52MC5Qb3NpdGlvblBpZWNlEjEKCGNhcHR1cmVkGAMgAygLMh8uZ29vbmNoZXNzLmdjbi52MC5DYXB0dXJlZFBpZWNlEikKBWhhbmRzGAQgAygLMhouZ29vbmNoZXNzLmdjbi52MC5UZWFtSGFuZBI7CgZzY29yZXMYBSADKAsyKy5nb29uY2hlc3MuZ2NuLnYwLlBvc2l0aW9uU3RhcnQuU2NvcmVzRW50cnkSOwoGY2hlY2tzGAYgAygLMisuZ29vbmNoZXNzLmdjbi52MC5Qb3NpdGlvblN0YXJ0LkNoZWNrc0VudHJ5EhgKC3JhbmRvbV9zZWVkGAcgASgNSACIAQESFgoJc3RhcnRfa2V5GAggASgJSAGIAQESTAoPcG9zaXRpb25fY291bnRzGAkgAygLMjMuZ29vbmNoZXNzLmdjbi52MC5Qb3NpdGlvblN0YXJ0LlBvc2l0aW9uQ291bnRzRW50cnkSNAoKcHJpb3JfbW92ZRgKIAEoCzIbLmdvb25jaGVzcy5nY24udjAuUHJpb3JNb3ZlSAKIAQESEgoKcGx5X29mZnNldBgLIAEoDRI2ChFleHRyYV9waWVjZV90eXBlcxgMIAMoCzIbLmdvb25jaGVzcy5nY24udjAuUGllY2VUeXBlEg4KBndpbm5lchgNIAEoCRIOCgZzdGF0dXMYDiABKAkaLQoLU2NvcmVzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgROgI4ARotCgtDaGVja3NFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKA06AjgBGjUKE1Bvc2l0aW9uQ291bnRzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgNOgI4AUIOCgxfcmFuZG9tX3NlZWRCDAoKX3N0YXJ0X2tleUINCgtfcHJpb3JfbW92ZSKYAgoNUG9zaXRpb25QaWVjZRIKCgJpZBgBIAEoCRIPCgd0eXBlX2lkGAIgASgJEgwKBHRlYW0YAyABKAkSJQoGc3F1YXJlGAQgASgLMhUuZ29vbmNoZXNzLmdjbi52MC5WZWMSEQoJaGFzX21vdmVkGAUgASgIEhgKC29yaWVudGF0aW9uGAYgASgNSACIAQESEgoFbGl2ZXMYByABKA1IAYgBARIRCglzdGFnZ2VyZWQYCCABKAgSGQoRc3RhZ2dlcl9yZWNvdmVyZWQYCSABKAgSGgoNcHJvbW90ZWRfZnJvbRgKIAEoCUgCiAEBQg4KDF9vcmllbnRhdGlvbkIICgZfbGl2ZXNCEAoOX3Byb21vdGVkX2Zyb20iOgoNQ2FwdHVyZWRQaWVjZRIMCgR0ZWFtGAEgASgJEg8KB3R5cGVfaWQYAiABKAkSCgoCYnkYAyABKAkifwoIVGVhbUhhbmQSDAoEdGVhbRgBIAEoCRI2CgZwaWVjZXMYAiADKAsyJi5nb29uY2hlc3MuZ2NuLnYwLlRlYW1IYW5kLlBpZWNlc0VudHJ5Gi0KC1BpZWNlc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoDToCOAEiyAEKCVByaW9yTW92ZRIQCghwaWVjZV9pZBgBIAEoCRIoCgRmcm9tGAIgASgLMhUuZ29vbmNoZXNzLmdjbi52MC5WZWNIAIgBARImCgJ0bxgDIAEoCzIVLmdvb25jaGVzcy5nY24udjAuVmVjSAGIAQESLAoIZmluYWxfdG8YBCABKAsyFS5nb29uY2hlc3MuZ2NuLnYwLlZlY0gCiAEBEgwKBHBhc3MYBSABKAhCBwoFX2Zyb21CBQoDX3RvQgsKCV9maW5hbF90byJJCgtDbG9ja0NvbmZpZxISCgppbml0aWFsX21zGAEgASgEEhQKDGluY3JlbWVudF9tcxgCIAEoBBIQCghkZWxheV9tcxgDIAEoBCJHCgRGb3JrEgoKAmlkGAEgASgNEhMKBnBhcmVudBgCIAEoDUgAiAEBEhMKC2FmdGVyX2luZGV4GAMgASgRQgkKB19wYXJlbnQinAMKB0djbk1vdmUSDQoFaW5kZXgYASABKA0SDAoEZm9yaxgCIAEoDRIMCgRwYXNzGAMgASgIEiMKBGZyb20YBCABKAsyFS5nb29uY2hlc3MuZ2NuLnYwLlZlYxIhCgJ0bxgFIAEoCzIVLmdvb25jaGVzcy5nY24udjAuVmVjEicKCGZpbmFsX3RvGAYgASgLMhUuZ29vbmNoZXNzLmdjbi52MC5WZWMSJAoEZHJvcBgHIAEoCzIWLmdvb25jaGVzcy5nY24udjAuRHJvcBIeChFwcm9tb3Rpb25fdHlwZV9pZBgIIAEoCUgAiAEBEhEKBHJvbGwYCSABKA1IAYgBARIqCgVjbG9jaxgKIAEoCzIbLmdvb25jaGVzcy5nY24udjAuTW92ZUNsb2NrEioKBXRyYWNlGAsgASgLMhsuZ29vbmNoZXNzLmdjbi52MC5Nb3ZlVHJhY2USJQoFbm90ZXMYDCADKAsyFi5nb29uY2hlc3MuZ2NuLnYwLk5vdGVCFAoSX3Byb21vdGlvbl90eXBlX2lkQgcKBV9yb2xsIhcKBERyb3ASDwoHdHlwZV9pZBgBIAEoCSKFAQoJTW92ZUNsb2NrEhcKCmVsYXBzZWRfbXMYASABKARIAIgBARIZCgxyZW1haW5pbmdfbXMYAiABKARIAYgBARIWCglwbGF5ZWRfYXQYAyABKAlIAogBAUINCgtfZWxhcHNlZF9tc0IPCg1fcmVtYWluaW5nX21zQgwKCl9wbGF5ZWRfYXQi9wIKCU1vdmVUcmFjZRIQCgNzYW4YASABKAlIAIgBARIsCgZldmVudHMYAiADKAsyHC5nb29uY2hlc3MuZ2NuLnYwLlRyYWNlRXZlbnQSHwoScmFuZG9tX3NlZWRfYmVmb3JlGAMgASgNSAGIAQESHgoRcmFuZG9tX3NlZWRfYWZ0ZXIYBCABKA1IAogBARJOChJvcmllbnRhdGlvbnNfYWZ0ZXIYBSADKAsyMi5nb29uY2hlc3MuZ2NuLnYwLk1vdmVUcmFjZS5PcmllbnRhdGlvbnNBZnRlckVudHJ5EhkKDHBvc2l0aW9uX2tleRgGIAEoCUgDiAEBGjgKFk9yaWVudGF0aW9uc0FmdGVyRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgNOgI4AUIGCgRfc2FuQhUKE19yYW5kb21fc2VlZF9iZWZvcmVCFAoSX3JhbmRvbV9zZWVkX2FmdGVyQg8KDV9wb3NpdGlvbl9rZXki9QIKClRyYWNlRXZlbnQSDAoEa2luZBgBIAEoCRImCgJ0bxgCIAEoCzIVLmdvb25jaGVzcy5nY24udjAuVmVjSACIAQESLAoIZmluYWxfdG8YAyABKAsyFS5nb29uY2hlc3MuZ2NuLnYwLlZlY0gBiAEBEhMKBnJhZGl1cxgEIAEoDUgCiAEBEiYKB3ZpY3RpbXMYBSADKAsyFS5nb29uY2hlc3MuZ2NuLnYwLlZlYxIeChFwcm9tb3Rpb25fdHlwZV9pZBgGIAEoCUgDiAEBEi8KC2NhcHR1cmVkX2F0GAcgASgLMhUuZ29vbmNoZXNzLmdjbi52MC5WZWNIBIgBARIcCg9zcGF3bmVkX3R5cGVfaWQYCCABKAlIBYgBAUIFCgNfdG9CCwoJX2ZpbmFsX3RvQgkKB19yYWRpdXNCFAoSX3Byb21vdGlvbl90eXBlX2lkQg4KDF9jYXB0dXJlZF9hdEISChBfc3Bhd25lZF90eXBlX2lkIjQKBE5vdGUSEwoGYXV0aG9yGAEgASgJSACIAQESDAoEdGV4dBgCIAEoCUIJCgdfYXV0aG9yIqwCCgZFbmRpbmcSDgoGd2lubmVyGAEgASgJEg4KBnN0YXR1cxgCIAEoCRITCgZyZWFzb24YAyABKAlIAIgBARJDCg5yYXRpbmdfY2hhbmdlcxgEIAMoCzIrLmdvb25jaGVzcy5nY24udjAuRW5kaW5nLlJhdGluZ0NoYW5nZXNFbnRyeRI3CghjbG9ja19tcxgFIAMoCzIlLmdvb25jaGVzcy5nY24udjAuRW5kaW5nLkNsb2NrTXNFbnRyeRo0ChJSYXRpbmdDaGFuZ2VzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgROgI4ARouCgxDbG9ja01zRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgEOgI4AUIJCgdfcmVhc29uYgZwcm90bzM");
 
 /**
  * @generated from message goonchess.gcn.v0.GcnDocument
@@ -632,6 +632,11 @@ export type Start = Message<"goonchess.gcn.v0.Start"> & {
    * @generated from field: optional goonchess.gcn.v0.ClockConfig clock = 2;
    */
   clock?: ClockConfig | undefined;
+
+  /**
+   * @generated from field: optional goonchess.gcn.v0.PositionStart position = 3;
+   */
+  position?: PositionStart | undefined;
 };
 
 /**
@@ -640,6 +645,236 @@ export type Start = Message<"goonchess.gcn.v0.Start"> & {
  */
 export const StartSchema: GenMessage<Start> = /*@__PURE__*/
   messageDesc(file_gcn, 16);
+
+/**
+ * @generated from message goonchess.gcn.v0.PositionStart
+ */
+export type PositionStart = Message<"goonchess.gcn.v0.PositionStart"> & {
+  /**
+   * @generated from field: string turn = 1;
+   */
+  turn: string;
+
+  /**
+   * @generated from field: repeated goonchess.gcn.v0.PositionPiece pieces = 2;
+   */
+  pieces: PositionPiece[];
+
+  /**
+   * @generated from field: repeated goonchess.gcn.v0.CapturedPiece captured = 3;
+   */
+  captured: CapturedPiece[];
+
+  /**
+   * @generated from field: repeated goonchess.gcn.v0.TeamHand hands = 4;
+   */
+  hands: TeamHand[];
+
+  /**
+   * @generated from field: map<string, sint32> scores = 5;
+   */
+  scores: { [key: string]: number };
+
+  /**
+   * @generated from field: map<string, uint32> checks = 6;
+   */
+  checks: { [key: string]: number };
+
+  /**
+   * @generated from field: optional uint32 random_seed = 7;
+   */
+  randomSeed?: number | undefined;
+
+  /**
+   * @generated from field: optional string start_key = 8;
+   */
+  startKey?: string | undefined;
+
+  /**
+   * @generated from field: map<string, uint32> position_counts = 9;
+   */
+  positionCounts: { [key: string]: number };
+
+  /**
+   * @generated from field: optional goonchess.gcn.v0.PriorMove prior_move = 10;
+   */
+  priorMove?: PriorMove | undefined;
+
+  /**
+   * @generated from field: uint32 ply_offset = 11;
+   */
+  plyOffset: number;
+
+  /**
+   * @generated from field: repeated goonchess.gcn.v0.PieceType extra_piece_types = 12;
+   */
+  extraPieceTypes: PieceType[];
+
+  /**
+   * @generated from field: string winner = 13;
+   */
+  winner: string;
+
+  /**
+   * @generated from field: string status = 14;
+   */
+  status: string;
+};
+
+/**
+ * Describes the message goonchess.gcn.v0.PositionStart.
+ * Use `create(PositionStartSchema)` to create a new message.
+ */
+export const PositionStartSchema: GenMessage<PositionStart> = /*@__PURE__*/
+  messageDesc(file_gcn, 17);
+
+/**
+ * @generated from message goonchess.gcn.v0.PositionPiece
+ */
+export type PositionPiece = Message<"goonchess.gcn.v0.PositionPiece"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string type_id = 2;
+   */
+  typeId: string;
+
+  /**
+   * @generated from field: string team = 3;
+   */
+  team: string;
+
+  /**
+   * @generated from field: goonchess.gcn.v0.Vec square = 4;
+   */
+  square?: Vec | undefined;
+
+  /**
+   * @generated from field: bool has_moved = 5;
+   */
+  hasMoved: boolean;
+
+  /**
+   * @generated from field: optional uint32 orientation = 6;
+   */
+  orientation?: number | undefined;
+
+  /**
+   * @generated from field: optional uint32 lives = 7;
+   */
+  lives?: number | undefined;
+
+  /**
+   * @generated from field: bool staggered = 8;
+   */
+  staggered: boolean;
+
+  /**
+   * @generated from field: bool stagger_recovered = 9;
+   */
+  staggerRecovered: boolean;
+
+  /**
+   * @generated from field: optional string promoted_from = 10;
+   */
+  promotedFrom?: string | undefined;
+};
+
+/**
+ * Describes the message goonchess.gcn.v0.PositionPiece.
+ * Use `create(PositionPieceSchema)` to create a new message.
+ */
+export const PositionPieceSchema: GenMessage<PositionPiece> = /*@__PURE__*/
+  messageDesc(file_gcn, 18);
+
+/**
+ * @generated from message goonchess.gcn.v0.CapturedPiece
+ */
+export type CapturedPiece = Message<"goonchess.gcn.v0.CapturedPiece"> & {
+  /**
+   * @generated from field: string team = 1;
+   */
+  team: string;
+
+  /**
+   * @generated from field: string type_id = 2;
+   */
+  typeId: string;
+
+  /**
+   * @generated from field: string by = 3;
+   */
+  by: string;
+};
+
+/**
+ * Describes the message goonchess.gcn.v0.CapturedPiece.
+ * Use `create(CapturedPieceSchema)` to create a new message.
+ */
+export const CapturedPieceSchema: GenMessage<CapturedPiece> = /*@__PURE__*/
+  messageDesc(file_gcn, 19);
+
+/**
+ * @generated from message goonchess.gcn.v0.TeamHand
+ */
+export type TeamHand = Message<"goonchess.gcn.v0.TeamHand"> & {
+  /**
+   * @generated from field: string team = 1;
+   */
+  team: string;
+
+  /**
+   * @generated from field: map<string, uint32> pieces = 2;
+   */
+  pieces: { [key: string]: number };
+};
+
+/**
+ * Describes the message goonchess.gcn.v0.TeamHand.
+ * Use `create(TeamHandSchema)` to create a new message.
+ */
+export const TeamHandSchema: GenMessage<TeamHand> = /*@__PURE__*/
+  messageDesc(file_gcn, 20);
+
+/**
+ * @generated from message goonchess.gcn.v0.PriorMove
+ */
+export type PriorMove = Message<"goonchess.gcn.v0.PriorMove"> & {
+  /**
+   * @generated from field: string piece_id = 1;
+   */
+  pieceId: string;
+
+  /**
+   * @generated from field: optional goonchess.gcn.v0.Vec from = 2;
+   */
+  from?: Vec | undefined;
+
+  /**
+   * @generated from field: optional goonchess.gcn.v0.Vec to = 3;
+   */
+  to?: Vec | undefined;
+
+  /**
+   * @generated from field: optional goonchess.gcn.v0.Vec final_to = 4;
+   */
+  finalTo?: Vec | undefined;
+
+  /**
+   * @generated from field: bool pass = 5;
+   */
+  pass: boolean;
+};
+
+/**
+ * Describes the message goonchess.gcn.v0.PriorMove.
+ * Use `create(PriorMoveSchema)` to create a new message.
+ */
+export const PriorMoveSchema: GenMessage<PriorMove> = /*@__PURE__*/
+  messageDesc(file_gcn, 21);
 
 /**
  * @generated from message goonchess.gcn.v0.ClockConfig
@@ -666,7 +901,7 @@ export type ClockConfig = Message<"goonchess.gcn.v0.ClockConfig"> & {
  * Use `create(ClockConfigSchema)` to create a new message.
  */
 export const ClockConfigSchema: GenMessage<ClockConfig> = /*@__PURE__*/
-  messageDesc(file_gcn, 17);
+  messageDesc(file_gcn, 22);
 
 /**
  * @generated from message goonchess.gcn.v0.Fork
@@ -693,7 +928,7 @@ export type Fork = Message<"goonchess.gcn.v0.Fork"> & {
  * Use `create(ForkSchema)` to create a new message.
  */
 export const ForkSchema: GenMessage<Fork> = /*@__PURE__*/
-  messageDesc(file_gcn, 18);
+  messageDesc(file_gcn, 23);
 
 /**
  * @generated from message goonchess.gcn.v0.GcnMove
@@ -765,7 +1000,7 @@ export type GcnMove = Message<"goonchess.gcn.v0.GcnMove"> & {
  * Use `create(GcnMoveSchema)` to create a new message.
  */
 export const GcnMoveSchema: GenMessage<GcnMove> = /*@__PURE__*/
-  messageDesc(file_gcn, 19);
+  messageDesc(file_gcn, 24);
 
 /**
  * @generated from message goonchess.gcn.v0.Drop
@@ -782,7 +1017,7 @@ export type Drop = Message<"goonchess.gcn.v0.Drop"> & {
  * Use `create(DropSchema)` to create a new message.
  */
 export const DropSchema: GenMessage<Drop> = /*@__PURE__*/
-  messageDesc(file_gcn, 20);
+  messageDesc(file_gcn, 25);
 
 /**
  * @generated from message goonchess.gcn.v0.MoveClock
@@ -809,7 +1044,7 @@ export type MoveClock = Message<"goonchess.gcn.v0.MoveClock"> & {
  * Use `create(MoveClockSchema)` to create a new message.
  */
 export const MoveClockSchema: GenMessage<MoveClock> = /*@__PURE__*/
-  messageDesc(file_gcn, 21);
+  messageDesc(file_gcn, 26);
 
 /**
  * @generated from message goonchess.gcn.v0.MoveTrace
@@ -851,7 +1086,7 @@ export type MoveTrace = Message<"goonchess.gcn.v0.MoveTrace"> & {
  * Use `create(MoveTraceSchema)` to create a new message.
  */
 export const MoveTraceSchema: GenMessage<MoveTrace> = /*@__PURE__*/
-  messageDesc(file_gcn, 22);
+  messageDesc(file_gcn, 27);
 
 /**
  * @generated from message goonchess.gcn.v0.TraceEvent
@@ -903,7 +1138,7 @@ export type TraceEvent = Message<"goonchess.gcn.v0.TraceEvent"> & {
  * Use `create(TraceEventSchema)` to create a new message.
  */
 export const TraceEventSchema: GenMessage<TraceEvent> = /*@__PURE__*/
-  messageDesc(file_gcn, 23);
+  messageDesc(file_gcn, 28);
 
 /**
  * @generated from message goonchess.gcn.v0.Note
@@ -925,7 +1160,7 @@ export type Note = Message<"goonchess.gcn.v0.Note"> & {
  * Use `create(NoteSchema)` to create a new message.
  */
 export const NoteSchema: GenMessage<Note> = /*@__PURE__*/
-  messageDesc(file_gcn, 24);
+  messageDesc(file_gcn, 29);
 
 /**
  * @generated from message goonchess.gcn.v0.Ending
@@ -962,5 +1197,5 @@ export type Ending = Message<"goonchess.gcn.v0.Ending"> & {
  * Use `create(EndingSchema)` to create a new message.
  */
 export const EndingSchema: GenMessage<Ending> = /*@__PURE__*/
-  messageDesc(file_gcn, 25);
+  messageDesc(file_gcn, 30);
 

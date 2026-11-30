@@ -82,7 +82,8 @@ export default function App() {
     // Unknown or non-canonical paths get rewritten to a real route.
     const route = routeFromLocation()
     useAppStore.getState().applyRoute(route)
-    if (window.location.pathname !== pathFor(route.view, route.makerTab, route.gameCode)) {
+    const canonical = route.shareId ? `/s/${route.shareId}` : pathFor(route.view, route.makerTab, route.gameCode)
+    if (window.location.pathname !== canonical && !route.shareId) {
       replaceRoute(route.view, route.makerTab, route.gameCode)
     }
 

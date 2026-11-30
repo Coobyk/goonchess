@@ -111,33 +111,38 @@ export function castlingRights(state: GameState): string {
  * The square a double push skipped over, written into a FEN whether or not
  * a capture is waiting for it — FEN records the target, not the capture.
  */
+/** The move that led to this position, including one preserved across a custom start. */
+export function previousMove(state: GameState): Move | null {
+  return state.moveHistory[state.moveHistory.length - 1]?.move ?? state.priorMove ?? null
+}
+
 export function enPassantTarget(state: GameState): Vec | null {
-  const last = state.moveHistory[state.moveHistory.length - 1]
+  const last = previousMove(state)
   if (!last) return null
-  const dx = last.move.finalTo.x - last.move.from.x
-  const dy = last.move.finalTo.y - last.move.from.y
+  const dx = last.finalTo.x - last.from.x
+  const dy = last.finalTo.y - last.from.y
   if (Math.abs(dx) + Math.abs(dy) !== 2 || (dx !== 0 && dy !== 0)) return null
-  const jumped = state.pieces[last.move.pieceId]
+  const jumped = state.pieces[last.pieceId]
   const jumpedPiece = jumped ? state.pieceTypes[jumped.typeId] : undefined
   if (!jumpedPiece?.flags.enPassant) return null
-  return { x: last.move.from.x + dx / 2, y: last.move.from.y + dy / 2 }
+  return { x: last.from.x + dx / 2, y: last.from.y + dy / 2 }
 }
 
 export function enPassantRight(state: GameState): Vec | null {
-  const last = state.moveHistory[state.moveHistory.length - 1]
+  const last = previousMove(state)
   if (!last) return null
-  const dx = last.move.finalTo.x - last.move.from.x
-  const dy = last.move.finalTo.y - last.move.from.y
+  const dx = last.finalTo.x - last.from.x
+  const dy = last.finalTo.y - last.from.y
   // Only a straight two-square crossing leaves a square to capture onto.
   if (Math.abs(dx) + Math.abs(dy) !== 2 || (dx !== 0 && dy !== 0)) return null
-  const jumped = state.pieces[last.move.pieceId]
+  const jumped = state.pieces[last.pieceId]
   const jumpedPiece = jumped ? state.pieceTypes[jumped.typeId] : undefined
   if (!jumpedPiece?.flags.enPassant || jumpedPiece.flags.uncapturable) return null
-  const skipped = { x: last.move.from.x + dx / 2, y: last.move.from.y + dy / 2 }
+  const skipped = { x: last.from.x + dx / 2, y: last.from.y + dy / 2 }
   if (state.board[skipped.y]?.[skipped.x]) return null
   // The taker stands right beside the jumped piece after it lands.
   for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
-    const id = state.board[last.move.finalTo.y + oy]?.[last.move.finalTo.x + ox]
+    const id = state.board[last.finalTo.y + oy]?.[last.finalTo.x + ox]
     if (!id) continue
     const inst = state.pieces[id]
     if (inst.team !== state.turn) continue
@@ -157,7 +162,11 @@ export function findSquare(state: GameState, pieceId: string) {
 
 /** How often a position has stood on the board so far. */
 export function countPosition(state: GameState, key: string): number {
-  let count = state.startKey === key ? 1 : 0
+  let count = state.positionCounts
+    ? (state.positionCounts[key] ?? 0)
+    : state.startKey === key
+      ? 1
+      : 0
   for (const record of state.moveHistory) {
     if (record.positionKey === key) count += 1
   }

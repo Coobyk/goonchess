@@ -128,15 +128,40 @@ in a way that changes ids or `random_seed`.
 
 ### Start
 
-Version 0 defines exactly one start kind:
+Version 0 defines two start kinds:
 
 ```text
 variant-setup
+position
 ```
 
-This means the initial board is constructed from `variant.setup`, with initial
-hands, orientations, deterministic seeds, and other dynamic state derived by
-the engine from the embedded variant.
+`variant-setup` means the initial board is constructed from `variant.setup`,
+with initial hands, orientations, deterministic seeds, and other dynamic state
+derived by the engine from the embedded variant. It remains the canonical form
+for an ordinary game; writers must not convert such a game to `position`
+merely because it has zero moves.
+
+`position` means replay begins from the explicit dynamic position in
+`start.position`. It is used for custom setups, puzzle positions, and games
+exported from a position other than the variant's initial setup. The position
+records board pieces in engine piece-table insertion order — significant for
+deterministic random-piece rolls — with their piece id, type id, team, square,
+`has_moved`, orientation, lives, stagger state, and promotion origin where
+applicable; side to move; captured pieces; Crazyhouse hands; scores; Three-Check
+counts; deterministic random seed; engine start key; prior-position repetition
+counts; the prior move needed for en-passant context; the ply offset used for
+deterministic generated piece ids; optional extra or changed piece types; and,
+for an already finished custom position, winner/status.
+
+A position start is authoritative. Readers validate bounds, duplicate squares
+and piece ids, team/type references, winner/status consistency, and whether
+`start_key` matches the reconstructed position. The position is then treated
+as ply zero: moves encoded in the document are only the continuation after
+that position, and `ply_offset` preserves deterministic naming without
+implying that the pre-position move history is present. `position_counts`
+preserves repetition history, including at least one occurrence of the start
+position itself. `prior_move` preserves the immediate en-passant opportunity
+when the position was produced by a two-square move.
 
 `start.clock` may record the initial time control:
 
@@ -145,9 +170,6 @@ the engine from the embedded variant.
 - `delay_ms` — milliseconds of delay before time is charged.
 
 Clock values use unsigned 64-bit integer milliseconds.
-
-The kind `position` is reserved for a future version that can start from an
-arbitrary dynamic position. Version 0 readers must reject it.
 
 ## Moves
 
@@ -252,7 +274,8 @@ A strict version-0 reader must:
 1. decode only supported binary, transport, or ProtoJSON input;
 2. require `version == 0`;
 3. validate the embedded variant without rewriting ids or seeds;
-4. require `start.kind == "variant-setup"`;
+4. require a supported `start.kind` and, for `position`, validate and reconstruct
+   `start.position` exactly as described above;
 5. validate the fork table and move indexes;
 6. replay authoritative moves with the Goonchess rules engine;
 7. reject illegal moves, missing dice rolls, invalid promotions, invalid drops,
@@ -273,6 +296,6 @@ replay rather than trusting UI state; use binary `.gcn` for compact storage and
 
 Version 0 is experimental and may change without migration support. Once the
 schema and replay semantics are frozen, version 1 will be the first stable GCN
-version. Future versions may add compressed transport, arbitrary-position
-starts, richer analysis graphs, ratings and accounts, or new game mechanics,
-but must keep version negotiation explicit.
+version. Future versions may add compressed transport, richer analysis graphs,
+ratings and accounts, or new game mechanics, but must keep version negotiation
+explicit.

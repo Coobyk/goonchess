@@ -2,7 +2,8 @@ import { useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Copy, Download, FileJson, FileText, Link2, Loader2, Upload, Users } from 'lucide-react'
 import { useAppStore } from '@/store/useAppStore'
-import { captchaMessage } from '@/lib/captcha'
+import { captchaMessage, proveWork } from '@/lib/captcha'
+import { createShare } from '@/lib/shares'
 import { ApiError } from '@/lib/online'
 import { copyText } from '@/lib/clipboard'
 import { fileNameFor } from '@/lib/image'
@@ -38,6 +39,7 @@ export function ShareDialog({
   const [gcnError, setGcnError] = useState<string | null>(null)
   const gcnFileRef = useRef<HTMLInputElement>(null)
   const [creating, setCreating] = useState(false)
+  const [sharingGcn, setSharingGcn] = useState(false)
   const [playError, setPlayError] = useState<string | null>(null)
   /** Which side the link's creator plays, as a seat index or 'random'. */
   const [seatChoice, setSeatChoice] = useState('random')
@@ -88,6 +90,21 @@ export function ShareDialog({
     setGcnText('')
     setGcnError(null)
     onOpenChange(false)
+  }
+
+  const createGcnShortLink = async () => {
+    setGcnError(null)
+    setSharingGcn(true)
+    try {
+      const gcn = exportGcn()
+      const share = await createShare(gcn, await proveWork())
+      const link = `${window.location.origin}${share.path}`
+      await copy(link, 'short link')
+    } catch (error) {
+      setGcnError(error instanceof ApiError ? captchaMessage(error.code) : error instanceof Error ? error.message : 'Could not create a short link.')
+    } finally {
+      setSharingGcn(false)
+    }
   }
 
   const downloadGcn = (data: BlobPart, extension: string, type: string) => {
@@ -334,6 +351,9 @@ export function ShareDialog({
                 }}
               >
                 Use the current game
+              </Button>
+              <Button variant="outline" onClick={() => void createGcnShortLink()} disabled={sharingGcn}>
+                {sharingGcn ? <Loader2 className="animate-spin" /> : <Link2 />} Copy short link
               </Button>
               <Button variant="outline" onClick={() => copy(gcnText.trim() || exportGcn(), 'GCN')}>
                 <Copy /> Copy GCN

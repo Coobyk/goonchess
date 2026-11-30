@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { applyMove, createInitialState, dropOptions, getLegalMoves, rollRandomPieces, staggerPass } from '@/engine/rules'
+import { applyMove, createInitialState, dropOptions, getLegalMoves, positionAsStart, rollRandomPieces, staggerPass } from '@/engine/rules'
 import { positionKey } from '@/engine/repetition'
-import { bossFight, chaosLab, classicChess, crazyhouse, randomChess, turnChess } from '@/engine/templates'
-import type { GameState, Variant } from '@/engine/types'
+import { atomic, bossFight, chaosLab, classicChess, crazyhouse, randomChess, turnChess } from '@/engine/templates'
+import { PASS_SQUARE, type GameState, type Variant } from '@/engine/types'
 import {
   buildGcnDocument,
   decodeGcn,
@@ -10,13 +10,14 @@ import {
   encodeGcnBinary,
   encodeGcnJson,
   fromGcn,
+  gameDescendsFrom,
   GCN_PREFIX,
   toGcn,
   type GcnImportOptions,
   type GcnImportResult,
 } from './gcn'
 import { create } from '@bufbuild/protobuf'
-import { EndingSchema, ForkSchema } from './gcn_pb'
+import { EffectSchema, EndingSchema, ForkSchema, TeamHandSchema } from './gcn_pb'
 
 function play(
   game: GameState,
@@ -403,6 +404,227 @@ describe('GCN codec and replay', () => {
     const lenient = mustImport(encodeGcn(strictDocument), { strictTrace: false })
     expect(lenient.warnings.some((warning) => warning.includes('trace divergence at ply 1'))).toBe(true)
     expectSameGame(game, lenient.game)
+  })
+
+  it('keeps ordinary games on variant-setup even when an ordinary start state is passed', () => {
+    const game = foolsMate()
+    const document = buildGcnDocument(game, { startState: createInitialState(game.variant) })
+    expect(document.start?.kind).toBe('variant-setup')
+    expect(document.start?.position).toBeUndefined()
+    expectSameGame(game, mustImport(encodeGcn(document)).game)
+  })
+
+  it('rejects a start state that does not replay to the exported position', () => {
+    const start = createInitialState(classicChess())
+    const game = createInitialState(classicChess())
+    game.turn = game.variant.teams[1].id
+    expect(gameDescendsFrom(start, game)).toBe(false)
+    expect(() => buildGcnDocument(game, { startState: start })).toThrow('does not replay')
+  })
+
+  it('round-trips a custom midgame start with zero and nonzero exported suffixes', () => {
+    const start = play(createInitialState(classicChess()), [4, 6], [4, 4])
+    const zeroDocument = buildGcnDocument(start, { startState: start })
+    expect(zeroDocument.start?.kind).toBe('position')
+    expect(zeroDocument.start?.position?.pieces.length).toBeGreaterThan(0)
+    expect(zeroDocument.moves).toHaveLength(0)
+    const zero = mustImport(encodeGcn(zeroDocument))
+    expect(positionKey(zero.game)).toBe(positionKey(positionAsStart(start)))
+    expect(zero.game.moveHistory).toHaveLength(0)
+    expect(zero.game.plyOffset).toBe(start.moveHistory.length)
+
+    const target = play(play(start, [4, 1], [4, 3]), [2, 6], [2, 4])
+    const document = buildGcnDocument(target, { startState: start })
+    expect(document.moves).toHaveLength(2)
+    const imported = mustImport(encodeGcn(document))
+    expect(positionKey(imported.game)).toBe(positionKey(target))
+    expect(imported.game.moveHistory.map((record) => record.san)).toEqual(target.moveHistory.slice(1).map((record) => record.san))
+    expect(imported.game.positionCounts?.[imported.game.startKey ?? '']).toBeGreaterThanOrEqual(1)
+  })
+
+  it('round-trips custom Random Chess positions with runtime piece types', () => {
+    let game = createInitialState(randomChess(987654321))
+    game = play(game, [6, 7], [5, 5])
+    const runtimeIds = Object.keys(game.pieceTypes).filter((id) => id.startsWith('r|'))
+    expect(runtimeIds.length).toBeGreaterThan(20)
+    expect(Object.keys(game.pieceTypes).length).toBeGreaterThan(32)
+    expect(runtimeIds.some((id) => id.includes('|') && id.includes(','))).toBe(true)
+
+    const document = buildGcnDocument(game, { startState: game })
+    expect(document.start?.kind).toBe('position')
+    expect(document.start?.position?.pieces.map((piece) => piece.id)).toEqual(Object.keys(game.pieces))
+    expect(document.start?.position?.extraPieceTypes).toHaveLength(runtimeIds.length)
+    const imported = mustImport(encodeGcn(document))
+    expect(positionKey(imported.game)).toBe(positionKey(positionAsStart(game)))
+    expect(imported.game.randomSeed).toBe(game.randomSeed)
+    expect(Object.keys(imported.game.pieces)).toEqual(Object.keys(game.pieces))
+    for (const id of runtimeIds) {
+      expect(imported.game.pieceTypes[id]).toBeDefined()
+    }
+    for (const [id, piece] of Object.entries(game.pieces)) {
+      expect(imported.game.pieces[id]?.typeId).toBe(piece.typeId)
+    }
+
+    const target = playFirstLegal(playFirstLegal(game))
+    const continuation = buildGcnDocument(target, { startState: game })
+    expect(continuation.moves).toHaveLength(2)
+    const replayed = mustImport(encodeGcn(continuation))
+    expect(Object.keys(replayed.game.pieces)).toEqual(Object.keys(target.pieces))
+    expect(replayed.game.randomSeed).toBe(target.randomSeed)
+    expect(positionKey(replayed.game)).toBe(positionKey(target))
+  })
+
+  it('round-trips a custom start after random-piece promotion', () => {
+    const variant = classicChess()
+    const king = pieceId(variant, 'King')
+    const pawn = pieceId(variant, 'Pawn')
+    const rook = pieceId(variant, 'Rook')
+    variant.pieceTypes.find((piece) => piece.id === pawn)!.flags.random = true
+    variant.setup = [
+      { typeId: king, team: 'white', x: 4, y: 7 },
+      { typeId: king, team: 'black', x: 7, y: 0 },
+      { typeId: pawn, team: 'white', x: 0, y: 1 },
+    ]
+    const game = play(createInitialState(variant), [0, 1], [0, 0], { promotionTypeId: rook })
+    const movedId = game.moveHistory.at(-1)!.move.pieceId
+    const runtimeTypeId = `r|${movedId}`
+    expect(game.pieces[movedId]?.typeId).toBe(runtimeTypeId)
+    expect(game.pieceTypes[runtimeTypeId]?.flags.random).toBe(true)
+
+    const document = buildGcnDocument(game, { startState: game })
+    expect(document.start?.position?.extraPieceTypes.some((piece) => piece.id === runtimeTypeId)).toBe(true)
+    const imported = mustImport(encodeGcn(document))
+    expect(imported.game.pieces[movedId]?.typeId).toBe(runtimeTypeId)
+    expect(imported.game.pieceTypes[runtimeTypeId]?.name).toBe(game.pieceTypes[runtimeTypeId]?.name)
+  })
+
+  it('round-trips piece instance state, hands, scores, checks, captures, and dynamic types', () => {
+    const base = createInitialState(crazyhouse())
+    const id = base.board.flat().find((piece): piece is string => !!piece)!
+    const inst = base.pieces[id]
+    const extraType = { ...base.variant.pieceTypes[0], id: 'extra-test-type', name: 'Extra Test Type' }
+    const custom: GameState = {
+      ...base,
+      pieces: {
+        ...base.pieces,
+        [id]: {
+          ...inst,
+          hasMoved: true,
+          orientation: 3,
+          lives: 2,
+          staggered: true,
+          staggerRecovered: true,
+          promotedFrom: inst.typeId,
+        },
+      },
+      pieceTypes: { ...base.pieceTypes, [extraType.id]: extraType },
+      captured: [{ team: base.variant.teams[1].id, typeId: base.variant.pieceTypes[0].id, by: base.variant.teams[0].id }],
+      scores: { ...base.scores, [base.variant.teams[0].id]: 7 },
+      checks: { [base.variant.teams[0].id]: 1, [base.variant.teams[1].id]: 2 },
+      hands: {
+        ...base.hands,
+        [base.variant.teams[0].id]: { [base.variant.pieceTypes[0].id]: 2 },
+      },
+    }
+    const document = buildGcnDocument(custom, { startState: custom })
+    expect(document.start?.kind).toBe('position')
+    expect(document.start?.position?.extraPieceTypes.some((piece) => piece.id === extraType.id)).toBe(true)
+    const imported = mustImport(encodeGcn(document))
+    expect(imported.game.pieces[id]).toMatchObject({
+      hasMoved: true,
+      orientation: 3,
+      lives: 2,
+      staggered: true,
+      staggerRecovered: true,
+      promotedFrom: inst.typeId,
+    })
+    expect(imported.game.captured).toEqual(custom.captured)
+    expect(imported.game.scores).toEqual(custom.scores)
+    expect(imported.game.checks).toEqual(custom.checks)
+    expect(imported.game.hands?.[base.variant.teams[0].id]?.[base.variant.pieceTypes[0].id]).toBe(2)
+    expect(imported.game.pieceTypes[extraType.id]?.name).toBe(extraType.name)
+  })
+
+  it('preserves en-passant context in a custom starting position', () => {
+    let game = createInitialState(classicChess())
+    game = play(game, [0, 6], [0, 4])
+    game = play(game, [7, 1], [7, 3])
+    game = play(game, [0, 4], [0, 3])
+    game = play(game, [1, 1], [1, 3])
+    const document = buildGcnDocument(game, { startState: game })
+    expect(document.start?.kind).toBe('position')
+    expect(document.start?.position?.priorMove).toBeDefined()
+    const imported = mustImport(encodeGcn(document))
+    const enPassant = getLegalMoves(imported.game, 0, 3).find((move) => move.finalTo.x === 1 && move.finalTo.y === 2)
+    expect(enPassant?.capturedAt).toEqual({ x: 1, y: 3 })
+  })
+
+  it('round-trips prior moves whose piece is no longer on the board', () => {
+    const passing = createInitialState(classicChess())
+    passing.priorMove = {
+      pass: true,
+      pieceId: 'stagger-pass',
+      from: { ...PASS_SQUARE },
+      to: { ...PASS_SQUARE },
+      finalTo: { ...PASS_SQUARE },
+      effects: [],
+    }
+    const passDocument = buildGcnDocument(passing, { startState: passing })
+    expect(passDocument.start?.position?.priorMove?.pass).toBe(true)
+    expect(mustImport(encodeGcn(passDocument)).game.priorMove?.pass).toBe(true)
+
+    let exploding = createInitialState(atomic())
+    exploding = play(exploding, [4, 6], [4, 4])
+    exploding = play(exploding, [3, 1], [3, 3])
+    exploding = play(exploding, [4, 4], [3, 3])
+    const capture = exploding.moveHistory.at(-1)?.move
+    expect(capture).toBeDefined()
+    expect(exploding.pieces[capture!.pieceId]).toBeUndefined()
+    const document = buildGcnDocument(exploding, { startState: exploding })
+    const imported = mustImport(encodeGcn(document))
+    expect(positionKey(imported.game)).toBe(positionKey(positionAsStart(exploding)))
+  })
+
+  it('rejects unknown effect kinds in variant and extra piece types', () => {
+    const game = play(createInitialState(classicChess()), [4, 6], [4, 4])
+    const ordinary = buildGcnDocument(game)
+    ordinary.variant?.pieceTypes[0].effects.push(create(EffectSchema, { kind: 'wormhole' }))
+    expect(expectFailure(fromGcn(encodeGcn(ordinary)))).toContain('unknown effect')
+
+    const custom = createInitialState(classicChess())
+    const extraType = { ...custom.variant.pieceTypes[0], id: 'extra-effect-test', name: 'Extra Effect Test' }
+    custom.pieceTypes = { ...custom.pieceTypes, [extraType.id]: extraType }
+    const document = buildGcnDocument(custom, { startState: custom })
+    const extra = document.start?.position?.extraPieceTypes.find((piece) => piece.id === extraType.id)
+    expect(extra).toBeDefined()
+    extra!.effects.push(create(EffectSchema, { kind: 'wormhole' }))
+    const result = fromGcn(encodeGcn(document))
+    expect(result.ok).toBe(false)
+    if (!result.ok) expect(result.error).toContain('unknown effect')
+  })
+
+  it('rejects malicious hand keys and invalid dynamic piece types without polluting prototypes', () => {
+    const start = positionAsStart(createInitialState(crazyhouse()))
+    const typeId = start.variant.pieceTypes[0].id
+    const malicious = buildGcnDocument(start, { startState: start })
+    malicious.start?.position?.hands.push(create(TeamHandSchema, {
+      team: '__proto__',
+      pieces: { [typeId]: 1 },
+    }))
+    const rejected = fromGcn(encodeGcn(malicious))
+    expect(rejected.ok).toBe(false)
+    expect((Object.prototype as Record<string, unknown>)[typeId]).toBeUndefined()
+
+    const custom = createInitialState(crazyhouse())
+    const extraType = { ...custom.variant.pieceTypes[0], id: 'extra-invalid-test', name: 'Invalid Extra' }
+    custom.pieceTypes = { ...custom.pieceTypes, [extraType.id]: extraType }
+    const invalid = buildGcnDocument(custom, { startState: custom })
+    const extra = invalid.start?.position?.extraPieceTypes.find((piece) => piece.id === extraType.id)
+    expect(extra).toBeDefined()
+    extra!.move[0]!.kind = 'not-a-kind'
+    const invalidResult = fromGcn(encodeGcn(invalid))
+    expect(invalidResult.ok).toBe(false)
+    if (!invalidResult.ok) expect(invalidResult.error).toContain('invalid piece types')
   })
 
   it('rejects invalid prefixes, versions, corrupt payloads, and illegal moves', () => {

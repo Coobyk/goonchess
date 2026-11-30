@@ -2,13 +2,16 @@ import { create, fromBinary, fromJsonString, toBinary, toJsonString } from '@buf
 import {
   applyMove,
   createInitialState,
+  positionAsStart,
   rollRandomPieces,
   squareName,
   staggerPass,
+  totalPly,
 } from '@/engine/rules'
 import type {
   GameState,
   Move,
+  PieceInstance,
   PieceType as EnginePieceType,
   Terrain,
   Variant as EngineVariant,
@@ -17,11 +20,13 @@ import type {
   WinConditionKind,
 } from '@/engine/types'
 import { positionKey } from '@/engine/repetition'
+import { PASS_SQUARE } from '@/engine/types'
 import { fromBase64Url, toBase64Url } from './base64'
 import { resolveMove } from './replay'
 import { validateVariant } from './variantValidation'
 import {
   BoardConfigSchema,
+  CapturedPieceSchema,
   ClockConfigSchema,
   DropSchema,
   EffectSchema,
@@ -37,10 +42,14 @@ import {
   PieceFlagsSchema,
   PieceTypeSchema,
   PlayerSchema,
+  PositionPieceSchema,
+  PositionStartSchema,
+  PriorMoveSchema,
   PromotionSchema,
   SetupPieceSchema,
   StartSchema,
   TeamConfigSchema,
+  TeamHandSchema,
   TileSchema,
   TraceEventSchema,
   VariantSchema,
@@ -50,6 +59,7 @@ import {
   type GcnMove,
   type MoveTrace,
   type PieceType as PbPieceType,
+  type PositionStart,
   type Variant as PbVariant,
 } from './gcn_pb'
 
@@ -81,6 +91,8 @@ export interface GcnExportOptions {
     delayMs?: number
   }
   moveClocks?: (GcnMoveClockInput | undefined)[]
+  /** The position the exported line started from, when it was not the variant setup. */
+  startState?: GameState
   notes?: GcnNoteInput[]
   moveNotes?: (GcnNoteInput[] | undefined)[]
   endingReason?: string
@@ -191,6 +203,71 @@ function pieceToPb(piece: EnginePieceType): PbPieceType {
   })
 }
 
+function pieceFromPb(piece: PbPieceType): EnginePieceType {
+  return {
+    id: piece.id,
+    name: piece.name,
+    icon: piece.icon as EnginePieceType['icon'],
+    symbol: piece.symbol,
+    value: piece.value,
+    move: piece.move.map((pattern) => ({
+      id: pattern.id,
+      kind: pattern.kind as 'leaper' | 'slider',
+      vectors: pattern.vectors.map(vecFromPb),
+      maxRange: pattern.maxRange,
+      ...(pattern.firstMoveOnly ? { firstMoveOnly: true } : {}),
+    })),
+    capture: piece.capture.map((pattern) => ({
+      id: pattern.id,
+      kind: pattern.kind as 'leaper' | 'slider',
+      vectors: pattern.vectors.map(vecFromPb),
+      maxRange: pattern.maxRange,
+      ...(pattern.firstMoveOnly ? { firstMoveOnly: true } : {}),
+    })),
+    flags: piece.flags
+      ? {
+          jump: piece.flags.jump,
+          mustCapture: piece.flags.mustCapture,
+          uncapturable: piece.flags.uncapturable,
+          royal: piece.flags.royal,
+          movesOnce: piece.flags.movesOnce,
+          mirror: piece.flags.mirror,
+          enPassant: piece.flags.enPassant,
+          dice: piece.flags.dice,
+          random: piece.flags.random,
+          predator: piece.flags.predator,
+        }
+      : undefined,
+    effects: piece.effects.flatMap((effect): EnginePieceType['effects'] => {
+      if (effect.kind === 'swap') return [{ kind: 'swap' as const }]
+      if (effect.kind === 'explosion') return [{ kind: 'explosion' as const, radius: effect.radius ?? 0 }]
+      if (effect.kind === 'spawn') {
+        return [{
+          kind: 'spawn' as const,
+          pieceTypeId: effect.pieceTypeId ?? '',
+          offset: effect.offset ? vecFromPb(effect.offset) : { x: 0, y: 0 },
+        }]
+      }
+      return [{ kind: effect.kind } as unknown as EnginePieceType['effects'][number]]
+    }),
+    promotion: piece.promotion ? { typeIds: [...piece.promotion.typeIds] } : null,
+    ...(piece.art.length
+      ? {
+          art: piece.art.map((layer) => ({
+            shape: layer.shape as 'king' | 'queen' | 'rook' | 'bishop' | 'knight' | 'pawn',
+            x: layer.x,
+            y: layer.y,
+            scale: layer.scale,
+            ...(layer.crown ? { crown: true } : {}),
+          })),
+        }
+      : {}),
+    ...(piece.images.length ? { images: [...piece.images] } : {}),
+    ...(piece.lives !== undefined ? { lives: piece.lives } : {}),
+    ...(piece.presentation !== undefined ? { presentation: piece.presentation as 'boss' } : {}),
+  } as EnginePieceType
+}
+
 function variantFromPb(input: PbVariant): EngineVariant | { error: string } {
   if (!input.board) return { error: 'variant is missing its board' }
   const { width, height } = input.board
@@ -218,68 +295,7 @@ function variantFromPb(input: PbVariant): EngineVariant | { error: string } {
       color: team.color,
       forward: team.forward,
     })),
-    pieceTypes: input.pieceTypes.map((piece) => ({
-      id: piece.id,
-      name: piece.name,
-      icon: piece.icon,
-      symbol: piece.symbol,
-      value: piece.value,
-      move: piece.move.map((pattern) => ({
-        id: pattern.id,
-        kind: pattern.kind,
-        vectors: pattern.vectors.map(vecFromPb),
-        maxRange: pattern.maxRange,
-        ...(pattern.firstMoveOnly ? { firstMoveOnly: true } : {}),
-      })),
-      capture: piece.capture.map((pattern) => ({
-        id: pattern.id,
-        kind: pattern.kind,
-        vectors: pattern.vectors.map(vecFromPb),
-        maxRange: pattern.maxRange,
-        ...(pattern.firstMoveOnly ? { firstMoveOnly: true } : {}),
-      })),
-      flags: piece.flags
-        ? {
-            jump: piece.flags.jump,
-            mustCapture: piece.flags.mustCapture,
-            uncapturable: piece.flags.uncapturable,
-            royal: piece.flags.royal,
-            movesOnce: piece.flags.movesOnce,
-            mirror: piece.flags.mirror,
-            enPassant: piece.flags.enPassant,
-            dice: piece.flags.dice,
-            random: piece.flags.random,
-            predator: piece.flags.predator,
-          }
-        : undefined,
-      effects: piece.effects.flatMap((effect) => {
-        if (effect.kind === 'swap') return [{ kind: 'swap' as const }]
-        if (effect.kind === 'explosion') return [{ kind: 'explosion' as const, radius: effect.radius ?? 0 }]
-        if (effect.kind === 'spawn') {
-          return [{
-            kind: 'spawn' as const,
-            pieceTypeId: effect.pieceTypeId ?? '',
-            offset: effect.offset ? vecFromPb(effect.offset) : { x: 0, y: 0 },
-          }]
-        }
-        return [{ kind: effect.kind }]
-      }),
-      promotion: piece.promotion ? { typeIds: [...piece.promotion.typeIds] } : null,
-      ...(piece.art.length
-        ? {
-            art: piece.art.map((layer) => ({
-              shape: layer.shape,
-              x: layer.x,
-              y: layer.y,
-              scale: layer.scale,
-              ...(layer.crown ? { crown: true } : {}),
-            })),
-          }
-        : {}),
-      ...(piece.images.length ? { images: [...piece.images] } : {}),
-      ...(piece.lives !== undefined ? { lives: piece.lives } : {}),
-      ...(piece.presentation !== undefined ? { presentation: piece.presentation } : {}),
-    })),
+    pieceTypes: input.pieceTypes.map(pieceFromPb),
     setup: input.setup.map((piece) => ({
       typeId: piece.typeId,
       team: piece.team,
@@ -346,7 +362,7 @@ function traceEventsFor(before: GameState, after: GameState, move: Move, promoti
     const sx = move.from.x + effect.offset.x
     const sy = move.from.y + effect.offset.y
     const occupant = after.board[sy]?.[sx]
-    if (occupant?.startsWith(`spawn|${before.moveHistory.length}|`)) {
+    if (occupant?.startsWith(`spawn|${totalPly(before)}|`)) {
       events.push(create(TraceEventSchema, { kind: 'spawn', spawnedTypeId: effect.pieceTypeId }))
     }
   }
@@ -374,13 +390,318 @@ function moveClockToPb(input: GcnMoveClockInput | undefined) {
   })
 }
 
+function stableStringify(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(stableStringify).join(',')}]`
+  if (value && typeof value === 'object') {
+    const entries = Object.entries(value as Record<string, unknown>)
+      .filter(([, item]) => item !== undefined)
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([key, item]) => `${JSON.stringify(key)}:${stableStringify(item)}`)
+    return `{${entries.join(',')}}`
+  }
+  return JSON.stringify(value) ?? 'undefined'
+}
+
+/** The dynamic fields that decide whether a position really is the variant setup. */
+function dynamicStateForCompare(state: GameState) {
+  return {
+    board: state.board,
+    pieces: state.pieces,
+    pieceTypes: state.pieceTypes,
+    turn: state.turn,
+    captured: state.captured,
+    winner: state.winner,
+    scores: state.scores,
+    checks: state.checks,
+    hands: state.hands,
+    startKey: state.startKey,
+    positionCounts: state.positionCounts,
+    priorMove: state.priorMove,
+    plyOffset: state.plyOffset,
+    status: state.status,
+    randomSeed: state.randomSeed,
+  }
+}
+
+function isVariantSetupState(state: GameState): boolean {
+  return stableStringify(dynamicStateForCompare(state)) ===
+    stableStringify(dynamicStateForCompare(createInitialState(state.variant)))
+}
+
+/** The dynamic position replay must reproduce exactly, excluding intentional start metadata. */
+function replayedStateForCompare(state: GameState) {
+  return {
+    board: state.board,
+    pieces: state.pieces,
+    pieceTypes: state.pieceTypes,
+    turn: state.turn,
+    captured: state.captured,
+    scores: state.scores,
+    checks: state.checks,
+    hands: state.hands,
+    randomSeed: state.randomSeed,
+  }
+}
+
+function sameReplayedPosition(a: GameState, b: GameState): boolean {
+  return stableStringify(replayedStateForCompare(a)) === stableStringify(replayedStateForCompare(b))
+}
+
+function samePieceType(a: EnginePieceType | undefined, b: EnginePieceType | undefined): boolean {
+  return !!a && !!b && stableStringify(a) === stableStringify(b)
+}
+
+function positionToPb(state: GameState) {
+  const squares = new Map<string, { x: number; y: number }>()
+  for (let y = 0; y < state.board.length; y++) {
+    for (let x = 0; x < state.board[y].length; x++) {
+      const id = state.board[y][x]
+      if (id) squares.set(id, { x, y })
+    }
+  }
+  const pieces = Object.keys(state.pieces).flatMap((id) => {
+    const inst = state.pieces[id]
+    const square = squares.get(id)
+    return inst && square ? [create(PositionPieceSchema, {
+      id: inst.id,
+      typeId: inst.typeId,
+      team: inst.team,
+      square: vecToPb(square),
+      hasMoved: inst.hasMoved,
+      orientation: inst.orientation,
+      lives: inst.lives,
+      staggered: inst.staggered ?? false,
+      staggerRecovered: inst.staggerRecovered ?? false,
+      promotedFrom: inst.promotedFrom,
+    })] : []
+  })
+  const extraPieceTypes = Object.values(state.pieceTypes)
+    .filter((piece) => !samePieceType(piece, state.variant.pieceTypes.find((candidate) => candidate.id === piece.id)))
+    .map(pieceToPb)
+  return create(PositionStartSchema, {
+    turn: state.turn,
+    pieces,
+    captured: state.captured.map((piece) => create(CapturedPieceSchema, { ...piece })),
+    hands: Object.entries(state.hands ?? {}).map(([team, hand]) => create(TeamHandSchema, {
+      team,
+      pieces: Object.fromEntries(Object.entries(hand).filter(([, count]) => count > 0)),
+    })),
+    scores: { ...state.scores },
+    checks: state.checks ? { ...state.checks } : {},
+    randomSeed: state.randomSeed,
+    startKey: state.startKey,
+    positionCounts: state.positionCounts ? { ...state.positionCounts } : {},
+    priorMove: state.priorMove
+      ? create(PriorMoveSchema, {
+          pieceId: state.priorMove.pieceId,
+          pass: state.priorMove.pass ?? false,
+          from: vecToPb(state.priorMove.from),
+          to: vecToPb(state.priorMove.to),
+          finalTo: vecToPb(state.priorMove.finalTo),
+        })
+      : undefined,
+    plyOffset: state.plyOffset ?? 0,
+    extraPieceTypes,
+    winner: state.winner ?? '',
+    status: state.status === 'active' ? '' : state.status,
+  })
+}
+
+const GAME_STATUSES = new Set<GameState['status']>([
+  'active', 'checkmate', 'stalemate', 'royal-captured', 'eliminated', 'points', 'timeout',
+  'threefold', 'resign', 'center', 'three-check', 'antichess', 'race', 'predator-kill',
+  'predator-depletion', 'jealousy',
+])
+const RESERVED_PIECE_IDS = new Set(['__proto__', 'prototype', 'constructor'])
+
+function positionError(error: string) {
+  return { error }
+}
+
+function positionFromPb(variant: EngineVariant, input: PositionStart): GameState | { error: string } {
+  if (!variant.teams.some((team) => team.id === input.turn)) return positionError('position turn is not a team')
+
+  // Dynamic types can extend or replace the setup's types. Validate the merged
+  // type list through the same structural validator as the variant itself.
+  const mergedTypes = new Map(variant.pieceTypes.map((piece) => [piece.id, piece]))
+  for (const extra of input.extraPieceTypes) {
+    if (!extra.id || RESERVED_PIECE_IDS.has(extra.id)) return positionError('position has an invalid extra piece type id')
+    mergedTypes.set(extra.id, pieceFromPb(extra))
+  }
+  const typeValidation = validateVariant(
+    { ...variant, pieceTypes: [...mergedTypes.values()] },
+    { onlinePlay: false, runtimePieceTypes: true },
+  )
+  if (!typeValidation.ok) return positionError(`position has invalid piece types: ${typeValidation.errors[0] ?? 'invalid type'}`)
+  const pieceTypes: Record<string, EnginePieceType> = Object.create(null)
+  for (const piece of typeValidation.value.pieceTypes) pieceTypes[piece.id] = piece
+
+  const board: (string | null)[][] = Array.from({ length: variant.board.height }, () =>
+    Array.from({ length: variant.board.width }, () => null),
+  )
+  const pieces: Record<string, PieceInstance> = Object.create(null)
+  for (const placed of input.pieces) {
+    if (!placed.id || RESERVED_PIECE_IDS.has(placed.id) || pieces[placed.id]) {
+      return positionError('position has a duplicate or invalid piece id')
+    }
+    if (!placed.square) return positionError(`piece ${placed.id} is missing its square`)
+    const { x, y } = placed.square
+    if (!Number.isInteger(x) || !Number.isInteger(y) || x < 0 || y < 0 || x >= variant.board.width || y >= variant.board.height) {
+      return positionError(`piece ${placed.id} is outside the board`)
+    }
+    if (board[y][x]) return positionError(`two pieces occupy ${x},${y}`)
+    const type = pieceTypes[placed.typeId]
+    if (!type) return positionError(`piece ${placed.id} has unknown type ${placed.typeId}`)
+    if (placed.promotedFrom !== undefined && !pieceTypes[placed.promotedFrom]) {
+      return positionError(`piece ${placed.id} has unknown promotion origin ${placed.promotedFrom}`)
+    }
+    if (placed.lives === 0) return positionError(`piece ${placed.id} has zero lives`)
+    if (!variant.teams.some((team) => team.id === placed.team)) {
+      return positionError(`piece ${placed.id} has unknown team ${placed.team}`)
+    }
+    pieces[placed.id] = {
+      id: placed.id,
+      typeId: placed.typeId,
+      team: placed.team,
+      hasMoved: placed.hasMoved,
+      ...(placed.orientation !== undefined ? { orientation: placed.orientation } : {}),
+      lives: placed.lives ?? type.lives ?? 1,
+      ...(placed.staggered ? { staggered: true } : {}),
+      ...(placed.staggerRecovered ? { staggerRecovered: true } : {}),
+      ...(placed.promotedFrom !== undefined ? { promotedFrom: placed.promotedFrom } : {}),
+    }
+    board[y][x] = placed.id
+  }
+
+  const scores: Record<string, number> = Object.create(null)
+  for (const team of variant.teams) scores[team.id] = 0
+  for (const [team, score] of Object.entries(input.scores)) {
+    if (!Object.hasOwn(scores, team)) return positionError(`scores name unknown team ${team}`)
+    scores[team] = score
+  }
+
+  let checks: Record<string, number> | undefined
+  if (variant.winConditions.some((condition) => condition.kind === 'threeCheck') || Object.keys(input.checks).length) {
+    checks = {}
+    for (const team of variant.teams) checks[team.id] = 0
+    for (const [team, count] of Object.entries(input.checks)) {
+      if (!Object.hasOwn(checks, team)) return positionError(`checks name unknown team ${team}`)
+      checks[team] = count
+    }
+  }
+
+  let hands: GameState['hands']
+  if (variant.rules?.includes('crazyhouse') || input.hands.length) {
+    hands = {}
+    for (const team of variant.teams) hands[team.id] = Object.create(null)
+    for (const hand of input.hands) {
+      if (!Object.hasOwn(hands, hand.team)) return positionError(`a hand names unknown team ${hand.team}`)
+      for (const [typeId, count] of Object.entries(hand.pieces)) {
+        if (!pieceTypes[typeId]) return positionError(`a hand names unknown piece type ${typeId}`)
+        hands[hand.team]![typeId] = count
+      }
+    }
+  }
+
+  for (const piece of input.captured) {
+    if (!pieceTypes[piece.typeId]) return positionError(`a captured piece has unknown type ${piece.typeId}`)
+    if (!variant.teams.some((team) => team.id === piece.team)) return positionError(`a captured piece has unknown team ${piece.team}`)
+    if (piece.by !== undefined && !variant.teams.some((team) => team.id === piece.by)) {
+      return positionError(`a captured piece has unknown capturer ${piece.by}`)
+    }
+  }
+
+  const winner = input.winner === '' ? null : input.winner
+  if (winner !== null && winner !== 'draw' && !variant.teams.some((team) => team.id === winner)) {
+    return positionError(`winner ${winner} is not a team`)
+  }
+  const status = (input.status || 'active') as GameState['status']
+  if (!GAME_STATUSES.has(status)) return positionError(`unknown game status ${input.status}`)
+  if ((winner === null) !== (status === 'active')) return positionError('winner and status are inconsistent')
+
+  const state: GameState = {
+    variant,
+    board,
+    pieces,
+    pieceTypes,
+    turn: input.turn,
+    moveHistory: [],
+    captured: input.captured.map((piece) => ({ team: piece.team, typeId: piece.typeId, by: piece.by })),
+    winner,
+    scores,
+    status,
+    ...(checks ? { checks } : {}),
+    ...(hands ? { hands } : {}),
+    randomSeed: input.randomSeed ?? variant.randomSeed ?? 1,
+    ...(input.plyOffset ? { plyOffset: input.plyOffset } : {}),
+  }
+
+  if (input.priorMove) {
+    const prior = input.priorMove
+    state.priorMove = {
+      pass: prior.pass || undefined,
+      pieceId: prior.pieceId,
+      from: prior.from ? vecFromPb(prior.from) : { ...PASS_SQUARE },
+      to: prior.to ? vecFromPb(prior.to) : { ...PASS_SQUARE },
+      finalTo: prior.finalTo ? vecFromPb(prior.finalTo) : { ...PASS_SQUARE },
+      effects: [],
+    }
+  }
+
+  const key = positionKey(state)
+  if (input.startKey !== undefined && input.startKey !== key) return positionError('start_key does not match the position')
+  state.startKey = key
+  const counts: Record<string, number> = Object.create(null)
+  for (const [position, count] of Object.entries(input.positionCounts)) {
+    if (count > 0) counts[position] = count
+  }
+  counts[key] = Math.max(1, counts[key] ?? 0)
+  state.positionCounts = counts
+  return state
+}
+
+function sameRecord(a: unknown, b: unknown): boolean {
+  return stableStringify(a) === stableStringify(b)
+}
+
+/** Whether `start` is the position `game` grew out of. */
+export function gameDescendsFrom(start: GameState, game: GameState): boolean {
+  if (start.variant !== game.variant && stableStringify(start.variant) !== stableStringify(game.variant)) return false
+  if (start.moveHistory.length > game.moveHistory.length) return false
+  if (start.startKey && game.startKey && start.startKey !== game.startKey) return false
+  for (let index = 0; index < start.moveHistory.length; index++) {
+    if (!sameRecord(start.moveHistory[index], game.moveHistory[index])) return false
+  }
+
+  // Identical recorded prefixes are not enough: a reconnecting client may hold
+  // only the final state, while a custom start may carry the same variant. Play
+  // the suffix and compare the dynamic position before trusting the candidate.
+  let replayed = start
+  try {
+    for (const record of game.moveHistory.slice(start.moveHistory.length)) {
+      replayed = rollRandomPieces(applyMove(replayed, record.move, { compute: false }), record.move.pieceId)
+    }
+  } catch {
+    return false
+  }
+  return sameReplayedPosition(replayed, game)
+}
+
 /** Builds the exact, self-contained document for a game by replaying every ply. */
 export function buildGcnDocument(game: GameState, options: GcnExportOptions = {}): GcnDocument {
-  const states = [createInitialState(game.variant)]
+  const rawStart = options.startState ?? createInitialState(game.variant)
+  const customStart = !isVariantSetupState(rawStart)
+  if (customStart && !gameDescendsFrom(rawStart, game)) {
+    throw new Error('GCN start state is not an ancestor of the exported game')
+  }
+  const basePly = customStart ? rawStart.moveHistory.length : 0
+  const startState = customStart ? positionAsStart(rawStart) : createInitialState(game.variant)
+  const records = game.moveHistory.slice(basePly)
+  const states = [startState]
   const moves: GcnMove[] = []
 
-  for (let index = 0; index < game.moveHistory.length; index++) {
-    const record = game.moveHistory[index]
+  for (let index = 0; index < records.length; index++) {
+    const record = records[index]
     const before = states[states.length - 1]
     const seedBefore = (before.randomSeed ?? before.variant.randomSeed ?? 1) >>> 0
     const applied = applyMove(before, record.move, { san: true })
@@ -407,10 +728,14 @@ export function buildGcnDocument(game: GameState, options: GcnExportOptions = {}
       drop: record.move.drop ? create(DropSchema, { typeId: record.move.drop.typeId }) : undefined,
       promotionTypeId: record.move.promotionTypeId,
       roll: record.move.roll,
-      clock: moveClockToPb(options.moveClocks?.[index]),
+      clock: moveClockToPb(options.moveClocks?.[basePly + index]),
       trace,
-      notes: (options.moveNotes?.[index] ?? []).map(noteToPb),
+      notes: (options.moveNotes?.[basePly + index] ?? []).map(noteToPb),
     }))
+  }
+
+  if (!sameReplayedPosition(states[states.length - 1], game)) {
+    throw new Error('GCN start state does not replay to the exported game')
   }
 
   const metaInput = options.meta
@@ -443,7 +768,8 @@ export function buildGcnDocument(game: GameState, options: GcnExportOptions = {}
     meta,
     variant: variantToPb(game.variant),
     start: create(StartSchema, {
-      kind: 'variant-setup',
+      kind: customStart ? 'position' : 'variant-setup',
+      position: customStart ? positionToPb(startState) : undefined,
       clock: options.clock
         ? create(ClockConfigSchema, {
             initialMs: uint64(options.clock.initialMs),
@@ -682,7 +1008,7 @@ export function fromGcn(input: string | Uint8Array, options: GcnImportOptions = 
   const document = decoded.document
   if (!document.variant) return importFailure('GCN document is missing its variant')
   if (!document.start) return importFailure('GCN document is missing its start')
-  if (document.start.kind !== 'variant-setup') {
+  if (document.start.kind !== 'variant-setup' && document.start.kind !== 'position') {
     return importFailure(`unsupported start kind "${document.start.kind}"`)
   }
   const variant = variantFromPb(document.variant)
@@ -696,7 +1022,15 @@ export function fromGcn(input: string | Uint8Array, options: GcnImportOptions = 
 
   const strictTrace = options.strictTrace ?? true
   const warnings: string[] = []
-  let state = createInitialState(variant)
+  let state: GameState
+  if (document.start.kind === 'position') {
+    if (!document.start.position) return importFailure('position start is missing its position')
+    const restored = positionFromPb(variant, document.start.position)
+    if ('error' in restored) return importFailure(`invalid position start: ${restored.error}`)
+    state = restored
+  } else {
+    state = createInitialState(variant)
+  }
   const states = [state]
 
   for (const encoded of line) {

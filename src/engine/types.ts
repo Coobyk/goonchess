@@ -402,6 +402,15 @@ export interface GameState {
   roll?: { pieceId: string; value: number }
   /** What identifies the position the game started from, for repetition. */
   startKey?: string
+  /**
+   * Positions seen before a custom starting position, including that position.
+   * Ordinary games leave this unset and count their opening position instead.
+   */
+  positionCounts?: Record<string, number>
+  /** The move that led into a custom starting position, for en passant. */
+  priorMove?: Move
+  /** Plies that happened before a custom starting position. */
+  plyOffset?: number
   status:
     | 'active'
     | 'checkmate'

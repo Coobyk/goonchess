@@ -42,10 +42,14 @@ export function captchaMessage(code: string): string {
     case 'captcha_unconfigured':
       return 'Online games are not set up on this deployment yet.'
     case 'rate_limited':
+    case 'share_rate_limited':
       return 'That is a lot of links in a short time. Try again in a few minutes.'
     case 'insufficient_work':
     case 'expired':
+    case 'challenge_reused':
       return 'The check took too long. Try again.'
+    case 'share_storage_full':
+      return 'The share archive is full right now. Try again later.'
     case 'bad_variant':
     case 'needs_two_teams':
       return 'This variant cannot be played online — online games need exactly two teams.'

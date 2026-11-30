@@ -413,6 +413,8 @@ export function PlayView() {
   const resetGame = useAppStore((s) => s.resetGame)
   const undo = useAppStore((s) => s.undo)
   const online = useAppStore((s) => s.online)
+  const shareLoading = useAppStore((s) => s.shareLoading)
+  const shareError = useAppStore((s) => s.shareError)
   // A shared game cannot be taken back: the other player already saw the move.
   const canUndo = useAppStore((s) => s.undoStack.length > 1) && !online
   const turnView = useAppStore((s) => s.turnView)
@@ -466,6 +468,13 @@ export function PlayView() {
       <ClockTicker />
       <div className="flex min-w-0 flex-col items-center gap-2.5 lg:gap-4">
         <OnlineBar />
+        {(shareLoading || shareError) && (
+          <Alert className="w-full max-w-xl" variant={shareError ? 'destructive' : 'default'}>
+            {shareLoading && <Loader2 className="animate-spin" />}
+            <AlertTitle>{shareError ? 'Shared game unavailable' : 'Loading shared game'}</AlertTitle>
+            <AlertDescription>{shareError ?? 'Fetching the stored GCN from the archive.'}</AlertDescription>
+          </Alert>
+        )}
         {game.winner && (
           <Alert className="w-full max-w-xl">
             <Trophy className="size-4" />

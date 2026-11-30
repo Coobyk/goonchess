@@ -240,6 +240,30 @@ function validateId(value: unknown, path: string, errors: string[]): boolean {
   return true
 }
 
+const RUNTIME_PIECE_ID_PREFIX = 'r|'
+const MAX_RUNTIME_PIECE_ID_LENGTH = 256
+const MAX_RUNTIME_PIECE_TYPES = BOARD_MAX * BOARD_MAX
+
+function validateRuntimePieceId(value: unknown, path: string, errors: string[]): boolean {
+  if (typeof value !== 'string' || value.length === 0) {
+    fail(errors, path, 'expected a non-empty string id')
+    return false
+  }
+  if (value.length > MAX_RUNTIME_PIECE_ID_LENGTH) {
+    fail(errors, path, `expected at most ${MAX_RUNTIME_PIECE_ID_LENGTH} characters`)
+    return false
+  }
+  if (!value.startsWith(RUNTIME_PIECE_ID_PREFIX) || value.length === RUNTIME_PIECE_ID_PREFIX.length) {
+    fail(errors, path, 'expected a runtime random-piece id')
+    return false
+  }
+  if (hasControlChars(value) || RESERVED_IDS.has(value)) {
+    fail(errors, path, 'control characters and reserved ids are not allowed')
+    return false
+  }
+  return true
+}
+
 function validateText(
   value: unknown,
   path: string,
@@ -600,19 +624,33 @@ function validatePiece(
   if (piece.images !== undefined) validateImages(piece.images, `${path}.images`, errors)
 }
 
-function validatePieceTypes(value: unknown, errors: string[]): Set<string> {
+function validatePieceTypes(value: unknown, errors: string[], runtimeTypes = false): Set<string> {
   const ids = new Set<string>()
   const path = 'variant.pieceTypes'
   if (!Array.isArray(value) || value.length === 0) {
     fail(errors, path, 'expected a non-empty array')
     return ids
   }
-  if (value.length > VARIANT_LIMITS.maxPieceTypes) {
-    fail(errors, path, `expected at most ${VARIANT_LIMITS.maxPieceTypes} piece types`)
+
+  let authoredCount = 0
+  let runtimeCount = 0
+  for (const item of value) {
+    if (!isRecord(item) || typeof item.id !== 'string') continue
+    if (runtimeTypes && item.id.startsWith(RUNTIME_PIECE_ID_PREFIX)) runtimeCount += 1
+    else authoredCount += 1
+  }
+  if (authoredCount > VARIANT_LIMITS.maxPieceTypes) {
+    fail(errors, path, `expected at most ${VARIANT_LIMITS.maxPieceTypes} authored piece types`)
+  }
+  if (runtimeCount > MAX_RUNTIME_PIECE_TYPES) {
+    fail(errors, path, `expected at most ${MAX_RUNTIME_PIECE_TYPES} runtime piece types`)
   }
 
   const pieces: { index: number; piece: Record<string, unknown> }[] = []
-  const count = Math.min(value.length, VARIANT_LIMITS.maxPieceTypes)
+  const maxTotal = runtimeTypes
+    ? VARIANT_LIMITS.maxPieceTypes + MAX_RUNTIME_PIECE_TYPES
+    : VARIANT_LIMITS.maxPieceTypes
+  const count = Math.min(value.length, maxTotal)
   for (let i = 0; i < count; i += 1) {
     const piece = value[i]
     const piecePath = `${path}[${i}]`
@@ -621,7 +659,11 @@ function validatePieceTypes(value: unknown, errors: string[]): Set<string> {
       continue
     }
     if (typeof piece.id === 'string') ids.add(piece.id)
-    if (validateId(piece.id, `${piecePath}.id`, errors)) {
+    const runtimeId = runtimeTypes && typeof piece.id === 'string' && piece.id.startsWith(RUNTIME_PIECE_ID_PREFIX)
+    const validId = runtimeId
+      ? validateRuntimePieceId(piece.id, `${piecePath}.id`, errors)
+      : validateId(piece.id, `${piecePath}.id`, errors)
+    if (validId) {
       const duplicate = pieces.some((entry) => entry.piece.id === piece.id)
       if (duplicate) fail(errors, `${piecePath}.id`, 'duplicate piece type id')
     }
@@ -747,7 +789,7 @@ function validateRules(value: unknown, errors: string[]): void {
 
 export function validateVariant(
   value: unknown,
-  options: { onlinePlay?: boolean } = {},
+  options: { onlinePlay?: boolean; runtimePieceTypes?: boolean } = {},
 ): VariantValidationResult {
   const errors: string[] = []
   if (!isRecord(value)) {
@@ -761,7 +803,7 @@ export function validateVariant(
 
   const teamIds = validateTeams(value.teams, errors)
   const board = validateBoard(value.board, errors)
-  const pieceIds = validatePieceTypes(value.pieceTypes, errors)
+  const pieceIds = validatePieceTypes(value.pieceTypes, errors, options.runtimePieceTypes ?? false)
   validateSetup(value.setup, pieceIds, teamIds, board.width, board.height, board.sizeValid, errors)
   validateWinConditions(value.winConditions, errors)
   validateRules(value.rules, errors)

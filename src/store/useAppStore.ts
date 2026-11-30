@@ -71,7 +71,8 @@ import {
 import { pushRoute, routeFromLocation, type MakerTab, type View } from '@/lib/router'
 import { fromPgn } from '@/lib/pgn'
 import { undoPly } from '@/lib/replay'
-import { fromGcn, toGcn, toGcnBinary, toGcnJson, type GcnExportOptions, type GcnMoveClockInput } from '@/lib/gcn'
+import { fetchShare } from '@/lib/shares'
+import { fromGcn, gameDescendsFrom, toGcn, toGcnBinary, toGcnJson, type GcnExportOptions, type GcnMoveClockInput } from '@/lib/gcn'
 import { normalizeVariant, validateVariant } from '@/lib/variantValidation'
 import { proveWork } from '@/lib/captcha'
 import { toast } from 'sonner'
@@ -84,7 +85,7 @@ import {
   type CreateResult,
   type ServerMessage,
 } from '@/lib/online'
-import { CHAT_HISTORY } from '@/lib/protocol'
+import { CHAT_HISTORY, type MoveClockInfo } from '@/lib/protocol'
 
 export type { MakerTab, View }
 
@@ -127,6 +128,8 @@ interface AppState {
 
   /** The shared game this tab is in, if any. */
   online: OnlineGame | null
+  shareLoading: boolean
+  shareError: string | null
 
   selected: Vec | null
   legalMoves: Move[]
@@ -159,7 +162,9 @@ interface AppState {
   /* navigation */
   setView: (view: View) => void
   setMakerTab: (tab: MakerTab) => void
-  applyRoute: (route: { view: View; makerTab: MakerTab; gameCode?: string | null }) => void
+  applyRoute: (route: { view: View; makerTab: MakerTab; gameCode?: string | null; shareId?: string | null }) => void
+  importGcnGame: (input: string | Uint8Array) => { ok: boolean; error?: string }
+  loadSharedGame: (id: string) => Promise<void>
   setTheme: (theme: Theme) => void
   setSoundEnabled: (enabled: boolean) => void
   setSoundPack: (pack: string) => void
@@ -350,6 +355,15 @@ export const useAppStore = create<AppState>((set, get) => {
 
   /** The live socket, kept out of the store because it is not renderable. */
   let room: Connection | null = null
+  let shareRequestId = 0
+  let shareAbort: AbortController | null = null
+
+  const cancelShareLoad = () => {
+    shareRequestId += 1
+    shareAbort?.abort()
+    shareAbort = null
+    if (get().shareLoading) set({ shareLoading: false })
+  }
 
   const initialBot = { ...DEFAULT_BOT_SETTINGS, ...loadBotSettings() }
   const initialClock = loadClockSettings()
@@ -426,7 +440,7 @@ export const useAppStore = create<AppState>((set, get) => {
   const commitDirect = (variant: Variant, history: Variant[], future: Variant[]) => {
     if (get().online) get().leaveOnline()
     saveVariant(variant)
-    set({ ...freshGame(variant), undoStack: [], variantHistory: history, variantFuture: future })
+    set({ ...freshGame(variant), variantHistory: history, variantFuture: future })
   }
 
   /**
@@ -438,6 +452,15 @@ export const useAppStore = create<AppState>((set, get) => {
 
   const resizeMoveClocks = (clocks: (GcnMoveClockInput | undefined)[], length: number) =>
     Array.from({ length }, (_, index) => clocks[index])
+
+  /** Server timing wins whenever the room sends it; older rooms fall back to local tracking. */
+  const authoritativeMoveClocks = (
+    clocks: MoveClockInfo[] | undefined,
+    length: number,
+    fallback: (GcnMoveClockInput | undefined)[] = [],
+  ) => clocks
+    ? Array.from({ length }, (_, index) => clocks[index] ?? {})
+    : resizeMoveClocks(fallback, length)
 
   /** Folds a message from the room into the store. */
   const receive = (code: string, message: ServerMessage) => {
@@ -457,8 +480,8 @@ export const useAppStore = create<AppState>((set, get) => {
         clock,
         clockState,
         undoStack: [game],
-        gameStartedAt: new Date().toISOString(),
-        moveClocks: Array.from({ length: game.moveHistory.length }, () => undefined),
+        gameStartedAt: message.startedAt ? new Date(message.startedAt).toISOString() : new Date().toISOString(),
+        moveClocks: authoritativeMoveClocks(message.moveClocks, game.moveHistory.length),
         selected: null,
         legalMoves: [],
         pendingPromotion: null,
@@ -561,7 +584,7 @@ export const useAppStore = create<AppState>((set, get) => {
       set({
         game: state,
         undoStack: stack,
-        moveClocks: resizeMoveClocks(get().moveClocks, ply),
+        moveClocks: authoritativeMoveClocks(message.moveClocks, ply, get().moveClocks),
         clockState: rebaseClock(message.clockState) ?? get().clockState,
         selected: null,
         legalMoves: [],
@@ -576,6 +599,7 @@ export const useAppStore = create<AppState>((set, get) => {
     // echo of it changes nothing; anything longer is the opponent's.
     const local = get().game
     const next = message.game
+    const serverStartedAt = message.startedAt ? new Date(message.startedAt).toISOString() : null
     if (
       positionKey(next) === positionKey(local) &&
       next.winner === local.winner &&
@@ -584,7 +608,11 @@ export const useAppStore = create<AppState>((set, get) => {
       // The move is already on the board; the clock that came with the echo is
       // still the room's, so it replaces the local countdown.
       const echoed = rebaseClock(message.clockState)
-      if (echoed) set({ clockState: echoed })
+      set({
+        ...(echoed ? { clockState: echoed } : {}),
+        ...(serverStartedAt ? { gameStartedAt: serverStartedAt } : {}),
+        moveClocks: authoritativeMoveClocks(message.moveClocks, next.moveHistory.length, get().moveClocks),
+      })
       return
     }
 
@@ -593,15 +621,19 @@ export const useAppStore = create<AppState>((set, get) => {
     const last = next.moveHistory[next.moveHistory.length - 1]
     if (fresh && last) playSound(last.move.capturedId ? 'capture' : 'move')
 
-    const nextClocks = resizeMoveClocks(get().moveClocks, next.moveHistory.length)
-    if (fresh && next.moveHistory.length && !nextClocks[next.moveHistory.length - 1]) {
+    const nextClocks = authoritativeMoveClocks(message.moveClocks, next.moveHistory.length, get().moveClocks)
+    if (!message.moveClocks && fresh && next.moveHistory.length && !nextClocks[next.moveHistory.length - 1]) {
       nextClocks[next.moveHistory.length - 1] = { playedAt: new Date().toISOString() }
     }
 
     set({
       game: next,
       moveClocks: nextClocks,
-      ...(shrank && next.moveHistory.length === 0 ? { gameStartedAt: new Date().toISOString() } : {}),
+      ...(serverStartedAt
+        ? { gameStartedAt: serverStartedAt }
+        : shrank && next.moveHistory.length === 0
+          ? { gameStartedAt: new Date().toISOString() }
+          : {}),
       // A move taken back, or a rematch, rewinds the history: the board shows
       // what the room holds, and the take-backs start from there.
       undoStack: fresh
@@ -635,6 +667,8 @@ export const useAppStore = create<AppState>((set, get) => {
     turnView: loadTurnView(),
     library: loadLibrary(),
     online: null,
+    shareLoading: false,
+    shareError: null,
     bot: initialBot,
     botSide: sideFor(initialBot, initial, null),
     botThinking: false,
@@ -662,6 +696,7 @@ export const useAppStore = create<AppState>((set, get) => {
     portalPending: null,
 
     setView: (view) => {
+      cancelShareLoad()
       set({ view })
       pushRoute(view, get().makerTab, view === 'play' ? (get().online?.code ?? null) : null)
     },
@@ -678,14 +713,61 @@ export const useAppStore = create<AppState>((set, get) => {
       set(next)
       if (get().view === 'maker') pushRoute('maker', makerTab)
     },
-    applyRoute: ({ view, makerTab, gameCode }) => {
-      // /g/<code> is a live room, not just a view.
+    applyRoute: ({ view, makerTab, gameCode, shareId }) => {
+      cancelShareLoad()
+      // /g/<code> is a live room; /s/<id> is a stored GCN.
       if (gameCode) {
         get().joinOnline(gameCode)
         return
       }
       if (get().online) get().leaveOnline()
       set({ view, makerTab })
+      if (shareId) void get().loadSharedGame(shareId)
+    },
+
+    importGcnGame: (input) => {
+      const result = fromGcn(input)
+      if (!result.ok) return { ok: false, error: result.error }
+      const moveClocks = result.document.moves
+        .filter((move) => move.fork === 0)
+        .sort((a, b) => a.index - b.index)
+        .map((move) => move.clock
+          ? {
+              ...(move.clock.elapsedMs !== undefined ? { elapsedMs: Number(move.clock.elapsedMs) } : {}),
+              ...(move.clock.remainingMs !== undefined ? { remainingMs: Number(move.clock.remainingMs) } : {}),
+              ...(move.clock.playedAt !== undefined ? { playedAt: move.clock.playedAt } : {}),
+            }
+          : undefined)
+      get().loadPosition(result.game, result.states, {
+        gameStartedAt: result.document.meta?.startedAt || new Date().toISOString(),
+        moveClocks,
+      })
+      return { ok: true }
+    },
+
+    loadSharedGame: async (id) => {
+      shareAbort?.abort()
+      const requestId = ++shareRequestId
+      const controller = new AbortController()
+      shareAbort = controller
+      set({ shareLoading: true, shareError: null })
+      try {
+        const share = await fetchShare(id, controller.signal)
+        if (requestId !== shareRequestId || controller.signal.aborted) return
+        const imported = get().importGcnGame(share.gcn)
+        if (!imported.ok) throw new Error(imported.error ?? 'The stored GCN is invalid.')
+        if (requestId !== shareRequestId || controller.signal.aborted) return
+        set({ shareLoading: false, shareError: null })
+      } catch (error) {
+        if (requestId !== shareRequestId || controller.signal.aborted) return
+        if (error instanceof DOMException && error.name === 'AbortError') return
+        set({
+          shareLoading: false,
+          shareError: error instanceof Error ? error.message : 'The shared game could not be loaded.',
+        })
+      } finally {
+        if (requestId === shareRequestId && shareAbort === controller) shareAbort = null
+      }
     },
     setTheme: (theme) => {
       saveTheme(theme)
@@ -1010,7 +1092,7 @@ export const useAppStore = create<AppState>((set, get) => {
         legalMoves: [],
         // A loaded game may come with every position it passed through, so
         // the move list and the graph can step back through them.
-        undoStack: history ?? [],
+        undoStack: history?.length ? history : [state],
         pendingPromotion: null,
       })
     },
@@ -1136,12 +1218,13 @@ export const useAppStore = create<AppState>((set, get) => {
           ? current
           : TEMPLATES.find((t) => t.id === current.id)!.freshSetup!(current)
       const variant = dealt
+      const start = puzzle ?? createInitialState(variant)
       set({
         variant,
-        game: puzzle ?? createInitialState(variant),
+        game: start,
         selected: null,
         legalMoves: [],
-        undoStack: [],
+        undoStack: [start],
         gameStartedAt: new Date().toISOString(),
         moveClocks: [],
         queuedMove: null,
@@ -1416,10 +1499,22 @@ export const useAppStore = create<AppState>((set, get) => {
     exportVariant: () => JSON.stringify(get().variant, null, 2),
 
     exportGcnOptions: () => {
-      const { clock, clockState, game, gameStartedAt, moveClocks } = get()
+      const { clock, clockState, game, gameStartedAt, moveClocks, undoStack, puzzleStart } = get()
       const timed = clockIsOn(clock)
       const slicedClocks = moveClocks.slice(0, game.moveHistory.length)
       const lastPlayedAt = slicedClocks[slicedClocks.length - 1]?.playedAt
+      const customStart = !!(game.positionCounts || game.priorMove || game.plyOffset)
+      const undoStart = undoStack[0]
+      const candidates = [
+        puzzleStart,
+        // A reconnecting or spectating client has only the current position in
+        // its undo stack. When the complete move list is present, replaying
+        // from the variant setup preserves the earlier moves and their clocks.
+        ...(undoStart && undoStart !== game ? [undoStart] : []),
+        ...(!customStart ? [createInitialState(game.variant)] : []),
+        ...(undoStart ? [undoStart] : []),
+      ].filter((start, index, all): start is GameState => !!start && all.indexOf(start) === index)
+      const startCandidate = candidates.find((start) => gameDescendsFrom(start, game))
       return {
         meta: {
           players: game.variant.teams.map((team) => ({ team: team.id, name: team.name })),
@@ -1431,6 +1526,7 @@ export const useAppStore = create<AppState>((set, get) => {
           ? { initialMs: clock.minutes * 60_000, incrementMs: clock.increment * 1000, delayMs: 0 }
           : undefined,
         moveClocks: slicedClocks,
+        startState: startCandidate,
         clockMs: timed && game.winner ? { ...clockState.times } : undefined,
       }
     },

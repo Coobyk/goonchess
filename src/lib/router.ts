@@ -10,16 +10,21 @@ export interface Route {
   view: View
   makerTab: MakerTab
   gameCode: string | null
+  shareId: string | null
 }
 
 /** Reads the current URL. Unknown paths fall back to the play page. */
 export function parseRoute(pathname: string): Route {
   const parts = pathname.split('/').filter(Boolean)
+  if (parts[0] === 's') {
+    return { view: 'play', makerTab: 'board', gameCode: null, shareId: parts[1] ?? null }
+  }
   if (parts[0] === 'g') {
     return {
       view: 'play',
       makerTab: 'board',
       gameCode: parts[1] && GAME_CODE.test(parts[1]) ? parts[1] : null,
+      shareId: null,
     }
   }
   if (parts[0] === 'maker') {
@@ -28,12 +33,13 @@ export function parseRoute(pathname: string): Route {
       view: 'maker',
       makerTab: MAKER_TABS.includes(tab) ? tab : 'board',
       gameCode: null,
+      shareId: null,
     }
   }
   if (parts[0] === 'learn' || parts[0] === 'rulebook') {
-    return { view: 'rulebook', makerTab: 'board', gameCode: null }
+    return { view: 'rulebook', makerTab: 'board', gameCode: null, shareId: null }
   }
-  return { view: 'play', makerTab: 'board', gameCode: null }
+  return { view: 'play', makerTab: 'board', gameCode: null, shareId: null }
 }
 
 /** The canonical URL for a view. */

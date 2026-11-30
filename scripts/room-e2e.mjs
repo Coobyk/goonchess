@@ -1,5 +1,5 @@
 import { spawn, spawnSync } from 'node:child_process'
-import { createHash } from 'node:crypto'
+import { createHash, randomBytes } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
@@ -199,12 +199,12 @@ async function stopWrangler(server) {
 
 function ensureDist() {
   if (existsSync(DIST_INDEX)) return
-  console.log('dist/index.html is missing; running npm run build')
-  const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm'
-  const result = spawnSync(npm, ['run', 'build'], { cwd: ROOT, stdio: 'inherit' })
+  console.log('dist/index.html is missing; running bun run build')
+  const bun = process.platform === 'win32' ? 'bun.exe' : 'bun'
+  const result = spawnSync(bun, ['run', 'build'], { cwd: ROOT, stdio: 'inherit' })
   if (result.error) throw result.error
-  if (result.status !== 0) throw new Error(`npm run build failed with exit code ${result.status}`)
-  if (!existsSync(DIST_INDEX)) throw new Error('npm run build completed without producing dist/index.html')
+  if (result.status !== 0) throw new Error(`bun run build failed with exit code ${result.status}`)
+  if (!existsSync(DIST_INDEX)) throw new Error('bun run build completed without producing dist/index.html')
 }
 
 async function assertPortFree() {
@@ -223,7 +223,7 @@ async function assertPortFree() {
 
 async function startWrangler() {
   if (EXTERNAL_SERVER) return null
-  if (!existsSync(WRANGLER)) throw new Error('wrangler is not installed; run npm ci first')
+  if (!existsSync(WRANGLER)) throw new Error('wrangler is not installed; run bun install first')
   ensureDist()
   await assertPortFree()
 
@@ -350,11 +350,13 @@ async function runRoomTest() {
     const helloB = await b.next((m) => m.t === 'hello', { label: 'B hello' })
     assert(helloB.you.seat === 1, `expected joiner in seat 1, got ${helloB.you.seat}`)
     assert(helloB.started === true, 'game was not started when the second seat connected')
+    assert(typeof helloB.startedAt === 'number' && helloB.startedAt > 0, 'B hello did not include the room start time')
     assert(helloB.game, 'B hello did not include the opening game')
     console.log('seats connected; opening history:', helloB.game.moveHistory.length)
 
     // The room deals the opening position to whoever was already waiting.
-    await a.next((m) => m.t === 'state' && !!m.game, { since: openingMark, label: 'opening state at A' })
+    const openingA = await a.next((m) => m.t === 'state' && !!m.game, { since: openingMark, label: 'opening state at A' })
+    assert(openingA.startedAt === helloB.startedAt, 'opening state did not carry the authoritative start time to the waiting player')
 
     // 3. white (seat 0 = A) plays e2-e4
     let mark = b.mark()
@@ -363,6 +365,10 @@ async function runRoomTest() {
       since: mark,
       label: 'first move at B',
     })
+    assert(stateB.moveClocks?.length === 1, 'first move did not include one authoritative clock record')
+    assert(Number.isFinite(stateB.moveClocks[0].elapsedMs), 'first move clock is missing elapsedMs')
+    assert(Number.isFinite(stateB.moveClocks[0].remainingMs), 'first move clock is missing remainingMs')
+    assert(typeof stateB.moveClocks[0].playedAt === 'string', 'first move clock is missing playedAt')
     console.log('move played, B sees history:', stateB.game.moveHistory.length)
 
     // 4. undo offer: B offers, A accepts
@@ -385,6 +391,7 @@ async function runRoomTest() {
       since: acceptedMark,
       label: 'undo acceptance at A',
     })
+    assert(undone.moveClocks?.length === 0, 'undo did not truncate authoritative move clocks')
     console.log('undo applied, history:', undone.game.moveHistory.length)
 
     // 5. chat
@@ -404,10 +411,11 @@ async function runRoomTest() {
 
     mark = a.mark()
     b.send({ t: 'move', from: { x: 4, y: 1 }, to: { x: 4, y: 3 }, finalTo: { x: 4, y: 3 } })
-    await a.next((m) => m.t === 'state' && m.game.moveHistory.length === 2, {
+    const reply = await a.next((m) => m.t === 'state' && m.game.moveHistory.length === 2, {
       since: mark,
       label: 'black reply at A',
     })
+    assert(reply.moveClocks?.length === 2, 'black reply did not preserve both authoritative clock records')
 
     mark = b.mark()
     a.send({ t: 'resign' })
@@ -427,6 +435,7 @@ async function runRoomTest() {
 
     const rematchMark = b.mark()
     const rematchAcceptedMark = a.mark()
+    await delay(5)
     a.send({ t: 'offer-response', kind: 'rematch', accept: true })
     const rematch = await b.next(
       (m) => m.t === 'state' && m.game.winner === null && m.game.moveHistory.length === 0,
@@ -437,8 +446,11 @@ async function runRoomTest() {
       label: 'rematch acceptance at A',
     })
     assert(rematch.clockState, 'rematch did not include clock state')
+    assert(rematch.moveClocks?.length === 0, 'rematch did not reset authoritative move clocks')
+    assert(typeof rematch.startedAt === 'number' && rematch.startedAt > helloB.startedAt,
+      `rematch did not receive a fresh start time: ${rematch.startedAt} <= ${helloB.startedAt}`)
     console.log('rematch dealt, history:', rematch.game.moveHistory.length, '| clockState:', !!rematch.clockState)
-    console.log('ALL OK')
+    console.log('ROOM OK')
   } catch (error) {
     console.error('FAILED:', error.message)
     if (a) console.error('A log:', summarize(a))
@@ -450,13 +462,66 @@ async function runRoomTest() {
   }
 }
 
+async function proofOfWork() {
+  const challenge = await fetchJson('/api/challenge')
+  return { challenge: challenge.challenge, solution: solve(challenge.salt, challenge.bits) }
+}
+
+/** A distinct but still protobuf-valid payload: unknown fields are legal protobuf data. */
+function mutateSharePayload(gcn) {
+  const bytes = Buffer.from(gcn.slice('gcn0.'.length), 'base64url')
+  const unknownField = Buffer.concat([Buffer.from([0x7a, 4]), randomBytes(4)])
+  return `gcn0.${Buffer.concat([bytes, unknownField]).toString('base64url').replace(/=+$/, '')}`
+}
+
+async function postShare(gcn, captcha) {
+  const response = await fetch(`${BASE}/api/shares`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ gcn, captcha }),
+    signal: AbortSignal.timeout(5000),
+  })
+  const body = await response.json().catch(() => ({}))
+  return { response, body }
+}
+
+async function runShareTest() {
+  const firstProof = await proofOfWork()
+  const first = await postShare(testGcn, firstProof)
+  assert([200, 201].includes(first.response.status), `first share failed with ${first.response.status}: ${first.body.error ?? 'unknown'}`)
+  assert(first.body.id && first.body.path === `/s/${first.body.id}`, 'share response did not include an id and path')
+
+  const stored = await fetchJson(`/api/shares/${first.body.id}`)
+  assert(stored.gcn === testGcn, 'stored share did not return the exact GCN payload')
+
+  const repostProof = await proofOfWork()
+  const repost = await postShare(testGcn, repostProof)
+  assert(repost.response.status === 200 && repost.body.id === first.body.id,
+    `reposting the same share was not idempotent: ${repost.response.status} ${repost.body.error ?? repost.body.id ?? 'unknown'}`)
+
+  const mutated = mutateSharePayload(testGcn)
+  assert(mutated !== testGcn, 'mutated share payload was not distinct')
+  const reused = await postShare(mutated, firstProof)
+  assert(reused.response.status === 403 && reused.body.error === 'challenge_reused',
+    `reused captcha was not rejected: ${reused.response.status} ${reused.body.error ?? 'unknown'}`)
+
+  const secondProof = await proofOfWork()
+  const second = await postShare(mutated, secondProof)
+  assert([200, 201].includes(second.response.status), `second share failed with ${second.response.status}: ${second.body.error ?? 'unknown'}`)
+  assert(second.body.id && second.body.id !== first.body.id, 'distinct share payload did not receive a distinct id')
+  console.log('SHARE OK')
+}
+
 const classic = (await import('./classic-variant.mjs')).default
+const testGcn = (await import('./test-gcn.mjs')).default
 
 let server = null
 let failed = false
 try {
   server = await startWrangler()
   await runRoomTest()
+  await runShareTest()
+  console.log('ALL OK')
 } catch (error) {
   failed = true
   if (!error.roomTestFailed) console.error(error.message)

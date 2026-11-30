@@ -27,7 +27,7 @@ import {
 import { replayMoves, replayStates, resolveMove, undoPly } from '../src/lib/replay'
 import { archiveEntry } from '../src/lib/archive'
 import { ARCHIVE_RECORD_URL, archiveStub } from './archive'
-import { CHAT_HISTORY, CHAT_MAX_LENGTH, type ChatLine, type ClientMessage as Message, type OfferKind } from '../src/lib/protocol'
+import { CHAT_HISTORY, CHAT_MAX_LENGTH, type ChatLine, type ClientMessage as Message, type MoveClockInfo, type OfferKind } from '../src/lib/protocol'
 import { hashToken, randomToken } from './ids'
 import { CREATE_PATH, json } from './http'
 
@@ -56,6 +56,7 @@ interface Meta {
 interface StoredGame {
   game: GameState
   clock: ClockState | null
+  moveClocks?: MoveClockInfo[]
 }
 
 interface Attachment {
@@ -69,6 +70,7 @@ export class GameRoom {
   private meta: Meta | null = null
   private game: GameState | null = null
   private clock: ClockState | null = null
+  private moveClocks: MoveClockInfo[] = []
   /** Who is offering an undo or a rematch, per kind. One live offer per kind. */
   private offers = new Map<OfferKind, number>()
   /** The last few chat lines. They live in memory: a restart loses them. */
@@ -91,9 +93,11 @@ export class GameRoom {
       if (raw && 'game' in raw) {
         this.game = raw.game
         this.clock = raw.clock
+        this.moveClocks = alignMoveClocks(raw.moveClocks, raw.game.moveHistory.length)
       } else {
         this.game = (raw as GameState | undefined) ?? null
         this.clock = null
+        this.moveClocks = alignMoveClocks(undefined, this.game?.moveHistory.length ?? 0)
       }
     }
     if (!this.meta) return null
@@ -202,10 +206,11 @@ export class GameRoom {
       await this.ctx.storage.put('meta', meta)
       this.game = fresh
       this.clock = clock
+      this.moveClocks = []
       await this.save()
       await this.scheduleAlarm(meta, fresh, clock)
       // The player who was already waiting needs the opening position.
-      this.broadcast({ t: 'state', game: fresh, clockState: clock })
+      this.broadcast({ t: 'state', game: fresh, clockState: clock, moveClocks: alignMoveClocks(this.moveClocks, fresh.moveHistory.length), startedAt: meta.startedAt })
     }
 
     // A room can sit for days. If a flag fell while nobody was here, the game
@@ -226,8 +231,10 @@ export class GameRoom {
         game: this.game,
         clock: meta.clock,
         clockState: this.displayClock(this.game, this.clock),
+        moveClocks: alignMoveClocks(this.moveClocks, this.game?.moveHistory.length ?? 0),
         seats: meta.seats.map((held) => held !== null),
         started: meta.startedAt !== null,
+        startedAt: meta.startedAt,
         name: meta.variant.name,
         teams: meta.variant.teams.map((team) => team.id),
         chat: this.chat,
@@ -264,6 +271,7 @@ export class GameRoom {
     this.meta = null
     this.game = null
     this.clock = null
+    this.moveClocks = []
     this.announce()
   }
 
@@ -306,7 +314,9 @@ export class GameRoom {
     if ('error' in resolved) return this.reject(seat, resolved.error, game, refusedClock)
     const { move } = resolved
 
-    if (clock && clockIsOn(meta.clock)) clock = settleClock(clock, meta.clock, game.turn, now)
+    const timed = !!(clock && clockIsOn(meta.clock))
+    const elapsedMs = timed && clock!.running && clock!.lastMoveAt !== null ? Math.max(0, now - clock!.lastMoveAt) : 0
+    if (timed) clock = settleClock(clock!, meta.clock, game.turn, now)
 
     const origin = message.origin && vec(message.origin) ? message.origin : undefined
     const next = rollRandomPieces(
@@ -316,11 +326,15 @@ export class GameRoom {
     // A game that ends here stops the clock.
     if (next.winner && clock) clock = { ...clock, running: false, lastMoveAt: null }
 
+    const playedClock: MoveClockInfo = timed
+      ? { elapsedMs, remainingMs: clock?.times[game.turn] ?? 0, playedAt: new Date(now).toISOString() }
+      : { playedAt: new Date(now).toISOString() }
     this.game = next
     this.clock = clock
+    this.moveClocks = [...alignMoveClocks(this.moveClocks, game.moveHistory.length), playedClock]
     await this.save()
     await this.scheduleAlarm(meta, next, clock)
-    this.broadcast({ t: 'state', game: next, clockState: clock })
+    this.broadcast({ t: 'state', game: next, clockState: clock, moveClocks: this.moveClocks, startedAt: meta.startedAt })
     if (next.winner) await this.archive(meta, next)
   }
 
@@ -337,7 +351,7 @@ export class GameRoom {
     this.clock = clock
     await this.save()
     await this.scheduleAlarm(meta, next, clock)
-    this.broadcast({ t: 'state', game: next, clockState: clock })
+    this.broadcast({ t: 'state', game: next, clockState: clock, moveClocks: this.moveClocks, startedAt: meta.startedAt })
     await this.archive(meta, next)
   }
 
@@ -396,9 +410,10 @@ export class GameRoom {
       : null
     this.game = rebuilt
     this.clock = clock
+    this.moveClocks = alignMoveClocks(this.moveClocks, game.moveHistory.length).slice(0, undoPly(history))
     await this.save()
     await this.scheduleAlarm(meta, rebuilt, clock)
-    this.broadcast({ t: 'state', game: rebuilt, clockState: clock })
+    this.broadcast({ t: 'state', game: rebuilt, clockState: clock, moveClocks: this.moveClocks, startedAt: meta.startedAt })
   }
 
   /** The same room, the whole game from the start again. */
@@ -406,11 +421,11 @@ export class GameRoom {
     const loaded = await this.load()
     if (!loaded?.game?.winner) return
     const { meta } = loaded
+    meta.startedAt = Date.now()
     // A link made with random sides deals them again: half the time the
     // players trade seats for the new game, half the time they stay.
     if (meta.randomSide && Math.random() < 0.5) {
       meta.seats.reverse()
-      await this.ctx.storage.put('meta', meta)
       for (const ws of this.ctx.getWebSockets()) {
         const attachment = ws.deserializeAttachment() as Attachment | null
         if (attachment?.seat === null || attachment?.seat === undefined) continue
@@ -421,17 +436,18 @@ export class GameRoom {
     }
     if (meta.variant.rules?.includes('turning')) {
       meta.variant = { ...meta.variant, randomSeed: Math.floor(Math.random() * 2 ** 31) }
-      await this.ctx.storage.put('meta', meta)
     }
+    await this.ctx.storage.put('meta', meta)
     const fresh = createInitialState(meta.variant)
     const clock = clockIsOn(meta.clock)
       ? initialClockState(meta.clock, fresh.variant)
       : null
     this.game = fresh
     this.clock = clock
+    this.moveClocks = []
     await this.save()
     await this.scheduleAlarm(meta, fresh, clock)
-    this.broadcast({ t: 'state', game: fresh, clockState: clock })
+    this.broadcast({ t: 'state', game: fresh, clockState: clock, moveClocks: [], startedAt: meta.startedAt })
   }
 
   /** A line of chat, trimmed and capped, passed on to everybody. */
@@ -458,7 +474,7 @@ export class GameRoom {
     for (const ws of this.ctx.getWebSockets()) {
       const attachment = ws.deserializeAttachment() as Attachment | null
       if (attachment?.seat === seat) {
-        send(ws, { t: 'error', code, game: game ?? undefined, clockState: clockState ?? undefined })
+        send(ws, { t: 'error', code, game: game ?? undefined, clockState: clockState ?? undefined, moveClocks: alignMoveClocks(this.moveClocks, game?.moveHistory.length ?? 0) })
       }
     }
   }
@@ -487,7 +503,7 @@ export class GameRoom {
   /** One row: the board and the clock that goes with it. */
   private async save(): Promise<void> {
     if (!this.game) return
-    await this.ctx.storage.put('game', { game: this.game, clock: this.clock } satisfies StoredGame)
+    await this.ctx.storage.put('game', { game: this.game, clock: this.clock, moveClocks: this.moveClocks } satisfies StoredGame)
   }
 
   /**
@@ -534,7 +550,7 @@ export class GameRoom {
     this.clock = nextClock
     await this.save()
     await this.scheduleAlarm(meta, next, nextClock)
-    this.broadcast({ t: 'state', game: next, clockState: nextClock })
+    this.broadcast({ t: 'state', game: next, clockState: nextClock, moveClocks: alignMoveClocks(this.moveClocks, next.moveHistory.length), startedAt: meta.startedAt })
     await this.archive(meta, next)
   }
 
@@ -580,6 +596,10 @@ export class GameRoom {
 }
 
 /* ------------------------------------------------------------------ helpers */
+
+function alignMoveClocks(clocks: MoveClockInfo[] | undefined, length: number): MoveClockInfo[] {
+  return Array.from({ length }, (_, index) => clocks?.[index] ?? {})
+}
 
 function normalizeClock(value: unknown): ClockSettings {
   if (!value || typeof value !== 'object') return NO_CLOCK
