@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react"
 import { toast } from 'sonner'
-import { Bot, ChevronLeft, ChevronRight, ClipboardCopy, Download, FileText, Film, ImageIcon, Loader2, RotateCcw, Undo2, Trophy, FlipHorizontal2, Timer } from 'lucide-react'
+import { Bot, ChevronLeft, ChevronRight, Download, Film, ImageIcon, Loader2, RotateCcw, Undo2, Trophy, FlipHorizontal2, Timer } from 'lucide-react'
 import { GameBoard } from './GameBoard'
 import { AnalysisPanel } from './AnalysisPanel'
 import { LiveAnnouncer } from './LiveAnnouncer'
@@ -16,20 +16,15 @@ import { Separator } from './ui/separator'
 import { Alert, AlertDescription, AlertTitle } from './ui/alert'
 import { Label } from './ui/label'
 import { ResponsivePanel } from './ui/bottom-sheet'
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from './ui/dialog'
-import { Textarea } from './ui/textarea'
 import { ToggleGroup, ToggleGroupItem } from './ui/toggle-group'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs'
 import { useMediaQuery } from '@/lib/mediaQuery'
-import { copyText } from '@/lib/clipboard'
 import { useAppStore, selectViewerSeat } from '@/store/useAppStore'
 import { OnlineBar } from './OnlineBar'
 import { cn } from '@/lib/utils'
 import { LEVELS, type BotLevel } from '@/engine/ai/search'
 import { botLevelFor, isBotTeam, type BotSettings } from '@/engine/ai/botSettings'
 import { CLOCK_PRESETS, clockIsOn } from '@/lib/clock'
-import { toFen } from '@/lib/fen'
-import { toPgn } from '@/lib/pgn'
 import { downloadBlob, fileNameFor, positionName, renderBoardImage } from '@/lib/image'
 import { playSound } from '@/lib/sound'
 import { isPocketSquare, type GameState, type TeamConfig, type Variant } from '@/engine/types'
@@ -438,16 +433,10 @@ export function PlayView() {
   const opponentOpen = useAppStore((s) => s.opponentOpen)
   const setOpponentOpen = useAppStore((s) => s.setOpponentOpen)
   const undoStack = useAppStore((s) => s.undoStack)
-  const exportGcn = useAppStore((s) => s.exportGcn)
-  const exportGcnBinary = useAppStore((s) => s.exportGcnBinary)
-  const exportGcnJson = useAppStore((s) => s.exportGcnJson)
   const soundPack = useAppStore((s) => s.soundPack)
   const [exportOpen, setExportOpen] = useState(false)
-  const [pgnExport, setPgnExport] = useState<{ text: string; filename: string } | null>(null)
-  const [gcnExport, setGcnExport] = useState<{ text: string; binary: Uint8Array; json: string; filename: string } | null>(null)
   /** Fraction of the game video already rendered, while it records. */
   const [rendering, setRendering] = useState<number | null>(null)
-  const exportTriggerRef = useRef<HTMLButtonElement>(null)
 
   const prevWinner = useRef(game.winner)
 
@@ -475,121 +464,6 @@ export function PlayView() {
       <WinConfetti />
       <BotPlayer />
       <ClockTicker />
-      <Dialog open={pgnExport !== null} onOpenChange={(open) => !open && setPgnExport(null)}>
-        <DialogContent
-          className="sm:max-w-xl [&>[data-slot=dialog-close]]:-m-3.5 [&>[data-slot=dialog-close]]:p-3.5"
-          onCloseAutoFocus={(event) => {
-            event.preventDefault()
-            exportTriggerRef.current?.focus()
-          }}
-        >
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <FileText className="size-4" /> Export game as PGN
-            </DialogTitle>
-            <DialogDescription>
-              View the game notation, copy it, or download a .pgn file.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="min-w-0 space-y-3">
-            <Label htmlFor="export-pgn">Game PGN</Label>
-            <Textarea
-              id="export-pgn"
-              readOnly
-              value={pgnExport?.text ?? ''}
-              className="h-64 max-h-[34dvh] min-h-24 field-sizing-fixed font-mono text-xs"
-            />
-            <div className="flex flex-wrap gap-2">
-              <Button
-                className="min-h-11 w-full sm:w-auto"
-                onClick={async () => {
-                  if (!pgnExport) return
-                  await copyText(pgnExport.text, 'PGN')
-                }}
-              >
-                <ClipboardCopy /> Copy PGN
-              </Button>
-              <Button
-                variant="outline"
-                className="min-h-11 w-full sm:w-auto"
-                onClick={() => {
-                  if (!pgnExport) return
-                  downloadBlob(
-                    new Blob([pgnExport.text], { type: 'application/x-chess-pgn;charset=utf-8' }),
-                    pgnExport.filename,
-                  )
-                  toast.success('Game saved as PGN')
-                }}
-              >
-                <Download /> Download PGN
-              </Button>
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
-      <Dialog open={gcnExport !== null} onOpenChange={(open) => !open && setGcnExport(null)}>
-        <DialogContent
-          className="sm:max-w-xl [&>[data-slot=dialog-close]]:-m-3.5 [&>[data-slot=dialog-close]]:p-3.5"
-          onCloseAutoFocus={(event) => {
-            event.preventDefault()
-            exportTriggerRef.current?.focus()
-          }}
-        >
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <FileText className="size-4" /> Export game as GCN
-            </DialogTitle>
-            <DialogDescription>
-              Copy the transport string, download compact binary protobuf, or download editable ProtoJSON.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="min-w-0 space-y-3">
-            <Label htmlFor="export-gcn">Game GCN</Label>
-            <Textarea
-              id="export-gcn"
-              readOnly
-              value={gcnExport?.text ?? ''}
-              className="h-40 max-h-[30dvh] min-h-24 field-sizing-fixed font-mono text-xs"
-            />
-            <div className="flex flex-wrap gap-2">
-              <Button
-                className="min-h-11 w-full sm:w-auto"
-                onClick={async () => {
-                  if (!gcnExport) return
-                  await copyText(gcnExport.text, 'GCN')
-                }}
-              >
-                <ClipboardCopy /> Copy GCN
-              </Button>
-              <Button
-                variant="outline"
-                className="min-h-11 w-full sm:w-auto"
-                onClick={() => {
-                  if (!gcnExport) return
-                  downloadBlob(new Blob([gcnExport.binary as BlobPart], { type: 'application/x-protobuf' }), gcnExport.filename)
-                  toast.success('Game saved as GCN')
-                }}
-              >
-                <Download /> Download .gcn
-              </Button>
-              <Button
-                variant="outline"
-                className="min-h-11 w-full sm:w-auto"
-                onClick={() => {
-                  if (!gcnExport) return
-                  downloadBlob(
-                    new Blob([gcnExport.json], { type: 'application/json;charset=utf-8' }),
-                    gcnExport.filename.replace(/\.gcn$/, '.gcn.json'),
-                  )
-                  toast.success('Game saved as GCN JSON')
-                }}
-              >
-                <Download /> Download .gcn.json
-              </Button>
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
       <div className="flex min-w-0 flex-col items-center gap-2.5 lg:gap-4">
         <OnlineBar />
         {game.winner && (
@@ -823,16 +697,13 @@ export function PlayView() {
               open={exportOpen}
               onOpenChange={setExportOpen}
               trigger={
-                <Button ref={exportTriggerRef} variant="outline" size="sm" className={cn('order-6 md:order-none', ACTION_BUTTON_CLASS)}>
+                <Button variant="outline" size="sm" className={cn('order-6 md:order-none', ACTION_BUTTON_CLASS)}>
                 <Download /> Export
               </Button>
               }
               title="Export"
-              description="Save or copy this position and game."
+              description="Save this position as an image or the game as a video."
               popoverClassName="w-72"
-              onCloseAutoFocus={(event) => {
-                if (pgnExport) event.preventDefault()
-              }}
             >
               <div className="space-y-2">
                 <Button
@@ -853,36 +724,6 @@ export function PlayView() {
                   }}
                 >
                   <ImageIcon /> Save position as PNG
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="min-h-11 w-full justify-start lg:min-h-8"
-                  onClick={() => {
-                    setPgnExport({
-                      text: toPgn(game),
-                      filename: fileNameFor(positionName(game), 'pgn'),
-                    })
-                    setExportOpen(false)
-                  }}
-                >
-                  <FileText /> View game as PGN
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="min-h-11 w-full justify-start lg:min-h-8"
-                  onClick={() => {
-                    setGcnExport({
-                      text: exportGcn(),
-                      binary: exportGcnBinary(),
-                      json: exportGcnJson(),
-                      filename: fileNameFor(positionName(game), 'gcn'),
-                    })
-                    setExportOpen(false)
-                  }}
-                >
-                  <FileText /> Export game as GCN
                 </Button>
                 <Button
                   variant="ghost"
@@ -918,21 +759,6 @@ export function PlayView() {
                   {rendering !== null
                     ? `Rendering video… ${Math.round(rendering * 100)}%`
                     : 'Save game as video'}
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="min-h-11 w-full justify-start lg:min-h-8"
-                  onClick={async () => {
-                    const fen = toFen(game)
-                    if (!fen) {
-                      toast.error('This variant cannot be written as FEN.')
-                      return
-                    }
-                    await copyText(fen, 'FEN')
-                  }}
-                >
-                  <ClipboardCopy /> Copy position as FEN
                 </Button>
               </div>
           </ResponsivePanel>

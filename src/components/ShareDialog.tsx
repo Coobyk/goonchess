@@ -1,14 +1,12 @@
 import { useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
-import { ClipboardType, Copy, Download, FileJson, FileText, Link2, Loader2, Upload, Users } from 'lucide-react'
+import { Copy, Download, FileJson, FileText, Link2, Loader2, Upload, Users } from 'lucide-react'
 import { useAppStore } from '@/store/useAppStore'
 import { captchaMessage } from '@/lib/captcha'
 import { ApiError } from '@/lib/online'
 import { copyText } from '@/lib/clipboard'
 import { fileNameFor } from '@/lib/image'
-import { gameToHash, GCN_HASH_KEY, variantToHash } from '@/lib/encoding'
-import { fromFen, toFen } from '@/lib/fen'
-import { fromPgn, toPgn } from '@/lib/pgn'
+import { GCN_HASH_KEY, variantToHash } from '@/lib/encoding'
 import { decodeGcn, encodeGcn, fromGcn, type GcnMoveClockInput } from '@/lib/gcn'
 import type { GcnDocument } from '@/lib/gcn_pb'
 import { Button } from './ui/button'
@@ -26,23 +24,17 @@ export function ShareDialog({
   onOpenChange: (open: boolean) => void
 }) {
   const variant = useAppStore((s) => s.variant)
-  const game = useAppStore((s) => s.game)
   const exportVariant = useAppStore((s) => s.exportVariant)
   const exportGcn = useAppStore((s) => s.exportGcn)
   const exportGcnBinary = useAppStore((s) => s.exportGcnBinary)
   const exportGcnJson = useAppStore((s) => s.exportGcnJson)
   const importVariant = useAppStore((s) => s.importVariant)
-  const loadVariantIntoMaker = useAppStore((s) => s.loadVariantIntoMaker)
   const startOnlineGame = useAppStore((s) => s.startOnlineGame)
   const loadPosition = useAppStore((s) => s.loadPosition)
   const setView = useAppStore((s) => s.setView)
   const [importText, setImportText] = useState('')
-  const [fenText, setFenText] = useState('')
-  const [pgnText, setPgnText] = useState('')
   const [gcnText, setGcnText] = useState('')
   const [error, setError] = useState<string | null>(null)
-  const [fenError, setFenError] = useState<string | null>(null)
-  const [pgnError, setPgnError] = useState<string | null>(null)
   const [gcnError, setGcnError] = useState<string | null>(null)
   const gcnFileRef = useRef<HTMLInputElement>(null)
   const [creating, setCreating] = useState(false)
@@ -158,29 +150,23 @@ export function ShareDialog({
         </DialogHeader>
 
         <Tabs defaultValue="link">
-          <TabsList className="grid h-auto w-full grid-cols-3 gap-1 p-1 sm:inline-flex sm:h-10 sm:w-full">
-            <TabsTrigger value="online" className="min-h-10 px-2 text-xs sm:text-sm">
+          <TabsList className="grid h-auto w-full grid-cols-6 gap-1 p-1 sm:inline-flex sm:h-10 sm:w-full">
+            <TabsTrigger value="online" className="col-span-2 min-h-10 px-2 text-xs sm:text-sm">
               <Users />
               <span className="sm:hidden">Online</span>
               <span className="hidden sm:inline">Play online</span>
             </TabsTrigger>
-            <TabsTrigger value="link" className="min-h-10 px-2 text-xs sm:text-sm">
+            <TabsTrigger value="link" className="col-span-2 min-h-10 px-2 text-xs sm:text-sm">
               <Link2 /> Link
             </TabsTrigger>
-            <TabsTrigger value="json" className="min-h-10 px-2 text-xs sm:text-sm">
+            <TabsTrigger value="gcn" className="col-span-2 min-h-10 px-2 text-xs sm:text-sm">
+              <FileText /> GCN
+            </TabsTrigger>
+            <TabsTrigger value="json" className="col-span-3 min-h-10 px-2 text-xs sm:text-sm">
               <FileJson /> JSON
             </TabsTrigger>
-            <TabsTrigger value="import" className="min-h-10 px-2 text-xs sm:text-sm">
+            <TabsTrigger value="import" className="col-span-3 min-h-10 px-2 text-xs sm:text-sm">
               <Upload /> Import
-            </TabsTrigger>
-            <TabsTrigger value="fen" className="min-h-10 px-2 text-xs sm:text-sm">
-              <ClipboardType /> FEN
-            </TabsTrigger>
-            <TabsTrigger value="pgn" className="min-h-10 px-2 text-xs sm:text-sm">
-              <FileText /> PGN
-            </TabsTrigger>
-            <TabsTrigger value="gcn" className="min-h-10 px-2 text-xs sm:text-sm">
-              <FileText /> GCN
             </TabsTrigger>
           </TabsList>
 
@@ -291,58 +277,6 @@ export function ShareDialog({
               <Upload /> Import variant
             </Button>
           </TabsContent>
-          <TabsContent value="fen" className="space-y-3 pt-3">
-            <Label htmlFor="fen-input">Paste a FEN</Label>
-            <Textarea
-              id="fen-input"
-              value={fenText}
-              onChange={(e) => {
-                setFenText(e.target.value)
-                setFenError(null)
-              }}
-              placeholder="rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
-              autoCapitalize="none"
-              autoCorrect="off"
-              spellCheck={false}
-              className="h-24 max-h-[30dvh] font-mono"
-            />
-            {fenError && <p className="text-sm text-destructive">{fenError}</p>}
-            <div className="flex flex-wrap gap-2">
-              <Button
-                className="w-full sm:w-auto min-h-11"
-                onClick={() => {
-                  const result = fromFen(fenText)
-                  if (!result) {
-                    setFenError('That does not look like a FEN.')
-                    return
-                  }
-                  loadVariantIntoMaker(result.variant)
-                  toast.success('Position imported')
-                  setFenText('')
-                  onOpenChange(false)
-                }}
-              >
-                <Upload /> Import position
-              </Button>
-              <Button
-                variant="outline"
-                onClick={() => {
-                  const fen = toFen(game)
-                  if (!fen) {
-                    setFenError('This variant cannot be written as FEN.')
-                    return
-                  }
-                  setFenText(fen)
-                }}
-              >
-                Use the current position
-              </Button>
-            </div>
-            <p className="text-muted-foreground text-xs">
-              A FEN describes a standard chess position. It is imported as a classic variant that you
-              can then edit in the Maker.
-            </p>
-          </TabsContent>
           <TabsContent value="gcn" className="space-y-3 pt-3">
             <Label htmlFor="gcn-input">Paste a GCN transport string or ProtoJSON</Label>
             <Textarea
@@ -414,71 +348,6 @@ export function ShareDialog({
             <p className="text-muted-foreground text-xs">
               GCN carries the exact variant, moves, forks, dice rolls, orientations, clocks, and replay
               checks. Use the binary file for compact storage or ProtoJSON when you want to edit it.
-            </p>
-          </TabsContent>
-          <TabsContent value="pgn" className="space-y-3 pt-3">
-            <Label htmlFor="pgn-input">Paste a PGN</Label>
-            <Textarea
-              id="pgn-input"
-              value={pgnText}
-              onChange={(e) => {
-                setPgnText(e.target.value)
-                setPgnError(null)
-              }}
-              placeholder={'[Event "Casual game"]\n\n1. e4 e5 2. Nf3 Nc6 3. Bb5'}
-              autoCapitalize="none"
-              autoCorrect="off"
-              spellCheck={false}
-              className="h-32 max-h-[30dvh] font-mono"
-            />
-            {pgnError && <p className="text-sm text-destructive">{pgnError}</p>}
-            <div className="flex flex-wrap gap-2">
-              <Button
-                className="w-full sm:w-auto min-h-11"
-                onClick={() => {
-                  // The game is replayed on this variant when it can be, and
-                  // on classic chess when it cannot.
-                  const result = fromPgn(pgnText, variant) ?? fromPgn(pgnText)
-                  if (!result) {
-                    setPgnError('Those moves cannot be played out as written.')
-                    return
-                  }
-                  // The states the sheet passed through become the game's
-                  // history, so the move list and graph can be stepped through.
-                  loadPosition(result.game, result.states)
-                  // And the game goes into the URL, so a reload plays it again.
-                  try {
-                    history.replaceState(
-                      null,
-                      '',
-                      window.location.pathname + window.location.search + gameToHash(result.game),
-                    )
-                  } catch {
-                    /* history is unavailable in some embedded contexts */
-                  }
-                  setView('play')
-                  toast.success('Game imported')
-                  setPgnText('')
-                  setPgnError(null)
-                  onOpenChange(false)
-                }}
-              >
-                <Upload /> Import game
-              </Button>
-              <Button
-                variant="outline"
-                onClick={() => {
-                  setPgnText(toPgn(game))
-                  setPgnError(null)
-                }}
-              >
-                Use the current game
-              </Button>
-            </div>
-            <p className="text-muted-foreground text-xs">
-              A PGN is a whole game written as a score sheet. It is replayed move by move — on this
-              variant when the moves fit it, on classic chess otherwise — and lands on the board
-              ready to step through.
             </p>
           </TabsContent>
         </Tabs>
