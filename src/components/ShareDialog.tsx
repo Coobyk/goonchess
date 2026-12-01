@@ -310,7 +310,7 @@ export function ShareDialog({
                   </Button>
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  Videos render in real time and are saved as MP4 where the browser can record it, WebM otherwise.
+                  Videos are saved as MP4 when the browser supports it, WebM otherwise.
                 </p>
               </>
             ) : (
