@@ -25,6 +25,7 @@ export function ShareDialog({
   onOpenChange: (open: boolean) => void
 }) {
   const variant = useAppStore((s) => s.variant)
+  const view = useAppStore((s) => s.view)
   const exportVariant = useAppStore((s) => s.exportVariant)
   const exportGcn = useAppStore((s) => s.exportGcn)
   const exportGcnBinary = useAppStore((s) => s.exportGcnBinary)
@@ -46,6 +47,7 @@ export function ShareDialog({
   /** Which side the link's creator plays, as a seat index or 'random'. */
   const [seatChoice, setSeatChoice] = useState('random')
   const twoTeams = variant.teams.length === 2
+  const inPlay = view === 'play'
 
   const json = exportVariant()
   const url = useMemo(
@@ -286,28 +288,36 @@ export function ShareDialog({
           </TabsContent>
 
           <TabsContent value="export" className="space-y-3 pt-3">
-            <p className="text-sm text-muted-foreground">
-              Save the board as it is now, or render the whole game with motion and sound.
-            </p>
-            <div className="flex flex-wrap gap-2">
-              <Button className="w-full sm:w-auto min-h-11" onClick={() => void savePosition()}>
-                <ImageIcon /> Save position as PNG
-              </Button>
-              <Button
-                variant="outline"
-                className="w-full sm:w-auto min-h-11"
-                onClick={() => void saveVideo()}
-                disabled={rendering !== null}
-              >
-                {rendering !== null ? <Loader2 className="animate-spin" /> : <Film />}
-                {rendering !== null
-                  ? `Rendering video… ${Math.round(rendering * 100)}%`
-                  : 'Save game as video'}
-              </Button>
-            </div>
-            <p className="text-xs text-muted-foreground">
-              Videos render in real time and are saved as MP4 where the browser can record it, WebM otherwise.
-            </p>
+            {inPlay ? (
+              <>
+                <p className="text-sm text-muted-foreground">
+                  Save the board as it is now, or render the whole game with motion and sound.
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <Button className="w-full sm:w-auto min-h-11" onClick={() => void savePosition()}>
+                    <ImageIcon /> Save position as PNG
+                  </Button>
+                  <Button
+                    variant="outline"
+                    className="w-full sm:w-auto min-h-11"
+                    onClick={() => void saveVideo()}
+                    disabled={rendering !== null}
+                  >
+                    {rendering !== null ? <Loader2 className="animate-spin" /> : <Film />}
+                    {rendering !== null
+                      ? `Rendering video… ${Math.round(rendering * 100)}%`
+                      : 'Save game as video'}
+                  </Button>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Videos render in real time and are saved as MP4 where the browser can record it, WebM otherwise.
+                </p>
+              </>
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                Open the Play view to export the current position or game.
+              </p>
+            )}
           </TabsContent>
 
           <TabsContent value="json" className="space-y-3 pt-3">
