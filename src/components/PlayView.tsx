@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react"
 import { toast } from 'sonner'
-import { Bot, ChevronLeft, ChevronRight, Download, Film, ImageIcon, Loader2, RotateCcw, Undo2, Trophy, FlipHorizontal2, Timer } from 'lucide-react'
+import { Bot, ChevronLeft, ChevronRight, Loader2, RotateCcw, Undo2, Trophy, FlipHorizontal2, Timer } from 'lucide-react'
 import { GameBoard } from './GameBoard'
 import { AnalysisPanel } from './AnalysisPanel'
 import { LiveAnnouncer } from './LiveAnnouncer'
@@ -25,7 +25,6 @@ import { cn } from '@/lib/utils'
 import { LEVELS, type BotLevel } from '@/engine/ai/search'
 import { botLevelFor, isBotTeam, type BotSettings } from '@/engine/ai/botSettings'
 import { CLOCK_PRESETS, clockIsOn } from '@/lib/clock'
-import { downloadBlob, fileNameFor, positionName, renderBoardImage } from '@/lib/image'
 import { playSound } from '@/lib/sound'
 import { isPocketSquare, type GameState, type TeamConfig, type Variant } from '@/engine/types'
 
@@ -434,11 +433,6 @@ export function PlayView() {
   const botThinking = useAppStore((s) => s.botThinking)
   const opponentOpen = useAppStore((s) => s.opponentOpen)
   const setOpponentOpen = useAppStore((s) => s.setOpponentOpen)
-  const undoStack = useAppStore((s) => s.undoStack)
-  const soundPack = useAppStore((s) => s.soundPack)
-  const [exportOpen, setExportOpen] = useState(false)
-  /** Fraction of the game video already rendered, while it records. */
-  const [rendering, setRendering] = useState<number | null>(null)
 
   const prevWinner = useRef(game.winner)
 
@@ -701,76 +695,6 @@ export function PlayView() {
               </div>
           </ResponsivePanel>
           )}
-
-          <ResponsivePanel
-              open={exportOpen}
-              onOpenChange={setExportOpen}
-              trigger={
-                <Button variant="outline" size="sm" className={cn('order-6 md:order-none', ACTION_BUTTON_CLASS)}>
-                <Download /> Export
-              </Button>
-              }
-              title="Export"
-              description="Save this position as an image or the game as a video."
-              popoverClassName="w-72"
-            >
-              <div className="space-y-2">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="min-h-11 w-full justify-start lg:min-h-8"
-                  onClick={async () => {
-                    const blob = await renderBoardImage(game, {
-                      labels: true,
-                      highlightLastMove: true,
-                    })
-                    if (!blob) {
-                      toast.error('The board could not be drawn.')
-                      return
-                    }
-                    downloadBlob(blob, fileNameFor(positionName(game), 'png'))
-                    toast.success('Position saved as an image')
-                  }}
-                >
-                  <ImageIcon /> Save position as PNG
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="min-h-11 w-full justify-start lg:min-h-8"
-                  disabled={rendering !== null}
-                  onClick={async () => {
-                    const states = undoStack.length ? undoStack : [game]
-                    if (states.length < 2) {
-                      toast.error('Play some moves first — there is nothing to film yet.')
-                      return
-                    }
-                    setRendering(0)
-                    try {
-                      const { exportGameVideo } = await import('@/lib/videoExport')
-                      const blob = await exportGameVideo(states, {
-                        packId: soundPack,
-                        onProgress: setRendering,
-                      })
-                      const ext = blob.type === 'video/mp4' ? 'mp4' : 'webm'
-                      downloadBlob(blob, fileNameFor(positionName(game), ext))
-                      toast.success('Video saved')
-                    } catch (cause) {
-                      toast.error(
-                        cause instanceof Error ? cause.message : 'Video export failed',
-                      )
-                    } finally {
-                      setRendering(null)
-                    }
-                  }}
-                >
-                  {rendering !== null ? <Loader2 className="animate-spin" /> : <Film />}
-                  {rendering !== null
-                    ? `Rendering video… ${Math.round(rendering * 100)}%`
-                    : 'Save game as video'}
-                </Button>
-              </div>
-          </ResponsivePanel>
 
           {!online && (
           <ResponsivePanel

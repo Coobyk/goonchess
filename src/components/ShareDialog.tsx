@@ -1,12 +1,12 @@
 import { useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
-import { Copy, Download, FileJson, FileText, Link2, Loader2, Upload, Users } from 'lucide-react'
+import { Copy, Download, FileJson, FileText, Film, ImageIcon, Link2, Loader2, Share2, Upload, Users } from 'lucide-react'
 import { useAppStore } from '@/store/useAppStore'
 import { captchaMessage, proveWork } from '@/lib/captcha'
 import { createShare } from '@/lib/shares'
 import { ApiError } from '@/lib/online'
 import { copyText } from '@/lib/clipboard'
-import { fileNameFor } from '@/lib/image'
+import { downloadBlob, fileNameFor, positionName, renderBoardImage } from '@/lib/image'
 import { GCN_HASH_KEY, variantToHash } from '@/lib/encoding'
 import { decodeGcn, encodeGcn, fromGcn, type GcnMoveClockInput } from '@/lib/gcn'
 import type { GcnDocument } from '@/lib/gcn_pb'
@@ -25,6 +25,9 @@ export function ShareDialog({
   onOpenChange: (open: boolean) => void
 }) {
   const variant = useAppStore((s) => s.variant)
+  const game = useAppStore((s) => s.game)
+  const undoStack = useAppStore((s) => s.undoStack)
+  const soundPack = useAppStore((s) => s.soundPack)
   const exportVariant = useAppStore((s) => s.exportVariant)
   const exportGcn = useAppStore((s) => s.exportGcn)
   const exportGcnBinary = useAppStore((s) => s.exportGcnBinary)
@@ -41,6 +44,8 @@ export function ShareDialog({
   const [creating, setCreating] = useState(false)
   const [sharingGcn, setSharingGcn] = useState(false)
   const [playError, setPlayError] = useState<string | null>(null)
+  /** Fraction of the game video already rendered, while it records. */
+  const [rendering, setRendering] = useState<number | null>(null)
   /** Which side the link's creator plays, as a seat index or 'random'. */
   const [seatChoice, setSeatChoice] = useState('random')
   const twoTeams = variant.teams.length === 2
@@ -117,6 +122,42 @@ export function ShareDialog({
     URL.revokeObjectURL(href)
   }
 
+  const savePosition = async () => {
+    const blob = await renderBoardImage(game, {
+      labels: true,
+      highlightLastMove: true,
+    })
+    if (!blob) {
+      toast.error('The board could not be drawn.')
+      return
+    }
+    downloadBlob(blob, fileNameFor(positionName(game), 'png'))
+    toast.success('Position saved as an image')
+  }
+
+  const saveVideo = async () => {
+    const states = undoStack.length ? undoStack : [game]
+    if (states.length < 2) {
+      toast.error('Play some moves first — there is nothing to film yet.')
+      return
+    }
+    setRendering(0)
+    try {
+      const { exportGameVideo } = await import('@/lib/videoExport')
+      const blob = await exportGameVideo(states, {
+        packId: soundPack,
+        onProgress: setRendering,
+      })
+      const ext = blob.type === 'video/mp4' ? 'mp4' : 'webm'
+      downloadBlob(blob, fileNameFor(positionName(game), ext))
+      toast.success('Video saved')
+    } catch (cause) {
+      toast.error(cause instanceof Error ? cause.message : 'Video export failed')
+    } finally {
+      setRendering(null)
+    }
+  }
+
   const createGame = async () => {
     setPlayError(null)
     setCreating(true)
@@ -162,7 +203,7 @@ export function ShareDialog({
       <DialogContent className="sm:max-w-xl">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <FileJson className="size-4" /> Share &amp; import
+            <Share2 className="size-4" /> Share &amp; import
           </DialogTitle>
         </DialogHeader>
 
@@ -179,10 +220,13 @@ export function ShareDialog({
             <TabsTrigger value="gcn" className="col-span-2 min-h-10 px-2 text-xs sm:text-sm">
               <FileText /> GCN
             </TabsTrigger>
-            <TabsTrigger value="json" className="col-span-3 min-h-10 px-2 text-xs sm:text-sm">
+            <TabsTrigger value="export" className="col-span-2 min-h-10 px-2 text-xs sm:text-sm">
+              <Download /> Export
+            </TabsTrigger>
+            <TabsTrigger value="json" className="col-span-2 min-h-10 px-2 text-xs sm:text-sm">
               <FileJson /> JSON
             </TabsTrigger>
-            <TabsTrigger value="import" className="col-span-3 min-h-10 px-2 text-xs sm:text-sm">
+            <TabsTrigger value="import" className="col-span-2 min-h-10 px-2 text-xs sm:text-sm">
               <Upload /> Import
             </TabsTrigger>
           </TabsList>
@@ -239,6 +283,31 @@ export function ShareDialog({
             <p className="text-xs text-muted-foreground">
               Anyone opening the link gets this exact variant. The whole thing is packed and
               deflated into <span className="font-mono">{url.length}</span> characters.
+            </p>
+          </TabsContent>
+
+          <TabsContent value="export" className="space-y-3 pt-3">
+            <p className="text-sm text-muted-foreground">
+              Save the board as it is now, or render the whole game with motion and sound.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <Button className="w-full sm:w-auto min-h-11" onClick={() => void savePosition()}>
+                <ImageIcon /> Save position as PNG
+              </Button>
+              <Button
+                variant="outline"
+                className="w-full sm:w-auto min-h-11"
+                onClick={() => void saveVideo()}
+                disabled={rendering !== null}
+              >
+                {rendering !== null ? <Loader2 className="animate-spin" /> : <Film />}
+                {rendering !== null
+                  ? `Rendering video… ${Math.round(rendering * 100)}%`
+                  : 'Save game as video'}
+              </Button>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Videos render in real time and are saved as MP4 where the browser can record it, WebM otherwise.
             </p>
           </TabsContent>
 

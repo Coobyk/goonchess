@@ -4,7 +4,7 @@ import {
   BookOpen,
   ChevronDown,
   ChevronRight,
-  FileJson,
+  Share2,
   Library,
   Plus,
   Swords,
@@ -387,7 +387,7 @@ export function AppHeader({
               aria-label="Share and import"
               onClick={onOpenShare}
             >
-              <FileJson />
+              <Share2 />
               <span className="hidden md:inline">Share</span>
             </Button>
           </div>
@@ -399,7 +399,7 @@ export function AppHeader({
             aria-label="Share and import"
             onClick={onOpenShare}
           >
-            <FileJson />
+            <Share2 />
           </Button>
           <SoundPanel />
           <span className="inline-flex [&>button]:size-10 sm:[&>button]:size-11 lg:[&>button]:size-9">
