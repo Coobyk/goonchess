@@ -25,9 +25,6 @@ export function ShareDialog({
   onOpenChange: (open: boolean) => void
 }) {
   const variant = useAppStore((s) => s.variant)
-  const game = useAppStore((s) => s.game)
-  const undoStack = useAppStore((s) => s.undoStack)
-  const soundPack = useAppStore((s) => s.soundPack)
   const exportVariant = useAppStore((s) => s.exportVariant)
   const exportGcn = useAppStore((s) => s.exportGcn)
   const exportGcnBinary = useAppStore((s) => s.exportGcnBinary)
@@ -123,6 +120,7 @@ export function ShareDialog({
   }
 
   const savePosition = async () => {
+    const { game } = useAppStore.getState()
     const blob = await renderBoardImage(game, {
       labels: true,
       highlightLastMove: true,
@@ -136,6 +134,7 @@ export function ShareDialog({
   }
 
   const saveVideo = async () => {
+    const { game, undoStack, soundPack } = useAppStore.getState()
     const states = undoStack.length ? undoStack : [game]
     if (states.length < 2) {
       toast.error('Play some moves first — there is nothing to film yet.')
