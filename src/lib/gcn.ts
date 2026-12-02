@@ -1,4 +1,5 @@
 import { create, fromBinary, fromJsonString, toBinary, toJsonString } from '@bufbuild/protobuf'
+import { gunzipSync, gzipSync } from 'fflate'
 import {
   applyMove,
   createInitialState,
@@ -785,8 +786,31 @@ export function buildGcnDocument(game: GameState, options: GcnExportOptions = {}
   })
 }
 
+/**
+ * Binary form: gzip-compressed protobuf. The gzip magic bytes make the payload
+ * self-identifying — a valid protobuf stream can never begin with 0x1f, because
+ * as a single-byte tag it would mean field 3 with wire type 7, which does not
+ * exist — so readers can tell compressed and legacy uncompressed bytes apart
+ * without a wrapper.
+ */
+const GZIP_MAGIC_0 = 0x1f
+const GZIP_MAGIC_1 = 0x8b
+
+export function isGzipCompressed(bytes: Uint8Array): boolean {
+  return bytes.length >= 2 && bytes[0] === GZIP_MAGIC_0 && bytes[1] === GZIP_MAGIC_1
+}
+
+function decompressGcnBytes(bytes: Uint8Array): Uint8Array | { error: string } {
+  if (!isGzipCompressed(bytes)) return bytes
+  try {
+    return gunzipSync(bytes)
+  } catch {
+    return { error: 'malformed gzip GCN payload' }
+  }
+}
+
 export function encodeGcnBinary(doc: GcnDocument): Uint8Array {
-  return toBinary(GcnDocumentSchema, doc)
+  return gzipSync(toBinary(GcnDocumentSchema, doc), { level: 9 })
 }
 
 export function encodeGcn(doc: GcnDocument): string {
@@ -816,7 +840,9 @@ function decodeError(error: string): GcnDecodeResult {
 export function decodeGcn(input: string | Uint8Array): GcnDecodeResult {
   try {
     if (input instanceof Uint8Array) {
-      const document = fromBinary(GcnDocumentSchema, input)
+      const bytes = decompressGcnBytes(input)
+      if (!(bytes instanceof Uint8Array)) return decodeError(bytes.error)
+      const document = fromBinary(GcnDocumentSchema, bytes)
       if (document.version !== GCN_VERSION) return decodeError(`unsupported GCN version ${document.version}`)
       return { ok: true, document, format: 'binary' }
     }
@@ -829,7 +855,9 @@ export function decodeGcn(input: string | Uint8Array): GcnDecodeResult {
         return decodeError('invalid base64url GCN payload')
       }
       try {
-        const document = fromBinary(GcnDocumentSchema, fromBase64Url(payload))
+        const bytes = decompressGcnBytes(fromBase64Url(payload))
+        if (!(bytes instanceof Uint8Array)) return decodeError(bytes.error)
+        const document = fromBinary(GcnDocumentSchema, bytes)
         if (document.version !== GCN_VERSION) return decodeError(`unsupported GCN version ${document.version}`)
         return { ok: true, document, format: 'transport' }
       } catch {

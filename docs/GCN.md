@@ -17,11 +17,17 @@ schema; the `.proto` file is authoritative for field names, numbers, and types.
 
 A GCN document has three interoperable forms:
 
-1. **Binary file form (`.gcn`)**: the raw Protocol Buffers wire encoding of
-   `GcnDocument`, with no wrapper or compression.
-2. **Transport form**: `gcn0.` followed by base64url of those protobuf bytes.
-   Base64url uses the URL-safe alphabet and omits padding. Version 0 adds no
-   compression layer.
+1. **Binary file form (`.gcn`)**: the Protocol Buffers wire encoding of
+   `GcnDocument`, compressed with gzip. There is no other wrapper.
+2. **Transport form**: `gcn0.` followed by base64url of the same gzipped
+   protobuf bytes. Base64url uses the URL-safe alphabet and omits padding.
+
+Both forms are self-identifying: gzip payloads begin with the magic bytes
+`1f 8b`, and a valid protobuf stream can never begin with `1f` (as a
+single-byte tag it would mean field 3 with wire type 7, which does not exist).
+Readers must decompress gzip payloads before parsing and must also accept
+legacy uncompressed bytes, so files and links written before compression was
+introduced still load. Writers must always compress.
 3. **Editable text form (`.gcn.json`)**: standard ProtoJSON derived from the
    same schema. ProtoJSON may omit fields whose value is the proto3 zero value;
    in particular, an omitted top-level `version` decodes as `0`.
@@ -36,7 +42,7 @@ gcn0.CgASGgoFY2xhc3...
 
 A reader must reject an unknown transport prefix (for example `gcn1.`), a
 payload whose decoded `version` is not `0`, malformed base64url, malformed
-protobuf, and malformed ProtoJSON. Unknown protobuf fields or ProtoJSON fields
+gzip, malformed protobuf, and malformed ProtoJSON. Unknown protobuf fields or ProtoJSON fields
 must never affect replay; strict readers may reject unknown ProtoJSON fields.
 
 ## Data classes
@@ -296,6 +302,5 @@ replay rather than trusting UI state; use binary `.gcn` for compact storage and
 
 Version 0 is experimental and may change without migration support. Once the
 schema and replay semantics are frozen, version 1 will be the first stable GCN
-version. Future versions may add compressed transport, richer analysis graphs,
-ratings and accounts, or new game mechanics, but must keep version negotiation
-explicit.
+version. Future versions may add richer analysis graphs, ratings and
+accounts, or new game mechanics, but must keep version negotiation explicit.

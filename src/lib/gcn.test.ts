@@ -12,12 +12,14 @@ import {
   fromGcn,
   gameDescendsFrom,
   GCN_PREFIX,
+  isGzipCompressed,
   toGcn,
   type GcnImportOptions,
   type GcnImportResult,
 } from './gcn'
-import { create } from '@bufbuild/protobuf'
-import { EffectSchema, EndingSchema, ForkSchema, TeamHandSchema } from './gcn_pb'
+import { create, toBinary } from '@bufbuild/protobuf'
+import { toBase64Url } from './base64'
+import { EffectSchema, EndingSchema, ForkSchema, GcnDocumentSchema, TeamHandSchema } from './gcn_pb'
 
 function play(
   game: GameState,
@@ -118,6 +120,39 @@ describe('GCN codec and replay', () => {
       expect(imported.game.status).toBe('checkmate')
       expect(imported.states).toHaveLength(game.moveHistory.length + 1)
     }
+  })
+
+  it('compresses the binary and transport forms with gzip', () => {
+    const document = buildGcnDocument(foolsMate())
+    const binary = encodeGcnBinary(document)
+    const raw = toBinary(GcnDocumentSchema, document)
+
+    expect(isGzipCompressed(binary)).toBe(true)
+    expect(binary.length).toBeLessThan(raw.length)
+
+    const transport = encodeGcn(document)
+    const legacyTransport = `${GCN_PREFIX}${toBase64Url(raw)}`
+    expect(transport.length).toBeLessThan(legacyTransport.length)
+  })
+
+  it('still decodes legacy uncompressed binary and transport forms', () => {
+    const game = foolsMate()
+    const document = buildGcnDocument(game)
+    const raw = toBinary(GcnDocumentSchema, document)
+
+    expect(isGzipCompressed(raw)).toBe(false)
+    expect(decodeGcn(raw)).toMatchObject({ ok: true, format: 'binary' })
+    expect(decodeGcn(`${GCN_PREFIX}${toBase64Url(raw)}`)).toMatchObject({ ok: true, format: 'transport' })
+
+    for (const input of [raw, `${GCN_PREFIX}${toBase64Url(raw)}`]) {
+      expectSameGame(game, mustImport(input).game)
+    }
+  })
+
+  it('rejects corrupt gzip payloads with a clear error', () => {
+    const corrupt = new Uint8Array([0x1f, 0x8b, 8, 0, 1, 2, 3])
+    expect(decodeGcn(corrupt)).toEqual({ ok: false, error: 'malformed gzip GCN payload' })
+    expect(decodeGcn(`${GCN_PREFIX}${toBase64Url(corrupt)}`)).toEqual({ ok: false, error: 'malformed gzip GCN payload' })
   })
 
   it('round-trips Turn Chess with exact orientations, seeds, and position keys', () => {

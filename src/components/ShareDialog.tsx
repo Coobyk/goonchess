@@ -358,7 +358,7 @@ export function ShareDialog({
               <Button variant="outline" onClick={() => copy(gcnText.trim() || exportGcn(), 'GCN')}>
                 <Copy /> Copy GCN
               </Button>
-              <Button variant="outline" onClick={() => downloadGcn(exportGcnBinary() as BlobPart, 'gcn', 'application/x-protobuf')}>
+              <Button variant="outline" onClick={() => downloadGcn(exportGcnBinary() as BlobPart, 'gcn', 'application/gzip')}>
                 <Download /> Download .gcn
               </Button>
               <Button variant="outline" onClick={() => downloadGcn(exportGcnJson(), 'gcn.json', 'application/json;charset=utf-8')}>
