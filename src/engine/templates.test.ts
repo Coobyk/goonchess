@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createInitialState, legalMovesForTeam } from './rules'
+import { controlledTeamId, createInitialState, legalMovesForTeam } from './rules'
 import { TEMPLATES } from './templates'
 
 describe('built-in templates', () => {
@@ -15,6 +15,6 @@ describe('built-in templates', () => {
       expect(game.board[placed.y][placed.x], `${variant.id}: (${placed.x},${placed.y}) occupied`).not.toBeNull()
     }
     // The side to move has somewhere to go.
-    expect(legalMovesForTeam(game, game.turn).length, `${variant.id}: opening moves`).toBeGreaterThan(0)
+    expect(legalMovesForTeam(game, controlledTeamId(game.variant, game.turn)).length, `${variant.id}: opening moves`).toBeGreaterThan(0)
   })
 })

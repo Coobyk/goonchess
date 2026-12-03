@@ -1,6 +1,6 @@
 import { searchBestMove, type BotLevel } from './search'
 import { findPuzzle } from './puzzles'
-import { applyMove, legalOptionsForTeam } from '../rules'
+import { applyMove, controlledTeamId, legalOptionsForTeam } from '../rules'
 import { countPosition, moveKey, positionKey } from '../repetition'
 import type { GameState, Move, Variant } from '../types'
 
@@ -58,7 +58,7 @@ export interface BotReply {
 }
 
 function repetitionExclusions(state: GameState, team: string): string[] {
-  return legalOptionsForTeam(state, team, { search: true })
+  return legalOptionsForTeam(state, controlledTeamId(state.variant, team), { search: true })
     .filter((option) => countPosition(option.next, positionKey(option.next)) > 0)
     .map((option) => moveKey(option.move))
 }

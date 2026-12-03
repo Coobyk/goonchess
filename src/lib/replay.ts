@@ -1,5 +1,6 @@
 import {
   applyMove,
+  controlledTeamId,
   createInitialState,
   dropOptions,
   getLegalMoves,
@@ -91,8 +92,14 @@ export function resolveMove(
   const position = roll ? { ...game, roll } : game
   // A drop comes out of the pocket, so there is no piece under `from` to
   // ask — the legal drops are worked out instead.
+  const controlled = controlledTeamId(game.variant, game.turn)
+  if (!request.drop) {
+    const inst = pieceId ? game.pieces[pieceId] : undefined
+    const pass = from.x === -2 && from.y === -2
+    if (!pass && (!inst || inst.team !== controlled)) return { error: 'illegal_move' }
+  }
   const legal = request.drop
-    ? dropOptions(position, game.turn).map((option) => option.move)
+    ? dropOptions(position, controlled).map((option) => option.move)
     : getLegalMoves(position, from.x, from.y)
   const move = legal.find((candidate) => intentMatches(candidate, { to, finalTo, drop: request.drop }))
   if (!move) return { error: 'illegal_move' }

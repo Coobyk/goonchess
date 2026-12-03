@@ -1,4 +1,4 @@
-import { applyMove, hasAnyLegalMove, isInCheck, legalMovesForTeam, royalOnCentre, royalOnFarRank, staggerPass, teamHasPieces, teamHasRoyal } from '../rules'
+import { applyMove, controlledTeamId, hasAnyLegalMove, isInCheck, legalMovesForTeam, royalOnCentre, royalOnFarRank, staggerPass, teamHasPieces, teamHasRoyal } from '../rules'
 import { evaluate } from './evaluate'
 import { bookMove } from './book'
 import { enPassantSensitive, hashPosition, TABLE_SIZE, type Fingerprint } from './hash'
@@ -294,7 +294,7 @@ function allLegalMoves(state: GameState): Move[] {
   const out: Move[] = []
   const dicePieces = variantHasDice(state.variant)
     ? Object.values(state.pieces).filter(
-        (p) => p.team === state.turn && state.pieceTypes[p.typeId]?.flags.dice,
+        (p) => p.team === controlledTeamId(state.variant, state.turn) && state.pieceTypes[p.typeId]?.flags.dice,
       )
     : []
   // A piece that rolls a die is tried with every roll.
@@ -309,7 +309,7 @@ function allLegalMoves(state: GameState): Move[] {
 
   const seen = new Set<string>()
   for (const rolled of rolledStates) {
-    for (const option of legalMovesForTeam(rolled, state.turn, { search: true })) {
+    for (const option of legalMovesForTeam(rolled, controlledTeamId(rolled.variant, state.turn), { search: true })) {
       const choices = option.promotionOptions
       if (choices && choices.length > 1) {
         // A piece that may promote into several things is tried as each.
@@ -573,7 +573,7 @@ function negamax(
       if (firstOn && state.turn !== first) return -MATE + ply
     }
     // No move left: checkmate if the royal piece is attacked, else a draw.
-    if (ctx.checkmateWins && isInCheck(state, state.turn)) return -MATE + ply
+    if (ctx.checkmateWins && isInCheck(state, controlledTeamId(state.variant, state.turn))) return -MATE + ply
     return 0
   }
 
@@ -705,8 +705,9 @@ function immediateMate(state: GameState, ctx: SearchContext): Move | null {
   for (const move of allLegalMoves(state)) {
     if (ctx.exclude?.has(moveKey(move))) continue
     const next = applyMove(state, move, { compute: false, search: true })
-    if (hasAnyLegalMove(next, next.turn)) continue
-    if (!isInCheck(next, next.turn)) continue
+    const defender = controlledTeamId(next.variant, next.turn)
+    if (hasAnyLegalMove(next, defender)) continue
+    if (!isInCheck(next, defender)) continue
     return move
   }
   return null

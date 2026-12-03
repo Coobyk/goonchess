@@ -291,6 +291,8 @@ export type VariantRule =
   /** Every piece spins round and round, all game long. Changes only how the pieces look. */
   | 'spinning'
   | 'turning'
+  /** Each side moves the next army's pieces instead of its own. */
+  | 'puppet'
 
 export interface Variant {
   schema: 1

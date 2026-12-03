@@ -1,4 +1,4 @@
-import { centreSquares, cloneState, findPiece, isInCheck, movesFor } from '../rules'
+import { centreSquares, cloneState, controlledTeamId, findPiece, isInCheck, movesFor } from '../rules'
 import type { GameState, Variant, Vec } from '../types'
 
 /**
@@ -296,7 +296,8 @@ export function evaluate(state: GameState, teamId: string, options: EvalOptions 
   if (options.fast) {
     // At the horizon only the check status of the side to move matters; the
     // rest of the analysis is too slow to run on every leaf.
-    if (isInCheck(state, state.turn)) score += state.turn === teamId ? -90 : 90
+    const checked = controlledTeamId(state.variant, state.turn)
+    if (isInCheck(state, checked)) score += checked === teamId ? -90 : 90
     return inverted ? -score : score
   }
 

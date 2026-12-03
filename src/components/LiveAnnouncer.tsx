@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useAppStore } from '@/store/useAppStore'
-import { isInCheck } from '@/engine/rules'
+import { controlledTeamId, isInCheck } from '@/engine/rules'
 
 /**
  * Tells a screen reader what just happened.
@@ -32,7 +32,7 @@ export function LiveAnnouncer() {
               ? 'The game is a draw.'
               : `${variant.teams.find((t) => t.id === game.winner)?.name ?? game.winner} wins.`,
           )
-        } else if (isInCheck(game, game.turn)) {
+        } else if (isInCheck(game, controlledTeamId(game.variant, game.turn))) {
           parts.push('Check.')
         } else {
           parts.push(`${variant.teams.find((t) => t.id === game.turn)?.name ?? game.turn} to move.`)

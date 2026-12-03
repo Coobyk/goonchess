@@ -4,7 +4,7 @@ import { useBotWorker } from '@/lib/bot'
 import { LEVELS } from '@/engine/ai/search'
 import { botLevelFor, isBotTeam } from '@/engine/ai/botSettings'
 import { clockIsOn } from '@/lib/clock'
-import { dropOptions, getLegalMoves, staggerPass } from '@/engine/rules'
+import { controlledTeamId, dropOptions, getLegalMoves, staggerPass } from '@/engine/rules'
 import { intentMatches, type GameState, type Move } from '@/engine/types'
 
 /**
@@ -95,8 +95,14 @@ export function BotPlayer() {
 /** The legal move that matches what the bot wanted to play, if it is legal. */
 function legalMoveFor(state: GameState, wanted: Move): Move | undefined {
   // A drop has no piece to look up under its square: it comes from the pocket.
+  const controlled = controlledTeamId(state.variant, state.turn)
+  if (!wanted.drop) {
+    const id = state.board[wanted.from.y]?.[wanted.from.x]
+    const inst = id ? state.pieces[id] : undefined
+    if (!inst || inst.team !== controlled) return undefined
+  }
   const pool: Move[] = wanted.drop
-    ? dropOptions(state, state.turn).map((option) => option.move)
+    ? dropOptions(state, controlled).map((option) => option.move)
     : getLegalMoves(state, wanted.from.x, wanted.from.y)
   return pool.find((m) => intentMatches(m, wanted))
 }

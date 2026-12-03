@@ -11,7 +11,7 @@ import { TurningPiece } from './TurningPiece'
 import { ThreatArrows } from './ThreatArrows'
 import { BestMoveArrow } from './BestMoveArrow'
 import { useAppStore, selectViewerSeat } from '@/store/useAppStore'
-import { getLegalMoves, isInCheck, squareName } from '@/engine/rules'
+import { controlledTeamId, getLegalMoves, isInCheck, squareName } from '@/engine/rules'
 import { threatsFor } from '@/engine/threats'
 import type { Move, PieceType, Vec, Variant} from '@/engine/types'
 import { BLAST_STAGGER, travelMs, useMoveAnimation } from '@/lib/moveAnimation'
@@ -356,7 +356,7 @@ export function GameBoard() {
     if (e.button !== 0 || !e.isPrimary || game.winner) return
     const pieceId = board[y]?.[x]
     const inst = pieceId ? game.pieces[pieceId] : undefined
-    if (!pieceId || !inst || inst.team !== turn) return
+    if (!pieceId || !inst || inst.team !== controlledTeamId(game.variant, turn)) return
     const grid = e.currentTarget.parentElement
     if (!grid) return
     selectSquare(x, y)
@@ -546,7 +546,7 @@ export function GameBoard() {
     const id = board[hover.y]?.[hover.x]
     if (!id) return []
     const inst = game.pieces[id]
-    if (!inst || inst.team !== turn) return []
+    if (!inst || inst.team !== controlledTeamId(game.variant, turn)) return []
     return getLegalMoves(game, hover.x, hover.y)
   }, [selected, hover, game, board, turn])
 
@@ -561,13 +561,14 @@ export function GameBoard() {
 
   const checkedRoyals = useMemo(() => {
     const set = new Set<string>()
-    if (!isInCheck(game, turn)) return set
+    const controlled = controlledTeamId(game.variant, turn)
+    if (!isInCheck(game, controlled)) return set
     for (let y = 0; y < rows; y++) {
       for (let x = 0; x < cols; x++) {
         const id = board[y][x]
         if (!id) continue
         const inst = game.pieces[id]
-        if (!inst || inst.team !== turn) continue
+        if (!inst || inst.team !== controlled) continue
         if (pieceTypes[inst.typeId]?.flags.royal) set.add(`${x},${y}`)
       }
     }
@@ -704,7 +705,7 @@ export function GameBoard() {
                   cols={cols}
                   rows={rows}
                   flipBoard={flipBoard}
-                  teamIndex={teamIndex(game.turn)}
+                  teamIndex={teamIndex(controlledTeamId(game.variant, game.turn))}
                   pieceType={pendingType}
                   pieceTypes={pieceTypes}
                   rotatePieces={rotatePieces}
@@ -772,7 +773,7 @@ export function GameBoard() {
                   onPointerLeave={() => setHover(null)}
                   className={cn(
                     'relative flex cursor-pointer items-center justify-center p-0 font-sans transition-[filter] outline-none',
-                    boardNeedsPan && (!piece || piece.team !== turn || game.winner)
+                    boardNeedsPan && (!piece || piece.team !== controlledTeamId(game.variant, turn) || game.winner)
                       ? 'touch-manipulation'
                       : 'touch-none',
                     (pieceType?.lives ?? 1) > 1 && 'z-20',

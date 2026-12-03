@@ -202,6 +202,7 @@ const VARIANT_RULES = new Set([
   'hypergamy',
   'spinning',
   'turning',
+  'puppet',
 ])
 const PIECE_FLAG_KEYS = [
   'jump',

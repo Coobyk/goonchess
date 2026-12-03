@@ -18,6 +18,7 @@ import {
   Puzzle,
   RefreshCw,
   RotateCw,
+  VenetianMask,
   ShieldAlert,
   Skull,
   Sparkles,
@@ -57,6 +58,7 @@ const RULE_ICON: Record<VariantRule, ComponentType<{ className?: string }>> = {
   hypergamy: Crown,
   spinning: RefreshCw,
   turning: RotateCw,
+  puppet: VenetianMask,
 }
 
 const WIN_ICON: Record<WinConditionKind, ComponentType<{ className?: string }>> = {

@@ -40,6 +40,7 @@ const RULE_LABELS: Record<VariantRule, string> = {
   hypergamy: 'Hypergamy',
   spinning: 'Spinning',
   turning: 'Turning',
+  puppet: 'Puppet',
 }
 
 const WIN_LABELS: Record<WinConditionKind, string> = {

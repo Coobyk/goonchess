@@ -73,6 +73,8 @@ export function describePuzzle(state: GameState, solution: Move, gain: number): 
 }
 
 export function findPuzzle(variant: Variant, seed: number): Puzzle | null {
+  // A capture puzzle is backwards when the actor moves the other army.
+  if (variant.rules?.includes('puppet')) return null
   let state = createInitialState(variant)
   const random = mulberry32(seed)
   for (let ply = 0; ply < 90; ply++) {

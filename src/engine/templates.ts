@@ -557,6 +557,24 @@ export function spinningChess(): Variant {
   }
 }
 
+/**
+ * Classic chess with the hands crossed: White moves the black army and Black
+ * moves the white one. A piece still works for the army printed on its base —
+ * it captures the other army, may not expose its own king, and wins or loses
+ * for its own side.
+ */
+export function puppetChess(): Variant {
+  const base = classicChess()
+  return {
+    ...base,
+    id: 'puppet',
+    name: 'Puppet Chess',
+    description:
+      'Move the opposing army instead of your own. Pieces still work for their own color, and that color still wins or loses.',
+    rules: ['puppet'],
+  }
+}
+
 export function turnChess(seed = Math.floor(Math.random() * 2 ** 31)): Variant {
   const base = classicChess()
   return {
@@ -1023,6 +1041,12 @@ export const TEMPLATES: {
     name: 'Spinning Chess',
     description: 'Regular chess, every piece spinning',
     build: spinningChess,
+  },
+  {
+    id: 'puppet',
+    name: 'Puppet Chess',
+    description: 'Move the opposing army',
+    build: puppetChess,
   },
   {
     id: 'turn',

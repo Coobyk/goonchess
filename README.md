@@ -30,6 +30,10 @@ Deployable to Cloudflare Workers with GitHub Actions.
 - **Turn Chess** — after every move, each piece randomly turns 45° left,
   45° right, or not at all, and its moves turn with it. Rooks become
   bishops, bishops become rooks, and pawns can start walking sideways.
+- **Puppet Chess** — White moves the black army and Black moves the white
+  one. A piece still works for the color printed on its base: it captures the
+  other army, may not expose its own king, and wins or loses for its own
+  side.
 - **Piece composer** — draw a piece instead of settling for a letter. The six
   chess pieces are stacked on top of each other: a knight with a bishop's
   crown on its head, a queen wearing a king's crown, an amazon with a knight's
@@ -90,7 +94,7 @@ Deployable to Cloudflare Workers with GitHub Actions.
   one square in any direction and detonates on every capture), Chaos Lab
   (portals, walls, uncapturable gems and bombers) and blank boards to start
   from.
-- **Chess variants** — eight of them, each a real ruleset rather than a setup:
+- **Chess variants** — nine of them, each a real ruleset rather than a setup:
   **Chess960** (the home rank is dealt at random, and the New game menu deals
   a fresh one every time), **King of the Hill** (walk your king onto one of
   the four centre squares to win), **Three-Check** (every check is banked; the
@@ -103,8 +107,9 @@ Deployable to Cloudflare Workers with GitHub Actions.
   to answer it), **Atomic** (a capture detonates: the square and its neighbours
   go up — kings among them — so exploding the enemy king wins and no king ever
   takes anything), and **Crazyhouse** (everything you capture changes sides
-  into yours and can be dropped back onto an empty square instead of moving).
-  They are in the Library menu and the New game menu like any other variant,
+  into yours and can be dropped back onto an empty square instead of moving),
+  and **Puppet Chess** (each side moves the opposing army, while every piece
+  keeps its own allegiance). They are in the Library menu and the New game menu like any other variant,
   they search with the same engine, and a share link carries the whole ruleset.
 - **Sound** — a bundled CC0 sound set for moves, captures, checks, promotions,
   explosions and game endings, with a mute toggle. It comes in **packs**: real

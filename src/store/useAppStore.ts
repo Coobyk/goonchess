@@ -15,7 +15,7 @@ import {
   type Variant,
   type Vec,
 } from '@/engine/types'
-import { applyMove, createInitialState, dropOptions, getLegalMoves, rollRandomPieces, uid } from '@/engine/rules'
+import { applyMove, controlledTeamId, createInitialState, dropOptions, getLegalMoves, rollRandomPieces, uid } from '@/engine/rules'
 import { defaultVariant, TEMPLATES } from '@/engine/templates'
 import type { ThreatSettings } from '@/engine/threats'
 import {
@@ -1027,7 +1027,7 @@ export const useAppStore = create<AppState>((set, get) => {
       const pieceId = game.board[y]?.[x]
       if (pieceId) {
         const inst = game.pieces[pieceId]
-        if (inst && inst.team === game.turn) {
+        if (inst && inst.team === controlledTeamId(game.variant, game.turn)) {
           // A piece that rolls to move gets its die rolled when it is picked up.
           const piece = game.pieceTypes[inst.typeId]
           let position = game
@@ -1064,7 +1064,7 @@ export const useAppStore = create<AppState>((set, get) => {
       }
       set({
         selected: { ...POCKET_SQUARE },
-        legalMoves: dropOptions(game, game.turn)
+        legalMoves: dropOptions(game, controlledTeamId(game.variant, game.turn))
           .filter((option) => option.move.drop?.typeId === typeId)
           .map((option) => option.move),
         pendingPromotion: null,

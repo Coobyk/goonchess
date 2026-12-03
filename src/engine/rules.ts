@@ -84,6 +84,18 @@ function forwardOf(variant: Variant): Record<string, 'up' | 'down'> {
   return forward
 }
 
+/**
+ * The army an acting side is allowed to move. Ordinarily that is its own;
+ * in Puppet Chess the hands are crossed and each side moves the next army,
+ * while every piece is still judged for the army it belongs to.
+ */
+export function controlledTeamId(variant: Variant, actor: string): string {
+  if (!variant.rules?.includes('puppet') || variant.teams.length < 2) return actor
+  const index = variant.teams.findIndex((team) => team.id === actor)
+  if (index < 0) return actor
+  return variant.teams[(index + 1) % variant.teams.length].id
+}
+
 export function tileAt(variant: Variant, x: number, y: number): Tile | null {
   const geo = geometryFor(variant)
   if (x < 0 || y < 0 || x >= geo.width || y >= geo.height) return null
@@ -1861,6 +1873,7 @@ export function applyMove(
   turnPieces(next)
   if (options.san) record.san = sanFor(state, move, next)
   return finishMove(next, record, options, {
+    pieceTeam: inst.team,
     capturedRoyal: !hit && !hasSwap && !!capturedPiece?.flags.royal,
     royalTeams: [...royalTeams],
     kingTookPredator,
@@ -1907,9 +1920,11 @@ function finishMove(
 
   // Three-Check: the check this move gives is put in the bank. It is counted
   // in a search too, so the bot knows how close the third one is.
-  if (next.variant.winConditions.some((w) => w.kind === 'threeCheck') && isInCheck(next, next.turn)) {
+  const checkedTeam = controlledTeamId(next.variant, next.turn)
+  if (next.variant.winConditions.some((w) => w.kind === 'threeCheck') && isInCheck(next, checkedTeam)) {
     const counts = { ...(next.checks ?? {}) }
-    counts[record.team] = (counts[record.team] ?? 0) + 1
+    const checkingTeam = meta.pieceTeam ?? record.team
+    counts[checkingTeam] = (counts[checkingTeam] ?? 0) + 1
     next.checks = counts
   }
 
@@ -1965,16 +1980,16 @@ function notationFor(
  */
 export function sanFor(state: GameState, move: Move, next: GameState): string {
   if (move.pass) return 'pass'
+  const inst = state.pieces[move.pieceId]
   if (move.castle) {
-    return (castleSide(move) ? 'O-O' : 'O-O-O') + checkSuffix(next, state.turn)
+    return (castleSide(move) ? 'O-O' : 'O-O-O') + checkSuffix(next, state.turn, inst?.team ?? state.turn)
   }
   if (move.drop) {
     const dropped = state.pieceTypes[move.drop.typeId]
     const letter = dropped && dropped.icon !== 'pawn' ? SAN_LETTERS[dropped.icon] ?? '' : ''
     const target = squareName(state.variant, move.finalTo.x, move.finalTo.y)
-    return `${letter}@${target}${checkSuffix(next, state.turn)}`
+    return `${letter}@${target}${checkSuffix(next, state.turn, inst?.team ?? state.turn)}`
   }
-  const inst = state.pieces[move.pieceId]
   const piece = inst ? state.pieceTypes[inst.typeId] : undefined
   // A pawn has no letter; it is written by the file it comes from.
   const letter = piece && piece.icon !== 'pawn' ? SAN_LETTERS[piece.icon] ?? '' : ''
@@ -1982,7 +1997,7 @@ export function sanFor(state: GameState, move: Move, next: GameState): string {
 
   if (move.capturedId && !letter) {
     const from = squareName(state.variant, move.from.x, move.from.y)
-    return `${from[0]}x${target}${promotionSuffix(state, move)}${checkSuffix(next, state.turn)}`
+    return `${from[0]}x${target}${promotionSuffix(state, move)}${checkSuffix(next, state.turn, inst?.team ?? state.turn)}`
   }
 
   let hint = ''
@@ -1997,7 +2012,7 @@ export function sanFor(state: GameState, move: Move, next: GameState): string {
     }
   }
   const capture = move.capturedId ? 'x' : ''
-  return `${letter}${hint}${capture}${target}${promotionSuffix(state, move)}${checkSuffix(next, state.turn)}`
+  return `${letter}${hint}${capture}${target}${promotionSuffix(state, move)}${checkSuffix(next, state.turn, inst?.team ?? state.turn)}`
 }
 
 /** Other pieces of the same kind that could also reach the same square. */
@@ -2036,9 +2051,9 @@ function promotionSuffix(state: GameState, move: Move): string {
  * The notation is written before the turn has changed hands, so the side that
  * has to answer is every team but the mover.
  */
-function checkSuffix(next: GameState, mover: string): string {
+function checkSuffix(next: GameState, mover: string, pieceTeam = mover): string {
   const checked = next.variant.teams.find(
-    (team) => team.id !== mover && isInCheck(next, team.id),
+    (team) => team.id !== pieceTeam && isInCheck(next, team.id),
   )
   if (!checked) return ''
   // A pocket can answer a check too, so a mate is only a mate with nothing
@@ -2094,9 +2109,12 @@ function detectOutcome(
     kingTookPredator?: boolean
     predatorAtePrey?: string
     jealousKings?: string[]
+    /** The army the moved piece belongs to — the acting side in ordinary chess. */
+    pieceTeam?: string
   } = {},
 ) {
   const { variant } = state
+  const army = meta.pieceTeam ?? mover
 
   // Loyalty Chess: the king a queen doomed has blown up, and the game ends
   // with him — whoever is left standing wins, if anyone is.
@@ -2144,19 +2162,18 @@ function detectOutcome(
     }
     if (dead.size === 1) {
       const gone = [...dead][0]
-      if (gone === mover) {
-        // Atomic: the explosion that took the king took it on the mover's own
-        // move, so the mover is the one that lost.
-        state.winner = variant.teams.find((t) => t.id !== mover)?.id ?? 'draw'
+      if (gone === army) {
+        // The army whose royal disappeared has lost, whoever touched the piece.
+        state.winner = variant.teams.find((t) => t.id !== army)?.id ?? 'draw'
         state.status = 'royal-captured'
         return
       }
-      state.winner = mover
+      state.winner = army
       state.status = 'royal-captured'
       return
     }
     if (meta.capturedRoyal) {
-      state.winner = mover
+      state.winner = army
       state.status = 'royal-captured'
       return
     }
@@ -2164,8 +2181,8 @@ function detectOutcome(
 
   // King of the Hill: a king that has walked onto the hill wins there and
   // then — the move had to be legal, so it never stepped into check to do it.
-  if (variant.winConditions.some((w) => w.kind === 'center') && royalOnCentre(state, mover)) {
-    state.winner = mover
+  if (variant.winConditions.some((w) => w.kind === 'center') && royalOnCentre(state, army)) {
+    state.winner = army
     state.status = 'center'
     return
   }
@@ -2173,16 +2190,16 @@ function detectOutcome(
   // Three-Check: the third check is as good as a checkmate.
   if (
     variant.winConditions.some((w) => w.kind === 'threeCheck') &&
-    (state.checks?.[mover] ?? 0) >= 3
+    (state.checks?.[army] ?? 0) >= 3
   ) {
-    state.winner = mover
+    state.winner = army
     state.status = 'three-check'
     return
   }
 
   for (const wc of variant.winConditions) {
     if (wc.kind === 'points') {
-      const teams = [mover, ...variant.teams.map((t) => t.id).filter((id) => id !== mover)]
+      const teams = [army, ...variant.teams.map((t) => t.id).filter((id) => id !== army)]
       const winner = teams.find((id) => (wc.threshold ?? Infinity) <= (state.scores[id] ?? 0))
       if (winner) {
         state.winner = winner
@@ -2194,16 +2211,16 @@ function detectOutcome(
 
   for (const wc of variant.winConditions) {
     if (wc.kind !== 'elimination') continue
-    if (!teamHasPieces(state, mover)) {
-      state.winner = variant.teams.find((t) => t.id !== mover && teamHasPieces(state, t.id))?.id ?? 'draw'
+    if (!teamHasPieces(state, army)) {
+      state.winner = variant.teams.find((t) => t.id !== army && teamHasPieces(state, t.id))?.id ?? 'draw'
       state.status = 'eliminated'
       return
     }
     for (const team of variant.teams) {
-      if (team.id === mover) continue
+      if (team.id === army) continue
       const alive = teamHasPieces(state, team.id)
       if (!alive) {
-        state.winner = mover
+        state.winner = army
         state.status = 'eliminated'
         return
       }
@@ -2244,7 +2261,8 @@ function detectOutcome(
   }
 
   const opponent = state.turn
-  if (!hasAnyLegalMove(state, opponent)) {
+  const defender = controlledTeamId(variant, opponent)
+  if (!hasAnyLegalMove(state, defender)) {
     // Losing chess: whoever cannot move — or has nothing left to move — has
     // won, so the stalemate the rules of chess call a draw is the goal here.
     if (variant.winConditions.some((w) => w.kind === 'antichess')) {
@@ -2252,10 +2270,10 @@ function detectOutcome(
       state.status = 'antichess'
       return
     }
-    const checked = isInCheck(state, opponent)
+    const checked = isInCheck(state, defender)
     if (checked) {
       if (variant.winConditions.some((w) => w.kind === 'checkmate')) {
-        state.winner = mover
+        state.winner = army
         state.status = 'checkmate'
         return
       }

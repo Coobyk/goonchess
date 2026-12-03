@@ -64,6 +64,7 @@ const RULES = of<VariantRule>({
   hypergamy: true,
   spinning: true,
   turning: true,
+  puppet: true,
 })
 const ICONS: PieceIcon[] = PIECE_ICONS.map((i) => i.id)
 const SHAPES: ArtShape[] = ART_SHAPES

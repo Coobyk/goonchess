@@ -101,6 +101,10 @@ export const RULE_COPY: Record<VariantRule, { name: string; hint: string }> = {
     name: 'Spinning pieces',
     hint: 'Every piece on the board spins round and round, all game long. The rules are the ordinary ones — only your eyes have to keep up.',
   },
+  puppet: {
+    name: 'Puppet pieces',
+    hint: 'On your turn you move one of the opposing army’s pieces instead of one of your own. The piece still moves, captures, checks and protects its own king for the army it belongs to, and that army still wins or loses in the usual way.',
+  },
   turning: {
     name: 'Turning pieces',
     hint: 'After every move, each piece randomly turns 45° left, 45° right, or stays put. Its movement turns with it, rounded to the squares of the board: a rook can become a bishop, a bishop a rook, a horse walks two square steps diagonally, and a pawn can start walking sideways. A piece’s first move is drilled, though: a turned pawn’s two-square opening charge follows its facing — even diagonally — and dashes straight past whatever stands in between.',

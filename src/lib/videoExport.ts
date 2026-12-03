@@ -5,7 +5,7 @@ import {
   type PieceType,
   type Vec,
 } from '@/engine/types'
-import { isInCheck } from '@/engine/rules'
+import { controlledTeamId, isInCheck } from '@/engine/rules'
 import { BLAST_STAGGER, parryTravel, planMove, POP_MS, TURN_MS, turnDelta, type Anim } from './moveAnimation'
 import { boardColors, portalRgba } from './palette'
 import { artToUri, rainbowUri, SHAPE_OF_ICON } from './pieceArt'
@@ -403,7 +403,7 @@ export async function exportGameVideo(
   }
 
   const drawCheckRing = (state: GameState) => {
-    if (!state.winner && isInCheck(state, state.turn)) {
+    if (!state.winner && isInCheck(state, controlledTeamId(state.variant, state.turn))) {
       ctx.strokeStyle = 'rgb(244 63 94)'
       ctx.lineWidth = 2.5
       for (let y = 0; y < rows; y++) {
