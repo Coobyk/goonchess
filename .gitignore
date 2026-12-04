@@ -28,3 +28,6 @@ dist-ssr
 
 # Local Wrangler state — D1, Durable Objects and caches, not source
 .wrangler/
+
+# Native iOS build products
+ios/build/

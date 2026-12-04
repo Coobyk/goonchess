@@ -1,0 +1,46 @@
+name: Goonchess
+options:
+  bundleIdPrefix: com.coobyk
+  deploymentTarget:
+    iOS: "17.0"
+targets:
+  Goonchess:
+    type: application
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - path: Goonchess
+      - path: Generated
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.coobyk.goonchess
+        PRODUCT_NAME: Goonchess
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        GENERATE_INFOPLIST_FILE: YES
+    info:
+      path: Goonchess/Info.plist
+      properties:
+        CFBundleDisplayName: Goonchess
+        CFBundleShortVersionString: "1.0"
+        CFBundleVersion: "1"
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+schemes:
+  Goonchess:
+    build:
+      targets:
+        Goonchess: all
+    run:
+      config: Debug
+    archive:
+      config: Release
