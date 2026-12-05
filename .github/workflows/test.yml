@@ -101,6 +101,7 @@ jobs:
           name: goonchess-android-emulator-evidence
           path: |
             android-emulator.png
+            android-ui.xml
             android-logcat.txt
           if-no-files-found: ignore
 
