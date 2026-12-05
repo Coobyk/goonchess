@@ -92,18 +92,7 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_6
-          script: |
-            set -euo pipefail
-            adb wait-for-device
-            cd android
-            ./gradlew :app:installDebug --no-daemon
-            adb shell am start -n com.coobyk.goonchess/.MainActivity
-            sleep 25
-            adb shell pidof com.coobyk.goonchess
-            cd ..
-            adb exec-out screencap -p > android-emulator.png
-            adb logcat -d > android-logcat.txt
-            ! grep -q "FATAL EXCEPTION" android-logcat.txt
+          script: ./android/emulator-smoke.sh
 
       - name: Upload Android emulator evidence
         if: always()
