@@ -33,6 +33,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -87,6 +89,7 @@ fun GoonBoard(
                                 .weight(1f)
                                 .aspectRatio(1f)
                                 .background(base)
+                                .semantics { contentDescription = "square-$x-$y" }
                                 .clickable { onSquareClick(x, y) },
                             contentAlignment = Alignment.Center,
                         ) {
