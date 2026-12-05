@@ -137,6 +137,9 @@ fun GoonchessApp(model: GameViewModel) {
                     }
                 }
             }
+            val winner = ui.state?.winner
+            val winnerColor = ui.state?.variant?.teams?.firstOrNull { it.id == winner }?.color?.let { parseColor(it, MaterialTheme.colorScheme.primary) }
+            WinConfetti(winner, winnerColor)
         }
     }
 }
