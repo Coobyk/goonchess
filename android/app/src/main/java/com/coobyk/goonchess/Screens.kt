@@ -23,10 +23,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Build
-import androidx.compose.material.icons.filled.GridOn
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CardDefaults
@@ -35,8 +31,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -61,23 +55,25 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
 
-private enum class AppTab(val label: String) {
+enum class AppTab(val label: String) {
     PLAY("Play"),
-    VARIANTS("Variants"),
     MAKER("Maker"),
-    ABOUT("About"),
+    LEARN("Learn"),
 }
 
 @Composable
 fun GoonchessApp(model: GameViewModel) {
     val ui by model.ui.collectAsState()
     var tab by remember { mutableStateOf(AppTab.PLAY) }
+    var variantsOpen by remember { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
+    val variantName = ui.state?.variant?.name ?: "Classic Chess"
 
     LaunchedEffect(ui.error) {
         ui.error?.let {
@@ -88,40 +84,52 @@ fun GoonchessApp(model: GameViewModel) {
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
+        topBar = { WebHeader(variantName) { variantsOpen = true } },
         bottomBar = {
-            NavigationBar {
-                NavigationBarItem(
-                    selected = tab == AppTab.PLAY,
-                    onClick = { tab = AppTab.PLAY },
-                    icon = { Icon(Icons.Default.PlayArrow, contentDescription = null) },
-                    label = { Text("Play") },
-                )
-                NavigationBarItem(
-                    selected = tab == AppTab.VARIANTS,
-                    onClick = { tab = AppTab.VARIANTS },
-                    icon = { Icon(Icons.Default.GridOn, contentDescription = null) },
-                    label = { Text("Variants") },
-                )
-                NavigationBarItem(
-                    selected = tab == AppTab.MAKER,
-                    onClick = { tab = AppTab.MAKER },
-                    icon = { Icon(Icons.Default.Build, contentDescription = null) },
-                    label = { Text("Maker") },
-                )
-                NavigationBarItem(
-                    selected = tab == AppTab.ABOUT,
-                    onClick = { tab = AppTab.ABOUT },
-                    icon = { Icon(Icons.Default.Info, contentDescription = null) },
-                    label = { Text("About") },
-                )
-            }
+            WebBottomNav(
+                tab = tab,
+                variantsOpen = variantsOpen,
+                onTab = {
+                    tab = it
+                    variantsOpen = false
+                },
+                onVariants = { variantsOpen = true },
+            )
         },
     ) { padding ->
-        when (tab) {
-            AppTab.PLAY -> PlayScreen(model, ui, padding)
-            AppTab.VARIANTS -> VariantsScreen(model, ui, padding)
-            AppTab.MAKER -> MakerScreen(model, padding) { tab = AppTab.PLAY }
-            AppTab.ABOUT -> AboutScreen(padding)
+        Box(Modifier.fillMaxSize().padding(padding)) {
+            when (tab) {
+                AppTab.PLAY -> PlayScreen(model, ui, PaddingValues(0.dp))
+                AppTab.MAKER -> MakerScreen(model, PaddingValues(0.dp)) { tab = AppTab.PLAY }
+                AppTab.LEARN -> LearnScreen(PaddingValues(0.dp))
+            }
+            if (variantsOpen) {
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .background(Color(0x99000000))
+                        .clickable { variantsOpen = false },
+                )
+                Column(
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .fillMaxSize(0.82f)
+                        .pixelPanel(MaterialTheme.colorScheme.surface, pixelEdge(), pixelShadow(), shadowSize = 0.dp),
+                ) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text("Variants", fontFamily = MedeoPixel, fontSize = 20.sp, modifier = Modifier.weight(1f))
+                        WebButton("Close", { variantsOpen = false }, compact = true)
+                    }
+                    VariantsScreen(model, ui, PaddingValues(0.dp)) {
+                        variantsOpen = false
+                        tab = AppTab.PLAY
+                    }
+                }
+            }
         }
     }
 }
@@ -195,17 +203,18 @@ private fun PlayScreen(model: GameViewModel, ui: GameUiState, padding: PaddingVa
             onSelectPocket = model::selectPocket,
         )
 
-        MoveTicker(state)
+        MoveTicker(state, ui.canUndo, ui.canRedo, model::undo, model::redo)
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            OutlinedButton(onClick = model::restart, modifier = Modifier.weight(1f)) {
-                Text("Restart", maxLines = 1)
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                WebButton("Undo", model::undo, Modifier.weight(1f), WebIconKind.UNDO, enabled = ui.canUndo)
+                WebButton("Restart", model::restart, Modifier.weight(1f), WebIconKind.RESTART)
+                WebButton(if (ui.botThinking) "Bot…" else "Opponent", { opponentOpen = true }, Modifier.weight(1f), WebIconKind.BOT, active = ui.botLevel != BotLevel.OFF)
             }
-            OutlinedButton(onClick = model::undo, enabled = ui.canUndo, modifier = Modifier.weight(1f)) {
-                Text("Undo", maxLines = 1)
-            }
-            OutlinedButton(onClick = { opponentOpen = true }, modifier = Modifier.weight(1f)) {
-                Text(if (ui.botThinking) "Bot…" else "Opponent", maxLines = 1)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                WebButton("Clock", {}, Modifier.weight(1f), WebIconKind.CLOCK, enabled = false)
+                WebButton("Turn view", {}, Modifier.weight(1f), WebIconKind.TURN, enabled = false)
+                WebButton("Export", {}, Modifier.weight(1f), WebIconKind.EXPORT, enabled = false)
             }
         }
 
@@ -301,12 +310,11 @@ private fun TeamPlate(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
-            .background(if (active) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer)
-            .border(
-                1.dp,
-                if (active) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
-                RoundedCornerShape(10.dp),
+            .pixelPanel(
+                if (active) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface,
+                pixelEdge(),
+                pixelShadow(),
+                shadowSize = 4.dp,
             )
             .padding(horizontal = 10.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -370,36 +378,68 @@ private fun TeamPlate(
 }
 
 @Composable
-private fun MoveTicker(state: GameState) {
-    if (state.moveHistory.isEmpty()) return
+private fun MoveTicker(
+    state: GameState,
+    canUndo: Boolean,
+    canRedo: Boolean,
+    onUndo: () -> Unit,
+    onRedo: () -> Unit,
+) {
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainer)
-            .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 8.dp, vertical = 5.dp),
-        horizontalArrangement = Arrangement.spacedBy(5.dp),
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        state.moveHistory.forEachIndexed { index, move ->
-            val label = if (index % 2 == 0) "${index / 2 + 1}. ${move.san ?: move.notation}" else (move.san ?: move.notation)
-            Text(
-                label,
-                style = MaterialTheme.typography.labelMedium,
-                color = if (index == state.moveHistory.lastIndex) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                fontWeight = if (index == state.moveHistory.lastIndex) FontWeight.Bold else FontWeight.Normal,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(6.dp))
-                    .background(if (index == state.moveHistory.lastIndex) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
-                    .padding(horizontal = 6.dp, vertical = 3.dp),
-            )
+        TickerArrow(WebIconKind.CHEVRON_LEFT, canUndo, onUndo)
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .height(44.dp)
+                .pixelPanel(MaterialTheme.colorScheme.surface, pixelEdge(), pixelShadow(), shadowSize = 4.dp)
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 7.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (state.moveHistory.isEmpty()) {
+                Text("No moves yet.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontFamily = MedeoSans, fontSize = 12.sp)
+            } else {
+                Text("Start", color = MaterialTheme.colorScheme.onSurfaceVariant, fontFamily = JetBrainsMono, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 6.dp))
+                state.moveHistory.forEachIndexed { index, move ->
+                    val label = if (index % 2 == 0) "${index / 2 + 1}. ${move.san ?: move.notation}" else (move.san ?: move.notation)
+                    val current = index == state.moveHistory.lastIndex
+                    Text(
+                        label,
+                        fontFamily = JetBrainsMono,
+                        fontSize = 11.sp,
+                        color = if (current) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontWeight = if (current) FontWeight.Bold else FontWeight.Normal,
+                        modifier = Modifier
+                            .background(if (current) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
+                            .padding(horizontal = 6.dp, vertical = 5.dp),
+                    )
+                }
+            }
         }
+        TickerArrow(WebIconKind.CHEVRON_RIGHT, canRedo, onRedo)
     }
 }
 
 @Composable
-private fun VariantsScreen(model: GameViewModel, ui: GameUiState, padding: PaddingValues) {
+private fun TickerArrow(kind: WebIconKind, enabled: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .size(44.dp)
+            .pixelPanel(MaterialTheme.colorScheme.surface, pixelEdge(), pixelShadow(), shadowSize = 4.dp)
+            .clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        WebIcon(kind, if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .4f))
+    }
+}
+
+@Composable
+private fun VariantsScreen(model: GameViewModel, ui: GameUiState, padding: PaddingValues, onPlayed: () -> Unit = {}) {
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(padding),
         contentPadding = PaddingValues(16.dp),
@@ -415,7 +455,7 @@ private fun VariantsScreen(model: GameViewModel, ui: GameUiState, padding: Paddi
                 VariantCard(
                     name = entry.variant.name,
                     description = entry.variant.description,
-                    onPlay = { model.newCustomGame(entry) },
+                    onPlay = { model.newCustomGame(entry); onPlayed() },
                     trailing = {
                         TextButton(onClick = { model.deleteCustomVariant(entry.variant.id) }) { Text("Delete") }
                     },
@@ -427,7 +467,7 @@ private fun VariantsScreen(model: GameViewModel, ui: GameUiState, padding: Paddi
             VariantCard(
                 name = template.name,
                 description = template.description,
-                onPlay = { model.newGame(template.id) },
+                onPlay = { model.newGame(template.id); onPlayed() },
             )
         }
     }
@@ -834,7 +874,7 @@ private suspend fun buildVariantJson(
 }
 
 @Composable
-private fun AboutScreen(padding: PaddingValues) {
+private fun LearnScreen(padding: PaddingValues) {
     Column(
         modifier = Modifier
             .fillMaxSize()

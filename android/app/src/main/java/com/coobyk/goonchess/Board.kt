@@ -1,8 +1,12 @@
 package com.coobyk.goonchess
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -24,11 +28,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -39,6 +45,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.sin
 
 private val LightSquare = Color(0xFFF0D9B5)
 private val DarkSquare = Color(0xFFB58863)
@@ -59,14 +66,26 @@ fun GoonBoard(
     val width = state.variant.board.width
     val height = state.variant.board.height
     val lastMove = state.moveHistory.lastOrNull()?.move
-    val corner = RoundedCornerShape(6.dp)
+
+    val positions = buildMap {
+        state.board.forEachIndexed { py, row ->
+            row.forEachIndexed { px, id -> if (id != null) put(id, Vec(px, py)) }
+        }
+    }
+    val previousPositionsState = remember { mutableStateOf(positions) }
+    val previousPiecesState = remember { mutableStateOf(state.pieces) }
+    val previousPositions = previousPositionsState.value
+    val previousPieces = previousPiecesState.value
+    LaunchedEffect(positions, state.pieces) {
+        previousPositionsState.value = positions
+        previousPiecesState.value = state.pieces
+    }
 
     BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
             .aspectRatio(width.toFloat() / height.toFloat())
-            .shadow(14.dp, corner, ambientColor = Color.Black, spotColor = Color.Black)
-            .clip(corner),
+            .pixelPanel(Color.Transparent, pixelEdge(), pixelShadow(), shadowSize = 4.dp),
     ) {
         val cell = maxWidth / width
         Column(Modifier.fillMaxSize()) {
@@ -101,7 +120,7 @@ fun GoonBoard(
                                     text = (height - y).toString(),
                                     color = if (dark) DarkCoordinateInk else LightCoordinateInk,
                                     fontSize = 9.sp,
-                                    fontFamily = FontFamily.Monospace,
+                                    fontFamily = JetBrainsMono,
                                     fontWeight = FontWeight.SemiBold,
                                     modifier = Modifier.align(Alignment.TopStart).padding(start = 4.dp, top = 3.dp),
                                 )
@@ -111,23 +130,38 @@ fun GoonBoard(
                                     text = ('a' + x).toString(),
                                     color = if (dark) DarkCoordinateInk else LightCoordinateInk,
                                     fontSize = 9.sp,
-                                    fontFamily = FontFamily.Monospace,
+                                    fontFamily = JetBrainsMono,
                                     fontWeight = FontWeight.SemiBold,
                                     modifier = Modifier.align(Alignment.BottomEnd).padding(end = 4.dp, bottom = 3.dp),
+                                )
+                            }
+
+                            val departedId = previousPositions.entries.firstOrNull { it.value == target && it.key !in positions }?.key
+                            val departedInstance = departedId?.let(previousPieces::get)
+                            val departedType = departedInstance?.typeId?.let(state.pieceTypes::get)
+                            if (departedId != null && departedInstance != null && departedType != null) {
+                                DissolvingBoardPiece(
+                                    pieceId = departedId,
+                                    piece = departedType,
+                                    teamIndex = state.variant.teams.indexOfFirst { it.id == departedInstance.team }.coerceAtLeast(0),
+                                    cell = cell,
                                 )
                             }
 
                             if (instance != null && pieceType != null) {
                                 val teamIndex = state.variant.teams.indexOfFirst { it.id == instance.team }.coerceAtLeast(0)
                                 val selectedScale = if (isSelected) selectedPieceScale() else 1f
-                                GoonPiece(
+                                MovingBoardPiece(
+                                    pieceId = pieceId,
                                     piece = pieceType,
                                     teamIndex = teamIndex,
-                                    size = cell * 0.78f,
-                                    modifier = Modifier.graphicsLayer {
-                                        scaleX = selectedScale
-                                        scaleY = selectedScale
-                                    },
+                                    target = target,
+                                    previous = previousPositions[pieceId],
+                                    cell = cell,
+                                    selectedScale = selectedScale,
+                                    orientation = instance.orientation ?: 0,
+                                    turning = state.variant.rules?.contains("turning") == true,
+                                    spinning = state.variant.rules?.contains("spinning") == true,
                                 )
                                 val maxLives = pieceType.lives ?: 1
                                 if (maxLives > 1) {
@@ -135,7 +169,7 @@ fun GoonBoard(
                                         text = "${instance.lives ?: maxLives} / $maxLives ♥" + if (instance.staggered == true) " · STAGGERED" else "",
                                         color = Color(0xFFFCA5A5),
                                         fontSize = 10.sp,
-                                        fontFamily = FontFamily.Monospace,
+                                        fontFamily = JetBrainsMono,
                                         fontWeight = FontWeight.Bold,
                                         modifier = Modifier
                                             .align(Alignment.BottomCenter)
@@ -169,6 +203,86 @@ fun GoonBoard(
             }
         }
     }
+}
+
+@Composable
+private fun DissolvingBoardPiece(pieceId: String, piece: PieceType, teamIndex: Int, cell: androidx.compose.ui.unit.Dp) {
+    val progress = remember(pieceId) { Animatable(0f) }
+    LaunchedEffect(pieceId) {
+        progress.animateTo(1f, tween(200, easing = CubicBezierEasing(0.4f, 0f, 1f, 1f)))
+    }
+    val t = progress.value
+    GoonPiece(
+        piece = piece,
+        teamIndex = teamIndex,
+        size = cell * 0.78f,
+        modifier = Modifier.graphicsLayer {
+            alpha = 1f - t
+            scaleX = 1f - 0.65f * t
+            scaleY = 1f - 0.65f * t
+        },
+    )
+}
+
+@Composable
+private fun MovingBoardPiece(
+    pieceId: String,
+    piece: PieceType,
+    teamIndex: Int,
+    target: Vec,
+    previous: Vec?,
+    cell: androidx.compose.ui.unit.Dp,
+    selectedScale: Float,
+    orientation: Int,
+    turning: Boolean,
+    spinning: Boolean,
+) {
+    val appeared = previous == null
+    val moved = previous != null && previous != target
+    val progress = remember(pieceId) { Animatable(if (moved || appeared) 0f else 1f) }
+    LaunchedEffect(target, previous) {
+        if (moved || appeared) {
+            progress.snapTo(0f)
+            progress.animateTo(1f, tween(240, easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)))
+        } else {
+            progress.snapTo(1f)
+        }
+    }
+    val cellPx = with(androidx.compose.ui.platform.LocalDensity.current) { cell.toPx() }
+    val t = progress.value
+    val lift = if (moved) sin(t * Math.PI).toFloat() * 0.08f else 0f
+    val popScale = if (appeared) 0.1f + 0.9f * t else 1f
+    val alpha = if (appeared) t.coerceIn(0f, 1f) else 1f
+    val turnRotation by animateFloatAsState(if (turning) orientation * 45f else 0f, tween(380, easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)), label = "piece-turn")
+    val spinRotation = if (spinning) continuousPieceRotation() else 0f
+    GoonPiece(
+        piece = piece,
+        teamIndex = teamIndex,
+        size = cell * 0.78f,
+        modifier = Modifier.graphicsLayer {
+            val dx = if (moved) (previous!!.x - target.x) * cellPx * (1f - t) else 0f
+            val dy = if (moved) (previous!!.y - target.y) * cellPx * (1f - t) else 0f
+            translationX = dx
+            translationY = dy
+            val totalScale = selectedScale * (1f + lift) * popScale
+            scaleX = totalScale
+            scaleY = totalScale
+            this.alpha = alpha
+            rotationZ = turnRotation + spinRotation
+        },
+    )
+}
+
+@Composable
+private fun continuousPieceRotation(): Float {
+    val transition = rememberInfiniteTransition(label = "spinning-piece")
+    val rotation by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(tween(2400, easing = LinearEasing), RepeatMode.Restart),
+        label = "spinning-piece-rotation",
+    )
+    return rotation
 }
 
 @Composable

@@ -44,6 +44,7 @@ data class GameUiState(
     val error: String? = null,
     val customVariants: List<CustomVariantEntry> = emptyList(),
     val canUndo: Boolean = false,
+    val canRedo: Boolean = false,
 )
 
 class GameViewModel(application: Application) : AndroidViewModel(application) {
@@ -52,6 +53,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     private val _ui = MutableStateFlow(GameUiState())
     val ui: StateFlow<GameUiState> = _ui.asStateFlow()
     private val undoStates = mutableListOf<String>()
+    private val redoStates = mutableListOf<String>()
     private var botJob: Job? = null
     private var botToken = 0L
 
@@ -76,6 +78,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                             stateJson = saved,
                             state = decoded,
                             canUndo = false,
+                        canRedo = false,
                         )
                     }
                 } else {
@@ -93,6 +96,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 botToken += 1
                 val result = engine.createGame(templateId)
                 undoStates.clear()
+                redoStates.clear()
                 undoStates.add(result.stateJson)
                 _ui.update {
                     it.copy(
@@ -105,6 +109,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                         selectedPocketType = null,
                         pendingPromotion = null,
                         canUndo = false,
+                        canRedo = false,
                         error = null,
                     )
                 }
@@ -127,6 +132,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 botToken += 1
                 val result = engine.createCustomGame(entry.rawJson)
                 undoStates.clear()
+                redoStates.clear()
                 undoStates.add(result.stateJson)
                 _ui.update {
                     it.copy(
@@ -138,6 +144,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                         selectedPocketType = null,
                         pendingPromotion = null,
                         canUndo = false,
+                        canRedo = false,
                         error = null,
                     )
                 }
@@ -264,6 +271,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                         pendingPromotion = null,
                         botThinking = false,
                         canUndo = undoStates.size > 1,
+                        canRedo = false,
                         error = null,
                     )
                 }
@@ -287,6 +295,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         val initialJson = undoStates.firstOrNull() ?: return
         botToken += 1
         val initial = engine.decodeState(initialJson)
+        redoStates.clear()
         undoStates.clear()
         undoStates.add(initialJson)
         _ui.update {
@@ -300,6 +309,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 pendingPromotion = null,
                 botThinking = false,
                 canUndo = false,
+                canRedo = false,
             )
         }
         persistState(initialJson)
@@ -308,7 +318,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     fun undo() {
         if (undoStates.size <= 1) return
         botToken += 1
-        undoStates.removeAt(undoStates.lastIndex)
+        val undoneJson = undoStates.removeAt(undoStates.lastIndex)
+        redoStates.add(undoneJson)
         val restoredJson = undoStates.last()
         val restored = engine.decodeState(restoredJson)
         _ui.update {
@@ -322,9 +333,34 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 pendingPromotion = null,
                 botThinking = false,
                 canUndo = undoStates.size > 1,
+                canRedo = true,
             )
         }
         persistState(restoredJson)
+    }
+
+    fun redo() {
+        if (redoStates.isEmpty()) return
+        val redoJson = redoStates.removeAt(redoStates.lastIndex)
+        botToken += 1
+        undoStates.add(redoJson)
+        val restored = engine.decodeState(redoJson)
+        _ui.update {
+            it.copy(
+                stateJson = redoJson,
+                state = restored,
+                check = false,
+                selected = null,
+                legalMoves = emptyList(),
+                selectedPocketType = null,
+                pendingPromotion = null,
+                botThinking = false,
+                canUndo = true,
+                canRedo = redoStates.isNotEmpty(),
+            )
+        }
+        persistState(redoJson)
+        scheduleBotIfNeeded()
     }
 
     fun setBotLevel(level: BotLevel) {
