@@ -47,13 +47,20 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.shape.CircleShape
 
 
-private val grainBrushes = mutableMapOf<Int, ShaderBrush>()
+private val grainBrushes = mutableMapOf<String, ShaderBrush>()
 
-private fun grainBrush(cellPx: Int): ShaderBrush = grainBrushes.getOrPut(cellPx) {
+private fun grainBrush(cellPx: Int, grain: Color): ShaderBrush = grainBrushes.getOrPut("$cellPx:${grain.value}") {
     val side = (cellPx * 2).coerceAtLeast(2)
     val bitmap = android.graphics.Bitmap.createBitmap(side, side, android.graphics.Bitmap.Config.ARGB_8888)
     val canvas = android.graphics.Canvas(bitmap)
-    val paint = android.graphics.Paint().apply { color = android.graphics.Color.WHITE }
+    val paint = android.graphics.Paint().apply {
+        color = android.graphics.Color.argb(
+            (grain.alpha * 255).toInt(),
+            (grain.red * 255).toInt(),
+            (grain.green * 255).toInt(),
+            (grain.blue * 255).toInt(),
+        )
+    }
     canvas.drawRect(0f, 0f, cellPx.toFloat(), cellPx.toFloat(), paint)
     canvas.drawRect(cellPx.toFloat(), cellPx.toFloat(), side.toFloat(), side.toFloat(), paint)
     object : ShaderBrush() {
@@ -75,10 +82,7 @@ fun Modifier.pixelPanel(
         drawRect(background)
         if (background != Color.Transparent) {
             val cell = 2.dp.toPx().toInt().coerceAtLeast(1)
-            drawRect(
-                brush = grainBrush(cell),
-                colorFilter = ColorFilter.tint(grain),
-            )
+            drawRect(brush = grainBrush(cell, grain))
         }
     }
     .border(2.dp, edge)

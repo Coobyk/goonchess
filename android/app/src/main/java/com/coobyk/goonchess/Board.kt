@@ -29,6 +29,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
@@ -158,7 +159,6 @@ fun GoonBoard(
 
                             if (instance != null && pieceType != null) {
                                 val teamIndex = state.variant.teams.indexOfFirst { it.id == instance.team }.coerceAtLeast(0)
-                                val selectedScale = if (isSelected) selectedPieceScale() else 1f
                                 MovingBoardPiece(
                                     pieceId = pieceId,
                                     piece = pieceType,
@@ -166,7 +166,7 @@ fun GoonBoard(
                                     target = target,
                                     previous = previousPositions[pieceId],
                                     cell = cell,
-                                    selectedScale = selectedScale,
+                                    selected = isSelected,
                                     orientation = instance.orientation ?: 0,
                                     turning = state.variant.rules?.contains("turning") == true,
                                     spinning = state.variant.rules?.contains("spinning") == true,
@@ -220,12 +220,12 @@ private fun DissolvingBoardPiece(pieceId: String, piece: PieceType, teamIndex: I
     LaunchedEffect(pieceId) {
         progress.animateTo(1f, tween(200, easing = CubicBezierEasing(0.4f, 0f, 1f, 1f)))
     }
-    val t = progress.value
     GoonPiece(
         piece = piece,
         teamIndex = teamIndex,
         size = cell * 0.78f,
         modifier = Modifier.graphicsLayer {
+            val t = progress.value
             alpha = 1f - t
             scaleX = 1f - 0.65f * t
             scaleY = 1f - 0.65f * t
@@ -241,7 +241,7 @@ private fun MovingBoardPiece(
     target: Vec,
     previous: Vec?,
     cell: androidx.compose.ui.unit.Dp,
-    selectedScale: Float,
+    selected: Boolean,
     orientation: Int,
     turning: Boolean,
     spinning: Boolean,
@@ -259,24 +259,24 @@ private fun MovingBoardPiece(
         }
     }
     val cellPx = with(androidx.compose.ui.platform.LocalDensity.current) { cell.toPx() }
-    val t = progress.value
-    val lift = if (moved) sin(t * Math.PI).toFloat() * 0.08f else 0f
-    val popScale = if (appeared) 0.1f + 0.9f * t else 1f
-    val alpha = if (appeared) t.coerceIn(0f, 1f) else 1f
-    val turnRotation by animateFloatAsState(if (turning) orientation * 45f else 0f, tween(380, easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)), label = "piece-turn")
-    val spinRotation = if (spinning) continuousPieceRotation() else 0f
-    val animated = moved || appeared || selectedScale != 1f || turning || spinning || viewerRotation != 0f
+    val turnRotation = animateFloatAsState(if (turning) orientation * 45f else 0f, tween(380, easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)), label = "piece-turn")
+    val spinRotation = if (spinning) continuousPieceRotation() else null
+    val selectedScale = if (selected) selectedPieceScale() else null
+    val animated = moved || appeared || selected || turning || spinning || viewerRotation != 0f
     val visualModifier = if (animated) {
         Modifier.graphicsLayer {
+            val t = progress.value
             val dx = if (moved) (previous!!.x - target.x) * cellPx * (1f - t) else 0f
             val dy = if (moved) (previous!!.y - target.y) * cellPx * (1f - t) else 0f
             translationX = dx
             translationY = dy
-            val totalScale = selectedScale * (1f + lift) * popScale
+            val lift = if (moved) sin(t * Math.PI).toFloat() * 0.08f else 0f
+            val popScale = if (appeared) 0.1f + 0.9f * t else 1f
+            val totalScale = (selectedScale?.value ?: 1f) * (1f + lift) * popScale
             scaleX = totalScale
             scaleY = totalScale
-            this.alpha = alpha
-            rotationZ = turnRotation + spinRotation + viewerRotation
+            alpha = if (appeared) t.coerceIn(0f, 1f) else 1f
+            rotationZ = turnRotation.value + (spinRotation?.value ?: 0f) + viewerRotation
         }
     } else {
         Modifier
@@ -290,27 +290,25 @@ private fun MovingBoardPiece(
 }
 
 @Composable
-private fun continuousPieceRotation(): Float {
+private fun continuousPieceRotation(): State<Float> {
     val transition = rememberInfiniteTransition(label = "spinning-piece")
-    val rotation by transition.animateFloat(
+    return transition.animateFloat(
         initialValue = 0f,
         targetValue = 360f,
         animationSpec = infiniteRepeatable(tween(2400, easing = LinearEasing), RepeatMode.Restart),
         label = "spinning-piece-rotation",
     )
-    return rotation
 }
 
 @Composable
-private fun selectedPieceScale(): Float {
+private fun selectedPieceScale(): State<Float> {
     val transition = rememberInfiniteTransition(label = "selected-piece")
-    val scale by transition.animateFloat(
+    return transition.animateFloat(
         initialValue = 1f,
         targetValue = 1.08f,
         animationSpec = infiniteRepeatable(tween(550), RepeatMode.Reverse),
         label = "selected-piece-scale",
     )
-    return scale
 }
 
 @Composable

@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.BlurMaskFilter
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffColorFilter
+import android.os.Process
 import android.util.Base64
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -180,15 +181,13 @@ private fun bitmapForSvg(svg: String): android.graphics.Bitmap? = runCatching {
     bitmap
 }.getOrNull()
 
-private val pieceBitmapCache = android.util.LruCache<String, Bitmap>(64)
 private val pieceRenderCache = android.util.LruCache<String, Bitmap>(64)
 
-private fun cachedBitmapForSvg(svg: String): Bitmap? =
-    pieceBitmapCache.get(svg) ?: bitmapForSvg(svg)?.also { pieceBitmapCache.put(svg, it) }
-
 private fun cachedRenderForSvg(svg: String): Bitmap? =
-    pieceRenderCache.get(svg) ?: cachedBitmapForSvg(svg)?.let { bitmap ->
-        compositePieceBitmap(bitmap)?.also { pieceRenderCache.put(svg, it) }
+    pieceRenderCache.get(svg) ?: bitmapForSvg(svg)?.let { bitmap ->
+        val rendered = compositePieceBitmap(bitmap) ?: bitmap
+        if (rendered != bitmap) bitmap.recycle()
+        rendered.also { pieceRenderCache.put(svg, it) }
     }
 
 
@@ -206,6 +205,7 @@ private fun compositePieceBitmap(bitmap: Bitmap): Bitmap? = runCatching {
 
 fun warmPieceCache(context: Context) {
     Thread {
+        Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND)
         val appContext = context.applicationContext
         for (code in iconCodes.values) {
             for (side in listOf("w", "b")) {
