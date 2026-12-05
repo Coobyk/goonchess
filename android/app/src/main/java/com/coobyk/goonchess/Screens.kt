@@ -109,7 +109,7 @@ fun GoonchessApp(model: GameViewModel) {
             when (tab) {
                 AppTab.PLAY -> PlayScreen(model, ui, PaddingValues(0.dp))
                 AppTab.MAKER -> MakerScreen(model, PaddingValues(0.dp)) { tab = AppTab.PLAY }
-                AppTab.LEARN -> LearnScreen(PaddingValues(0.dp))
+                AppTab.LEARN -> LearnScreen(PaddingValues(0.dp), model, ui, { tab = AppTab.PLAY }, { tab = AppTab.MAKER })
             }
             if (variantsOpen) {
                 Box(
@@ -727,8 +727,8 @@ private fun MakerScreen(model: GameViewModel, padding: PaddingValues, onPlay: ()
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Text("Variant Maker", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
-        OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Name") }, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(value = description, onValueChange = { description = it }, label = { Text("Description") }, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Name") }, shape = RoundedCornerShape(0.dp), modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(value = description, onValueChange = { description = it }, label = { Text("Description") }, shape = RoundedCornerShape(0.dp), modifier = Modifier.fillMaxWidth())
 
         DimensionStepper("Width", width, { width = it }, 4..12)
         DimensionStepper("Height", height, { height = it }, 4..12)
@@ -737,10 +737,10 @@ private fun MakerScreen(model: GameViewModel, padding: PaddingValues, onPlay: ()
         makerPresets.chunked(2).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 row.forEach { piece ->
-                    FilterChip(
+                    PixelChoice(
+                        label = piece.name,
                         selected = enabledPieces[piece.id] == true,
                         onClick = { enabledPieces[piece.id] = enabledPieces[piece.id] != true },
-                        label = { Text(piece.name) },
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -761,31 +761,31 @@ private fun MakerScreen(model: GameViewModel, padding: PaddingValues, onPlay: ()
         Text("Terrain", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
             listOf("portal", "wall", "void", "oneway").forEach { kind ->
-                FilterChip(
+                PixelChoice(
+                    label = kind.replaceFirstChar { it.uppercase() },
                     selected = editorMode == "terrain" && terrainMode == kind,
                     onClick = {
                         editorMode = "terrain"
                         terrainMode = kind
                     },
-                    label = { Text(kind.replaceFirstChar { it.uppercase() }) },
                 )
             }
-            FilterChip(selected = editorMode == "erase", onClick = { editorMode = "erase" }, label = { Text("Erase") })
+            PixelChoice(label = "Erase", selected = editorMode == "erase", onClick = { editorMode = "erase" })
         }
 
         Text("Placement", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(selected = placementTeam == "white" && editorMode == "placement", onClick = { placementTeam = "white"; editorMode = "placement" }, label = { Text("White") })
-            FilterChip(selected = placementTeam == "black" && editorMode == "placement", onClick = { placementTeam = "black"; editorMode = "placement" }, label = { Text("Black") })
+            PixelChoice(label = "White", selected = placementTeam == "white" && editorMode == "placement", onClick = { placementTeam = "white"; editorMode = "placement" })
+            PixelChoice(label = "Black", selected = placementTeam == "black" && editorMode == "placement", onClick = { placementTeam = "black"; editorMode = "placement" })
             TextButton(onClick = { resetPlacements() }) { Text("Reset army") }
         }
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
             makerPresets.filter { enabledPieces[it.id] == true }.forEach { piece ->
-                FilterChip(
+                PixelChoice(
+                    label = piece.symbol,
                     selected = placementPiece == piece.id && editorMode == "placement",
                     onClick = { placementPiece = piece.id; editorMode = "placement" },
-                    label = { Text(piece.symbol) },
                 )
             }
         }
@@ -850,16 +850,35 @@ private fun DimensionStepper(label: String, value: Int, onChange: (Int) -> Unit,
     }
 }
 
+
+@Composable
+private fun PixelChoice(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Box(
+        modifier
+            .pixelPanel(
+                if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+                pixelEdge(),
+                pixelShadow(),
+                shadowSize = 2.dp,
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 7.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(label, fontFamily = MedeoPixel, fontSize = 10.sp, maxLines = 1)
+    }
+}
+
 @Composable
 private fun RuleChips(values: List<String>, selected: MutableMap<String, Boolean>) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         values.chunked(3).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 row.forEach { value ->
-                    FilterChip(
+                    PixelChoice(
+                        label = value,
                         selected = selected[value] == true,
                         onClick = { selected[value] = selected[value] != true },
-                        label = { Text(value) },
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -883,7 +902,7 @@ private fun MakerBoardEditor(
         modifier = Modifier
             .fillMaxWidth()
             .aspectRatio(width.toFloat() / height.toFloat())
-            .clip(RoundedCornerShape(6.dp)),
+            .pixelPanel(Color.Transparent, pixelEdge(), pixelShadow(), shadowSize = 4.dp),
     ) {
         for (y in 0 until height) {
             Row(Modifier.weight(1f)) {
@@ -1036,23 +1055,137 @@ private suspend fun buildVariantJson(
 }
 
 @Composable
-private fun LearnScreen(padding: PaddingValues) {
+private fun LearnScreen(padding: PaddingValues, model: GameViewModel, ui: GameUiState, onPlay: () -> Unit, onMaker: () -> Unit) {
+    val state = ui.state
+    var learnTab by remember { mutableStateOf("overview") }
     Column(
         modifier = Modifier
             .fillMaxSize()
             .padding(padding)
             .verticalScroll(rememberScrollState())
-            .padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Text("Learn Goonchess", fontFamily = MedeoPixel, fontSize = 26.sp)
-        Text("The same rulebook structure as the website, recreated natively. Interactive tactics and piece playgrounds are still being ported.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        LearnPanel("How variants work", "A variant is a board, armies, terrain, movement rules and win conditions. Goonchess evaluates the exact rules engine locally, so custom pieces, portals, blasts, pockets and alternate victories behave the same as on the web.")
-        LearnPanel("Movement", "Tap one of your pieces to show legal destinations. Quiet moves use the white-ringed dot; captures use the rose square ring. Tap the destination to move, or tap the piece again to put it down.")
-        LearnPanel("Terrain", "Walls block movement, voids remove squares, portals relocate pieces, and one-way terrain restricts directions. Terrain is painted in the Maker and rendered directly on the board.")
-        LearnPanel("Rules", "Atomic explosions, Crazyhouse pockets, forced captures, predator armies, spinning pieces, turning pieces and puppet pieces are all evaluated by the bundled Goonchess engine.")
-        LearnPanel("Winning", "Besides checkmate, variants can use king capture, elimination, points, center control, three-check, antichess, racing and predator win conditions.")
+        if (state == null) {
+            Text("Loading rulebook…", modifier = Modifier.padding(top = 80.dp), textAlign = TextAlign.Center)
+            return@Column
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(state.variant.name, fontFamily = MedeoPixel, fontSize = 22.sp, maxLines = 1)
+                Text(
+                    "${state.variant.board.width}×${state.variant.board.height} · ${state.pieceTypes.size} pieces · ${state.variant.teams.size} armies",
+                    fontFamily = JetBrainsMono,
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            WebButton("Maker", onMaker, compact = true, icon = WebIconKind.MAKER)
+            Spacer(Modifier.size(8.dp))
+            WebButton("Play", onPlay, compact = true, icon = WebIconKind.PLAY)
+        }
+
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
+            listOf("overview" to "Overview", "pieces" to "Pieces", "tactics" to "Tactics", "modes" to "Modes").forEach { (id, label) ->
+                PixelChoice(label, learnTab == id, { learnTab = id })
+            }
+        }
+
+        when (learnTab) {
+            "overview" -> {
+                LearnPanel("Armies", state.variant.teams.mapIndexed { index, team ->
+                    "${index + 1}. ${team.name} — moves ${team.forward}, ${state.variant.setup.count { it.team == team.id }} pieces"
+                }.joinToString("\n"))
+                Text("Starting position", fontFamily = MedeoPixel, fontSize = 15.sp)
+                GoonBoard(state = state, selected = ui.selected, legalMoves = ui.legalMoves, onSquareClick = model::selectSquare, turnView = ui.turnView)
+                val rules = state.variant.rules.orEmpty()
+                if (rules.isNotEmpty()) LearnPanel("Special rules", rules.joinToString("\n") { ruleCopy(it) })
+                val terrain = state.variant.board.tiles.flatten().groupingBy { it.terrain }.eachCount().filterKeys { it != "normal" }
+                if (terrain.isNotEmpty()) LearnPanel("Terrain", terrain.entries.joinToString("\n") { (kind, count) -> "${kind.replaceFirstChar { it.uppercase() }} — $count square${if (count == 1) "" else "s"}" })
+                LearnPanel("Winning", state.variant.winConditions.joinToString("\n") { winCopy(it.kind) })
+            }
+            "pieces" -> {
+                state.pieceTypes.values.forEach { piece ->
+                    val teamIndex = state.variant.setup.indexOfFirst { it.typeId == piece.id }.let { index ->
+                        if (index < 0) 0 else state.variant.teams.indexOfFirst { it.id == state.variant.setup[index].team }.coerceAtLeast(0)
+                    }
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .pixelPanel(MaterialTheme.colorScheme.surface, pixelEdge(), pixelShadow(), shadowSize = 4.dp)
+                            .padding(10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        GoonPiece(piece, teamIndex, 42.dp)
+                        Column(Modifier.weight(1f)) {
+                            Text(piece.name, fontFamily = MedeoPixel, fontSize = 14.sp)
+                            Text("Symbol ${piece.symbol} · value ${piece.value}", fontFamily = JetBrainsMono, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(pieceDescription(piece), style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+            }
+            "tactics" -> {
+                LearnPanel("Tactics trainer", "Use the current board as a tactical sandbox: look for checks, captures, terrain escapes, pocket drops and alternate win-condition threats. The fully scored puzzle trainer from the website is not reproduced here yet.")
+                GoonBoard(state = state, selected = ui.selected, legalMoves = ui.legalMoves, onSquareClick = model::selectSquare, turnView = ui.turnView)
+            }
+            else -> {
+                ui.templates.forEach { template ->
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .pixelPanel(MaterialTheme.colorScheme.surface, pixelEdge(), pixelShadow(), shadowSize = 3.dp)
+                            .padding(10.dp),
+                    ) {
+                        Text(template.name, fontFamily = MedeoPixel, fontSize = 13.sp)
+                        Text(template.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+        }
     }
+}
+
+private fun ruleCopy(rule: String): String = when (rule) {
+    "atomic" -> "Atomic — captures explode the surrounding squares."
+    "crazyhouse" -> "Crazyhouse — captured pieces join the capturer's pocket and can be dropped back."
+    "forcedCapture" -> "Forced capture — a capture must be played when one is available."
+    "noCheck" -> "No check — check and checkmate pressure are disabled."
+    "noCastle" -> "No castling — royal pieces cannot castle."
+    "predator" -> "Predator — a hunting piece consumes the opposing army."
+    "loyalty" -> "Loyalty — pieces can change allegiance under the variant rules."
+    "hypergamy" -> "Hypergamy — pieces promote by capturing stronger pieces."
+    "spinning" -> "Spinning — pieces rotate continuously and act in their current orientation."
+    "turning" -> "Turning — pieces rotate after moving."
+    "puppet" -> "Puppet — pieces may be controlled indirectly."
+    else -> rule
+}
+
+private fun winCopy(kind: String): String = when (kind) {
+    "checkmate" -> "Checkmate — trap the royal piece."
+    "kingCapture" -> "King capture — taking the royal piece wins."
+    "elimination" -> "Elimination — capture the entire army."
+    "points" -> "Points — reach the variant's score target."
+    "center" -> "Center — bring the royal piece to the central hill."
+    "threeCheck" -> "Three-check — give check three times."
+    "antichess" -> "Antichess — lose your pieces or leave yourself without a move."
+    "race" -> "Race — reach the far rank first."
+    "predator" -> "Predator — hunt or deplete the prey army."
+    else -> kind
+}
+
+private fun pieceDescription(piece: PieceType): String {
+    val traits = buildList {
+        if (piece.flags.royal) add("royal")
+        if (piece.flags.dice) add("dice-driven")
+        if (piece.flags.random) add("randomized")
+        if (piece.flags.predator) add("predator")
+        if (piece.flags.mustCapture) add("must capture")
+        if (piece.flags.uncapturable) add("uncapturable")
+        if (piece.flags.jump) add("jumping movement")
+    }
+    return if (traits.isEmpty()) "Movement and effects are defined by this variant and evaluated by the exact rules engine." else traits.joinToString(" · ")
 }
 
 @Composable
