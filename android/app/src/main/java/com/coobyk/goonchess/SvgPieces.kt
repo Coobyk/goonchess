@@ -173,6 +173,27 @@ private fun bitmapForSvg(svg: String): android.graphics.Bitmap? = runCatching {
     bitmap
 }.getOrNull()
 
+private val pieceBitmapCache = android.util.LruCache<String, Bitmap>(64)
+private val pieceShadowCache = android.util.LruCache<String, Bitmap>(64)
+
+private fun cachedBitmapForSvg(svg: String): Bitmap? =
+    pieceBitmapCache.get(svg) ?: bitmapForSvg(svg)?.also { pieceBitmapCache.put(svg, it) }
+
+private fun cachedShadowForSvg(svg: String, bitmap: Bitmap): Bitmap? =
+    pieceShadowCache.get(svg) ?: shadowBitmapFor(bitmap)?.also { pieceShadowCache.put(svg, it) }
+
+
+private fun shadowBitmapFor(bitmap: Bitmap): Bitmap? = runCatching {
+    val shadow = Bitmap.createBitmap(bitmap.width, bitmap.height, Bitmap.Config.ARGB_8888)
+    val canvas = android.graphics.Canvas(shadow)
+    val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        colorFilter = PorterDuffColorFilter(0x73000000, PorterDuff.Mode.SRC_IN)
+        maskFilter = BlurMaskFilter(7f, BlurMaskFilter.Blur.NORMAL)
+    }
+    canvas.drawBitmap(bitmap, 0f, 8f, paint)
+    shadow
+}.getOrNull()
+
 @Composable
 fun GoonPiece(
     piece: PieceType,
@@ -184,32 +205,17 @@ fun GoonPiece(
     val context = LocalContext.current
     val svg = remember(context, piece, teamIndex) { pieceSvg(context, piece, teamIndex) }
     if (svg != null) {
-        val bitmap = remember(svg) { bitmapForSvg(svg) }
+        val bitmap = remember(svg) { cachedBitmapForSvg(svg) }
         if (bitmap != null) {
             val image = remember(bitmap) { bitmap.asImageBitmap() }
-            val shadowPaint = remember {
-                android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-                    colorFilter = PorterDuffColorFilter(0x73000000, PorterDuff.Mode.SRC_IN)
-                    maskFilter = BlurMaskFilter(7f, BlurMaskFilter.Blur.NORMAL)
-                }
-            }
-            Canvas(
-                modifier = modifier
-                    .size(size)
-                    .graphicsLayer { alpha = if (muted) 0.7f else 1f },
-            ) {
+            val shadow = remember(svg) { cachedShadowForSvg(svg, bitmap)?.asImageBitmap() }
+            Canvas(modifier = modifier.size(size)) {
                 val canvasSize = this.size
                 val width = canvasSize.width.roundToInt().coerceAtLeast(1)
                 val height = canvasSize.height.roundToInt().coerceAtLeast(1)
-                val source = android.graphics.Rect(0, 0, bitmap.width, bitmap.height)
-                val target = android.graphics.RectF(0f, 0f, width.toFloat(), height.toFloat())
-                drawIntoCanvas { canvas ->
-                    canvas.nativeCanvas.save()
-                    canvas.nativeCanvas.translate(0f, 2.dp.toPx())
-                    canvas.nativeCanvas.drawBitmap(bitmap, source, target, shadowPaint)
-                    canvas.nativeCanvas.restore()
-                }
-                drawImage(image, dstSize = IntSize(width, height))
+                val alpha = if (muted) 0.7f else 1f
+                if (shadow != null) drawImage(shadow, dstSize = IntSize(width, height), alpha = alpha)
+                drawImage(image, dstSize = IntSize(width, height), alpha = alpha)
             }
             return
         }

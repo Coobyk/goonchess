@@ -30,7 +30,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.ImageShader
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ShaderBrush
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
@@ -41,6 +45,22 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.shape.CircleShape
+
+
+private val grainBrushes = mutableMapOf<Int, ShaderBrush>()
+
+private fun grainBrush(cellPx: Int): ShaderBrush = grainBrushes.getOrPut(cellPx) {
+    val side = (cellPx * 2).coerceAtLeast(2)
+    val bitmap = android.graphics.Bitmap.createBitmap(side, side, android.graphics.Bitmap.Config.ARGB_8888)
+    val canvas = android.graphics.Canvas(bitmap)
+    val paint = android.graphics.Paint().apply { color = android.graphics.Color.WHITE }
+    canvas.drawRect(0f, 0f, cellPx.toFloat(), cellPx.toFloat(), paint)
+    canvas.drawRect(cellPx.toFloat(), cellPx.toFloat(), side.toFloat(), side.toFloat(), paint)
+    object : ShaderBrush() {
+        override fun createShader(size: androidx.compose.ui.geometry.Size): android.graphics.Shader =
+            ImageShader(bitmap.asImageBitmap(), TileMode.Repeated, TileMode.Repeated)
+    }
+}
 
 fun Modifier.pixelPanel(
     background: Color,
@@ -53,17 +73,12 @@ fun Modifier.pixelPanel(
         val shadowPx = shadowSize.toPx()
         drawRect(shadow, topLeft = Offset(shadowPx, shadowPx), size = size)
         drawRect(background)
-        val cell = 2.dp.toPx()
-        var y = 0f
-        var row = 0
-        while (y < size.height) {
-            var x = if (row % 2 == 0) 0f else cell
-            while (x < size.width) {
-                drawRect(grain, topLeft = Offset(x, y), size = androidx.compose.ui.geometry.Size(cell, cell))
-                x += cell * 2
-            }
-            y += cell
-            row++
+        if (background != Color.Transparent) {
+            val cell = 2.dp.toPx().toInt().coerceAtLeast(1)
+            drawRect(
+                brush = grainBrush(cell),
+                colorFilter = ColorFilter.tint(grain),
+            )
         }
     }
     .border(2.dp, edge)

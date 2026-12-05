@@ -2,7 +2,7 @@
 set -euo pipefail
 
 adb wait-for-device
-./android/gradlew -p android :app:installDebug --no-daemon
+./android/gradlew -p android :app:installRelease --no-daemon
 adb shell am start -n com.coobyk.goonchess/.MainActivity
 sleep 20
 adb shell pidof com.coobyk.goonchess
@@ -70,6 +70,7 @@ adb exec-out screencap -p > android-emulator.png
 adb shell uiautomator dump /sdcard/goonchess-ui.xml
 adb exec-out cat /sdcard/goonchess-ui.xml > android-ui.xml
 adb logcat -d > android-logcat.txt
+adb shell dumpsys gfxinfo com.coobyk.goonchess framestats > android-gfxinfo.txt || true
 
 python3 - <<'PY'
 import xml.etree.ElementTree as ET

@@ -46,6 +46,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.sin
+import kotlinx.coroutines.delay
 
 private val LightSquare = Color(0xFFF0D9B5)
 private val DarkSquare = Color(0xFFB58863)
@@ -81,6 +82,7 @@ fun GoonBoard(
     val previousPositions = previousPositionsState.value
     val previousPieces = previousPiecesState.value
     LaunchedEffect(positions, state.pieces) {
+        delay(320)
         previousPositionsState.value = positions
         previousPiecesState.value = state.pieces
     }
@@ -263,11 +265,9 @@ private fun MovingBoardPiece(
     val alpha = if (appeared) t.coerceIn(0f, 1f) else 1f
     val turnRotation by animateFloatAsState(if (turning) orientation * 45f else 0f, tween(380, easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)), label = "piece-turn")
     val spinRotation = if (spinning) continuousPieceRotation() else 0f
-    GoonPiece(
-        piece = piece,
-        teamIndex = teamIndex,
-        size = cell * 0.78f,
-        modifier = Modifier.graphicsLayer {
+    val animated = moved || appeared || selectedScale != 1f || turning || spinning || viewerRotation != 0f
+    val visualModifier = if (animated) {
+        Modifier.graphicsLayer {
             val dx = if (moved) (previous!!.x - target.x) * cellPx * (1f - t) else 0f
             val dy = if (moved) (previous!!.y - target.y) * cellPx * (1f - t) else 0f
             translationX = dx
@@ -277,7 +277,15 @@ private fun MovingBoardPiece(
             scaleY = totalScale
             this.alpha = alpha
             rotationZ = turnRotation + spinRotation + viewerRotation
-        },
+        }
+    } else {
+        Modifier
+    }
+    GoonPiece(
+        piece = piece,
+        teamIndex = teamIndex,
+        size = cell * 0.78f,
+        modifier = visualModifier,
     )
 }
 
