@@ -44,6 +44,15 @@ data class PieceFlags(
 data class Promotion(val typeIds: List<String> = emptyList())
 
 @Serializable
+data class PieceArtLayer(
+    val shape: String,
+    val x: Double,
+    val y: Double,
+    val scale: Double,
+    val crown: Boolean? = null,
+)
+
+@Serializable
 data class PieceType(
     val id: String,
     val name: String,
@@ -53,6 +62,9 @@ data class PieceType(
     val flags: PieceFlags = PieceFlags(),
     val promotion: Promotion? = null,
     val lives: Int? = null,
+    val presentation: String? = null,
+    val art: List<PieceArtLayer>? = null,
+    val images: List<String?>? = null,
 )
 
 @Serializable

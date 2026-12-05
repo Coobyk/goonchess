@@ -1,6 +1,7 @@
 package com.coobyk.goonchess
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -128,13 +129,16 @@ fun GoonchessApp(model: GameViewModel) {
 @Composable
 private fun PlayScreen(model: GameViewModel, ui: GameUiState, padding: PaddingValues) {
     val state = ui.state
+    var opponentOpen by remember { mutableStateOf(false) }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
             .padding(padding)
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         if (ui.loading || state == null) {
             Spacer(Modifier.height(100.dp))
@@ -143,66 +147,112 @@ private fun PlayScreen(model: GameViewModel, ui: GameUiState, padding: PaddingVa
             return@Column
         }
 
-        StatusCard(ui, state, model)
+        val bottomTeamIndex = 0
+        val topTeamIndex = if (state.variant.teams.size > 1) 1 else 0
+        val bottomTeam = state.variant.teams[bottomTeamIndex]
+        val topTeam = state.variant.teams[topTeamIndex]
+
+        if (state.winner != null) {
+            ElevatedCard(shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            if (state.winner == "draw") "Draw" else "${state.variant.teams.firstOrNull { it.id == state.winner }?.name ?: state.winner} wins",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Text(statusText(state.status), style = MaterialTheme.typography.bodySmall)
+                    }
+                    Button(onClick = model::restart) { Text("Play again") }
+                }
+            }
+        }
+
+        TeamPlate(
+            state = state,
+            team = topTeam,
+            active = state.turn == topTeam.id && state.winner == null,
+            inCheck = ui.check && model.controlledTeamId(state) == topTeam.id,
+            selectedPocketType = ui.selectedPocketType,
+            onSelectPocket = model::selectPocket,
+        )
+
         GoonBoard(
             state = state,
             selected = ui.selected,
             legalMoves = ui.legalMoves,
             onSquareClick = model::selectSquare,
         )
-        PocketRow(
+
+        TeamPlate(
             state = state,
-            controlledTeam = model.controlledTeamId(state),
-            selectedType = ui.selectedPocketType,
-            onSelect = model::selectPocket,
+            team = bottomTeam,
+            active = state.turn == bottomTeam.id && state.winner == null,
+            inCheck = ui.check && model.controlledTeamId(state) == bottomTeam.id,
+            selectedPocketType = ui.selectedPocketType,
+            onSelectPocket = model::selectPocket,
         )
 
-        Text("Opponent", style = MaterialTheme.typography.labelLarge)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
-            BotLevel.entries.forEach { level ->
-                FilterChip(
-                    selected = ui.botLevel == level,
-                    onClick = { model.setBotLevel(level) },
-                    label = { Text(level.label) },
-                )
-            }
-        }
+        MoveTicker(state)
 
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            OutlinedButton(onClick = model::restart, modifier = Modifier.weight(1f)) {
+                Text("Restart", maxLines = 1)
+            }
             OutlinedButton(onClick = model::undo, enabled = ui.canUndo, modifier = Modifier.weight(1f)) {
-                Text("Undo")
+                Text("Undo", maxLines = 1)
             }
-            OutlinedButton(onClick = model::passIfStaggered, modifier = Modifier.weight(1f)) {
-                Text("Pass")
+            OutlinedButton(onClick = { opponentOpen = true }, modifier = Modifier.weight(1f)) {
+                Text(if (ui.botThinking) "Bot…" else "Opponent", maxLines = 1)
             }
         }
 
-        if (state.moveHistory.isNotEmpty()) {
-            ElevatedCard(shape = MaterialTheme.shapes.large) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Moves", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    state.moveHistory.chunked(2).forEachIndexed { index, pair ->
-                        Text(
-                            text = "${index + 1}. " + pair.joinToString("  ") { it.san ?: it.notation },
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
+        if (state.variant.rules?.contains("staggered") == true || state.pieces.values.any { it.staggered == true }) {
+            TextButton(onClick = model::passIfStaggered, modifier = Modifier.fillMaxWidth()) { Text("Pass staggered turn") }
+        }
+    }
+
+    if (opponentOpen) {
+        AlertDialog(
+            onDismissRequest = { opponentOpen = false },
+            title = { Text("Opponent") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    BotLevel.entries.forEach { level ->
+                        Button(
+                            onClick = {
+                                model.setBotLevel(level)
+                                opponentOpen = false
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(if (ui.botLevel == level) "✓ ${level.label}" else level.label)
+                        }
                     }
                 }
-            }
-        }
+            },
+            confirmButton = {},
+            dismissButton = { TextButton(onClick = { opponentOpen = false }) { Text("Close") } },
+        )
     }
 
     ui.pendingPromotion?.let { pending ->
         val pieces = state?.pieceTypes.orEmpty()
+        val teamIndex = state?.variant?.teams?.indexOfFirst { it.id == state.turn }?.coerceAtLeast(0) ?: 0
         AlertDialog(
             onDismissRequest = model::cancelPromotion,
             title = { Text("Promote to") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     pending.move.promotionOptions.orEmpty().forEach { typeId ->
                         val type = pieces[typeId]
-                        Button(onClick = { model.choosePromotion(typeId) }, modifier = Modifier.fillMaxWidth()) {
-                            Text(type?.name ?: typeId)
+                        if (type != null) {
+                            OutlinedButton(onClick = { model.choosePromotion(typeId) }) {
+                                GoonPiece(type, teamIndex, 34.dp)
+                            }
                         }
                     }
                 }
@@ -213,39 +263,138 @@ private fun PlayScreen(model: GameViewModel, ui: GameUiState, padding: PaddingVa
     }
 }
 
+private fun statusText(status: String): String = when (status) {
+    "checkmate" -> "Checkmate"
+    "royal-captured" -> "Royal captured"
+    "eliminated" -> "Army eliminated"
+    "points" -> "Point target reached"
+    "stalemate" -> "Stalemate — draw"
+    "timeout" -> "Time ran out"
+    "threefold" -> "Draw by threefold repetition"
+    "center" -> "The king took the hill"
+    "three-check" -> "The third check"
+    "antichess" -> "No pieces, or no move to make"
+    "race" -> "The king reached the far rank"
+    "resign" -> "Resigned"
+    "predator-kill" -> "The King slew the Predator"
+    "predator-depletion" -> "The Predator ate every pawn and minor piece"
+    "jealousy" -> "The jealous King exploded"
+    else -> "Game over"
+}
+
 @Composable
-private fun StatusCard(ui: GameUiState, state: GameState, model: GameViewModel) {
-    val turnTeam = state.variant.teams.firstOrNull { it.id == state.turn }
-    val controlledTeam = state.variant.teams.firstOrNull { it.id == model.controlledTeamId(state) }
-    val status = when {
-        state.winner == "draw" -> "Draw"
-        state.winner != null -> "${state.variant.teams.firstOrNull { it.id == state.winner }?.name ?: state.winner} wins"
-        ui.botThinking -> "Bot is thinking…"
-        controlledTeam?.id != state.turn -> "${controlledTeam?.name ?: "Controlled"} to move (${turnTeam?.name ?: state.turn}'s turn)"
-        else -> "${turnTeam?.name ?: state.turn} to move"
-    }
-    ElevatedCard(
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Box(
-                Modifier
-                    .size(18.dp)
-                    .background(parseColor(turnTeam?.color, MaterialTheme.colorScheme.primary), CircleShape),
+private fun TeamPlate(
+    state: GameState,
+    team: TeamConfig,
+    active: Boolean,
+    inCheck: Boolean,
+    selectedPocketType: String?,
+    onSelectPocket: (String) -> Unit,
+) {
+    val teamIndex = state.variant.teams.indexOfFirst { it.id == team.id }.coerceAtLeast(0)
+    val valueOf = { typeId: String -> state.pieceTypes[typeId]?.value ?: 0.0 }
+    val lostValue = state.captured.filter { it.team == team.id }.sumOf { valueOf(it.typeId) }
+    val otherLostValue = state.captured.filter { it.team != team.id }.sumOf { valueOf(it.typeId) }
+    val advantage = otherLostValue - lostValue
+    val pocket = state.hands?.get(team.id).orEmpty().filter { it.value > 0 }
+    val captured = state.captured.filter { it.team == team.id }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .background(if (active) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer)
+            .border(
+                1.dp,
+                if (active) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+                RoundedCornerShape(10.dp),
             )
-            Column(Modifier.weight(1f)) {
-                Text(state.variant.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                Text(status, style = MaterialTheme.typography.bodyMedium)
-                if (ui.check && state.winner == null) {
-                    Text("Check", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Box(
+            Modifier
+                .size(10.dp)
+                .background(parseColor(team.color, MaterialTheme.colorScheme.primary), CircleShape),
+        )
+        Text(
+            team.name,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+        )
+        if (inCheck) {
+            Text("Check", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+        }
+        if (state.variant.rules?.contains("threeCheck") == true) {
+            Text("${state.checks?.get(team.id) ?: 0}/3", style = MaterialTheme.typography.labelSmall)
+        }
+        Row(
+            modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(2.dp, Alignment.End),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (pocket.isNotEmpty()) {
+                pocket.forEach { (typeId, count) ->
+                    val type = state.pieceTypes[typeId] ?: return@forEach
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(7.dp))
+                            .background(if (selectedPocketType == typeId) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
+                            .clickable { onSelectPocket(typeId) }
+                            .padding(horizontal = 4.dp, vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        GoonPiece(type, teamIndex, 20.dp)
+                        Text("×$count", style = MaterialTheme.typography.labelSmall)
+                    }
                 }
-                state.roll?.let { Text("Dice roll: ${it.value}", fontWeight = FontWeight.Bold) }
+            } else {
+                captured.forEach { capture ->
+                    val type = state.pieceTypes[capture.typeId] ?: return@forEach
+                    GoonPiece(type, teamIndex, 18.dp, muted = true)
+                }
+                if (captured.isEmpty()) {
+                    Text(if (state.hands != null) "Pocket empty" else "", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
+        }
+        if (advantage != 0.0) {
+            Text(
+                text = (if (advantage > 0) "+" else "") + if (advantage % 1.0 == 0.0) advantage.toInt().toString() else advantage.toString(),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun MoveTicker(state: GameState) {
+    if (state.moveHistory.isEmpty()) return
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 8.dp, vertical = 5.dp),
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        state.moveHistory.forEachIndexed { index, move ->
+            val label = if (index % 2 == 0) "${index / 2 + 1}. ${move.san ?: move.notation}" else (move.san ?: move.notation)
+            Text(
+                label,
+                style = MaterialTheme.typography.labelMedium,
+                color = if (index == state.moveHistory.lastIndex) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                fontWeight = if (index == state.moveHistory.lastIndex) FontWeight.Bold else FontWeight.Normal,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(if (index == state.moveHistory.lastIndex) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
+                    .padding(horizontal = 6.dp, vertical = 3.dp),
+            )
         }
     }
 }
@@ -533,8 +682,7 @@ private fun MakerBoardEditor(
         modifier = Modifier
             .fillMaxWidth()
             .aspectRatio(width.toFloat() / height.toFloat())
-            .clip(RoundedCornerShape(18.dp))
-            .borderedEditor(),
+            .clip(RoundedCornerShape(6.dp)),
     ) {
         for (y in 0 until height) {
             Row(Modifier.weight(1f)) {
@@ -565,11 +713,13 @@ private fun MakerBoardEditor(
                     ) {
                         if (placement != null) {
                             val preset = makerPresets.firstOrNull { it.id == placement.first }
-                            Text(
-                                pieceGlyph(preset?.icon ?: "custom", if (placement.second == "white") 0 else 1, preset?.symbol ?: "?"),
-                                color = if (placement.second == "white") Color.White else Color.Black,
-                                fontWeight = FontWeight.Black,
-                            )
+                            if (preset != null) {
+                                GoonPiece(
+                                    piece = PieceType(preset.id, preset.name, preset.icon, preset.symbol, preset.value),
+                                    teamIndex = if (placement.second == "white") 0 else 1,
+                                    size = 28.dp,
+                                )
+                            }
                         } else when (kind) {
                             "portal" -> Text("◎", color = Color.White)
                             "oneway" -> Text("➜", color = Color.White)

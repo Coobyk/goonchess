@@ -283,6 +283,28 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         _ui.update { it.copy(pendingPromotion = null) }
     }
 
+    fun restart() {
+        val initialJson = undoStates.firstOrNull() ?: return
+        botToken += 1
+        val initial = engine.decodeState(initialJson)
+        undoStates.clear()
+        undoStates.add(initialJson)
+        _ui.update {
+            it.copy(
+                stateJson = initialJson,
+                state = initial,
+                check = false,
+                selected = null,
+                legalMoves = emptyList(),
+                selectedPocketType = null,
+                pendingPromotion = null,
+                botThinking = false,
+                canUndo = false,
+            )
+        }
+        persistState(initialJson)
+    }
+
     fun undo() {
         if (undoStates.size <= 1) return
         botToken += 1
