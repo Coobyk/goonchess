@@ -7,6 +7,9 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.lifecycle.viewmodel.compose.viewModel
 
 class MainActivity : ComponentActivity() {
@@ -14,9 +17,16 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            GoonchessTheme {
+            val model: GameViewModel = viewModel()
+            val ui by model.ui.collectAsState()
+            val systemDark = isSystemInDarkTheme()
+            val darkTheme = when (ui.themeMode) {
+                1 -> false
+                2 -> true
+                else -> systemDark
+            }
+            GoonchessTheme(darkTheme = darkTheme) {
                 Surface(modifier = Modifier.fillMaxSize()) {
-                    val model: GameViewModel = viewModel()
                     GoonchessApp(model)
                 }
             }

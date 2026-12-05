@@ -52,6 +52,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -73,6 +75,7 @@ fun GoonchessApp(model: GameViewModel) {
     var tab by remember { mutableStateOf(AppTab.PLAY) }
     var variantsOpen by remember { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
+    val clipboard = LocalClipboardManager.current
     val variantName = ui.state?.variant?.name ?: "Classic Chess"
 
     LaunchedEffect(ui.error) {
@@ -84,7 +87,11 @@ fun GoonchessApp(model: GameViewModel) {
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
-        topBar = { WebHeader(variantName) { variantsOpen = true } },
+        topBar = {
+            WebHeader(variantName, { variantsOpen = true }, model::cycleThemeMode, ui.soundEnabled, model::toggleSound) {
+                clipboard.setText(AnnotatedString(ui.stateJson.orEmpty()))
+            }
+        },
         bottomBar = {
             WebBottomNav(
                 tab = tab,
@@ -138,13 +145,15 @@ fun GoonchessApp(model: GameViewModel) {
 private fun PlayScreen(model: GameViewModel, ui: GameUiState, padding: PaddingValues) {
     val state = ui.state
     var opponentOpen by remember { mutableStateOf(false) }
+    var clockOpen by remember { mutableStateOf(false) }
+    var exportOpen by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .padding(padding)
             .padding(horizontal = 10.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         if (ui.loading || state == null) {
@@ -160,21 +169,22 @@ private fun PlayScreen(model: GameViewModel, ui: GameUiState, padding: PaddingVa
         val topTeam = state.variant.teams[topTeamIndex]
 
         if (state.winner != null) {
-            ElevatedCard(shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth()) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            if (state.winner == "draw") "Draw" else "${state.variant.teams.firstOrNull { it.id == state.winner }?.name ?: state.winner} wins",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                        )
-                        Text(statusText(state.status), style = MaterialTheme.typography.bodySmall)
-                    }
-                    Button(onClick = model::restart) { Text("Play again") }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .pixelPanel(MaterialTheme.colorScheme.surface, pixelEdge(), pixelShadow(), shadowSize = 4.dp)
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        if (state.winner == "draw") "Draw" else "${state.variant.teams.firstOrNull { it.id == state.winner }?.name ?: state.winner} wins",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text(statusText(state.status), style = MaterialTheme.typography.bodySmall)
                 }
+                WebButton("Play again", model::restart)
             }
         }
 
@@ -185,6 +195,7 @@ private fun PlayScreen(model: GameViewModel, ui: GameUiState, padding: PaddingVa
             inCheck = ui.check && model.controlledTeamId(state) == topTeam.id,
             selectedPocketType = ui.selectedPocketType,
             onSelectPocket = model::selectPocket,
+            clockText = clockText(ui, state, topTeam.id),
         )
 
         GoonBoard(
@@ -192,6 +203,7 @@ private fun PlayScreen(model: GameViewModel, ui: GameUiState, padding: PaddingVa
             selected = ui.selected,
             legalMoves = ui.legalMoves,
             onSquareClick = model::selectSquare,
+            turnView = ui.turnView,
         )
 
         TeamPlate(
@@ -201,6 +213,7 @@ private fun PlayScreen(model: GameViewModel, ui: GameUiState, padding: PaddingVa
             inCheck = ui.check && model.controlledTeamId(state) == bottomTeam.id,
             selectedPocketType = ui.selectedPocketType,
             onSelectPocket = model::selectPocket,
+            clockText = clockText(ui, state, bottomTeam.id),
         )
 
         MoveTicker(state, ui.canUndo, ui.canRedo, model::undo, model::redo)
@@ -212,15 +225,75 @@ private fun PlayScreen(model: GameViewModel, ui: GameUiState, padding: PaddingVa
                 WebButton(if (ui.botThinking) "Bot…" else "Opponent", { opponentOpen = true }, Modifier.weight(1f), WebIconKind.BOT, active = ui.botLevel != BotLevel.OFF)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                WebButton("Clock", {}, Modifier.weight(1f), WebIconKind.CLOCK, enabled = false)
-                WebButton("Turn view", {}, Modifier.weight(1f), WebIconKind.TURN, enabled = false)
-                WebButton("Export", {}, Modifier.weight(1f), WebIconKind.EXPORT, enabled = false)
+                WebButton("Clock", { clockOpen = true }, Modifier.weight(1f), WebIconKind.CLOCK, active = ui.clockMinutes > 0)
+                WebButton(if (ui.turnView == 0) "Turn view" else if (ui.turnView == 1) "Turn · board" else "Turn · pieces", model::cycleTurnView, Modifier.weight(1f), WebIconKind.TURN, active = ui.turnView != 0)
+                WebButton("Export", { exportOpen = true }, Modifier.weight(1f), WebIconKind.EXPORT)
             }
         }
 
         if (state.variant.rules?.contains("staggered") == true || state.pieces.values.any { it.staggered == true }) {
             TextButton(onClick = model::passIfStaggered, modifier = Modifier.fillMaxWidth()) { Text("Pass staggered turn") }
         }
+    }
+
+    if (exportOpen) {
+        val clipboard = LocalClipboardManager.current
+        AlertDialog(
+            onDismissRequest = { exportOpen = false },
+            title = { Text("Export") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Copy the game in a form you can save or send.", style = MaterialTheme.typography.bodySmall)
+                    WebButton("Copy move list", {
+                        val moves = state?.moveHistory.orEmpty().mapIndexed { index, move ->
+                            val number = index / 2 + 1
+                            if (index % 2 == 0) "$number. ${move.notation}" else "$number… ${move.notation}"
+                        }.joinToString("\n")
+                        clipboard.setText(AnnotatedString(moves.ifEmpty { "No moves yet." }))
+                        exportOpen = false
+                    }, Modifier.fillMaxWidth(), WebIconKind.EXPORT)
+                    WebButton("Copy game state", {
+                        clipboard.setText(AnnotatedString(ui.stateJson.orEmpty()))
+                        exportOpen = false
+                    }, Modifier.fillMaxWidth(), WebIconKind.SHARE)
+                }
+            },
+            confirmButton = {},
+            dismissButton = { TextButton(onClick = { exportOpen = false }) { Text("Close") } },
+        )
+    }
+
+    if (clockOpen) {
+        val presets = listOf(
+            Triple("No clock", 0, 0), Triple("1 + 0", 1, 0), Triple("3 + 0", 3, 0), Triple("3 + 2", 3, 2),
+            Triple("5 + 0", 5, 0), Triple("5 + 3", 5, 3), Triple("10 + 0", 10, 0), Triple("15 + 10", 15, 10),
+        )
+        AlertDialog(
+            onDismissRequest = { clockOpen = false },
+            title = { Text("Clock") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Minutes per side, with seconds added after every move. Changing the time control restarts the clock.", style = MaterialTheme.typography.bodySmall)
+                    presets.chunked(2).forEach { row ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                            row.forEach { (label, minutes, increment) ->
+                                WebButton(
+                                    label,
+                                    {
+                                        model.setClock(minutes, increment)
+                                        clockOpen = false
+                                    },
+                                    Modifier.weight(1f),
+                                    active = ui.clockMinutes == minutes && ui.clockIncrement == increment,
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = { TextButton(onClick = { clockOpen = false }) { Text("Close") } },
+        )
     }
 
     if (opponentOpen) {
@@ -271,6 +344,19 @@ private fun PlayScreen(model: GameViewModel, ui: GameUiState, padding: PaddingVa
     }
 }
 
+
+private fun clockText(ui: GameUiState, state: GameState, teamId: String): String? {
+    if (ui.clockMinutes <= 0) return null
+    var remaining = ui.clockTimes[teamId] ?: (ui.clockMinutes * 60_000L)
+    if (ui.clockRunning && ui.clockLastMoveAt != null && state.turn == teamId && state.winner == null) {
+        remaining = (remaining - (ui.clockNow - ui.clockLastMoveAt)).coerceAtLeast(0L)
+    }
+    val totalSeconds = remaining / 1000
+    val minutes = totalSeconds / 60
+    val seconds = totalSeconds % 60
+    return if (minutes >= 1) "%d:%02d".format(minutes, seconds) else "%d.%d".format(seconds, (remaining % 1000) / 100)
+}
+
 private fun statusText(status: String): String = when (status) {
     "checkmate" -> "Checkmate"
     "royal-captured" -> "Royal captured"
@@ -298,6 +384,7 @@ private fun TeamPlate(
     inCheck: Boolean,
     selectedPocketType: String?,
     onSelectPocket: (String) -> Unit,
+    clockText: String? = null,
 ) {
     val teamIndex = state.variant.teams.indexOfFirst { it.id == team.id }.coerceAtLeast(0)
     val valueOf = { typeId: String -> state.pieceTypes[typeId]?.value ?: 0.0 }
@@ -331,6 +418,15 @@ private fun TeamPlate(
             fontWeight = FontWeight.SemiBold,
             maxLines = 1,
         )
+        if (clockText != null) {
+            Text(
+                clockText,
+                fontFamily = JetBrainsMono,
+                color = MaterialTheme.colorScheme.primary,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold,
+            )
+        }
         if (inCheck) {
             Text("Check", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
         }
@@ -440,33 +536,44 @@ private fun TickerArrow(kind: WebIconKind, enabled: Boolean, onClick: () -> Unit
 
 @Composable
 private fun VariantsScreen(model: GameViewModel, ui: GameUiState, padding: PaddingValues, onPlayed: () -> Unit = {}) {
+    var query by remember { mutableStateOf("") }
+    val needle = query.trim().lowercase()
+    val custom = ui.customVariants.filter { needle.isEmpty() || it.variant.name.lowercase().contains(needle) }
+    val templates = ui.templates.filter { needle.isEmpty() || "${it.name} ${it.description}".lowercase().contains(needle) }
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(padding),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         item {
-            Text("Variants", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
-            Text("All built-in web variants use the same rules engine on Android.")
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                placeholder = { Text("Search variants…") },
+                singleLine = true,
+                shape = MaterialTheme.shapes.extraSmall,
+                modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+            )
         }
         if (ui.customVariants.isNotEmpty()) {
-            item { Text("Your variants", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) }
-            items(ui.customVariants, key = { it.variant.id }) { entry ->
+            item { VariantSectionLabel("Your variants", ui.customVariants.size) }
+            if (custom.isEmpty()) item { Text("No saved variants match.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp) }
+            items(custom, key = { it.variant.id }) { entry ->
                 VariantCard(
                     name = entry.variant.name,
-                    description = entry.variant.description,
+                    description = "${entry.variant.board.width}×${entry.variant.board.height} · ${entry.variant.pieceTypes.size} pieces",
+                    active = ui.state?.variant?.id == entry.variant.id,
                     onPlay = { model.newCustomGame(entry); onPlayed() },
-                    trailing = {
-                        TextButton(onClick = { model.deleteCustomVariant(entry.variant.id) }) { Text("Delete") }
-                    },
                 )
             }
         }
-        item { Text("Built in", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) }
-        items(ui.templates, key = { it.id }) { template ->
+        item { VariantSectionLabel("Built-in variants", ui.templates.size) }
+        if (templates.isEmpty()) item { Text("No built-in variants match.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp) }
+        items(templates, key = { it.id }) { template ->
             VariantCard(
                 name = template.name,
                 description = template.description,
+                active = ui.state?.variant?.id == template.id,
                 onPlay = { model.newGame(template.id); onPlayed() },
             )
         }
@@ -474,24 +581,36 @@ private fun VariantsScreen(model: GameViewModel, ui: GameUiState, padding: Paddi
 }
 
 @Composable
+private fun VariantSectionLabel(label: String, count: Int) {
+    Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label.uppercase(), color = MaterialTheme.colorScheme.onSurfaceVariant, fontFamily = MedeoSans, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = androidx.compose.ui.unit.TextUnit.Unspecified, modifier = Modifier.weight(1f))
+        Text(count.toString(), color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .7f), fontFamily = JetBrainsMono, fontSize = 10.sp)
+    }
+}
+
+@Composable
 private fun VariantCard(
     name: String,
     description: String,
+    active: Boolean,
     onPlay: () -> Unit,
-    trailing: (@Composable () -> Unit)? = null,
 ) {
-    ElevatedCard(shape = MaterialTheme.shapes.large) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text(name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                if (description.isNotBlank()) Text(description, style = MaterialTheme.typography.bodySmall)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(if (active) MaterialTheme.colorScheme.primary.copy(alpha = .12f) else Color.Transparent)
+            .clickable(onClick = onPlay)
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            if (description.isNotBlank()) Text(description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+        }
+        if (active) {
+            Box(Modifier.background(MaterialTheme.colorScheme.primary).padding(horizontal = 7.dp, vertical = 2.dp)) {
+                Text("ACTIVE", color = MaterialTheme.colorScheme.onPrimary, fontFamily = MedeoPixel, fontSize = 9.sp)
             }
-            trailing?.invoke()
-            Button(onClick = onPlay) { Text("Play") }
         }
     }
 }
@@ -880,25 +999,29 @@ private fun LearnScreen(padding: PaddingValues) {
             .fillMaxSize()
             .padding(padding)
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text("Goonchess", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Black)
-        Text("Native Android chess variants with Material 3 Expressive styling.")
-        ElevatedCard(shape = MaterialTheme.shapes.large) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Included", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Text("• All 21 built-in variants")
-                Text("• Exact TypeScript rules engine running offline")
-                Text("• Local play, bots, undo, promotions, terrain and Crazyhouse pockets")
-                Text("• Custom variant maker and persistence")
-            }
-        }
-        ElevatedCard(shape = MaterialTheme.shapes.large) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Not yet ported", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Text("Online rooms, cloud sharing, puzzles, analysis, video export, sounds, clocks and the full layered piece-composer canvas are not in this first Android port.")
-            }
-        }
+        Text("Learn Goonchess", fontFamily = MedeoPixel, fontSize = 26.sp)
+        Text("The same rulebook structure as the website, recreated natively. Interactive tactics and piece playgrounds are still being ported.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        LearnPanel("How variants work", "A variant is a board, armies, terrain, movement rules and win conditions. Goonchess evaluates the exact rules engine locally, so custom pieces, portals, blasts, pockets and alternate victories behave the same as on the web.")
+        LearnPanel("Movement", "Tap one of your pieces to show legal destinations. Quiet moves use the white-ringed dot; captures use the rose square ring. Tap the destination to move, or tap the piece again to put it down.")
+        LearnPanel("Terrain", "Walls block movement, voids remove squares, portals relocate pieces, and one-way terrain restricts directions. Terrain is painted in the Maker and rendered directly on the board.")
+        LearnPanel("Rules", "Atomic explosions, Crazyhouse pockets, forced captures, predator armies, spinning pieces, turning pieces and puppet pieces are all evaluated by the bundled Goonchess engine.")
+        LearnPanel("Winning", "Besides checkmate, variants can use king capture, elimination, points, center control, three-check, antichess, racing and predator win conditions.")
+    }
+}
+
+@Composable
+private fun LearnPanel(title: String, body: String) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .pixelPanel(MaterialTheme.colorScheme.surface, pixelEdge(), pixelShadow(), shadowSize = 4.dp)
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text(title, fontFamily = MedeoPixel, fontSize = 15.sp)
+        Text(body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

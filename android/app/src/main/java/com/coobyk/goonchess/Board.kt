@@ -62,10 +62,14 @@ fun GoonBoard(
     legalMoves: List<UiMove>,
     onSquareClick: (Int, Int) -> Unit,
     modifier: Modifier = Modifier,
+    turnView: Int = 0,
 ) {
     val width = state.variant.board.width
     val height = state.variant.board.height
     val lastMove = state.moveHistory.lastOrNull()?.move
+    val blackToMove = state.variant.teams.indexOfFirst { it.id == state.turn } % 2 == 1
+    val flipBoard = turnView == 1 && blackToMove
+    val rotatePieces = turnView == 2 && blackToMove
 
     val positions = buildMap {
         state.board.forEachIndexed { py, row ->
@@ -89,9 +93,11 @@ fun GoonBoard(
     ) {
         val cell = maxWidth / width
         Column(Modifier.fillMaxSize()) {
-            for (y in 0 until height) {
+            for (displayY in 0 until height) {
+                val y = if (flipBoard) height - 1 - displayY else displayY
                 Row(modifier = Modifier.weight(1f)) {
-                    for (x in 0 until width) {
+                    for (displayX in 0 until width) {
+                        val x = if (flipBoard) width - 1 - displayX else displayX
                         val pieceId = state.board.getOrNull(y)?.getOrNull(x)
                         val instance = pieceId?.let(state.pieces::get)
                         val pieceType = instance?.typeId?.let(state.pieceTypes::get)
@@ -162,6 +168,7 @@ fun GoonBoard(
                                     orientation = instance.orientation ?: 0,
                                     turning = state.variant.rules?.contains("turning") == true,
                                     spinning = state.variant.rules?.contains("spinning") == true,
+                                    viewerRotation = if (rotatePieces) 180f else 0f,
                                 )
                                 val maxLives = pieceType.lives ?: 1
                                 if (maxLives > 1) {
@@ -236,6 +243,7 @@ private fun MovingBoardPiece(
     orientation: Int,
     turning: Boolean,
     spinning: Boolean,
+    viewerRotation: Float,
 ) {
     val appeared = previous == null
     val moved = previous != null && previous != target
@@ -268,7 +276,7 @@ private fun MovingBoardPiece(
             scaleX = totalScale
             scaleY = totalScale
             this.alpha = alpha
-            rotationZ = turnRotation + spinRotation
+            rotationZ = turnRotation + spinRotation + viewerRotation
         },
     )
 }

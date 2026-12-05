@@ -2,9 +2,11 @@ package com.coobyk.goonchess
 
 import android.app.Application
 import android.content.Context
+import android.media.MediaPlayer
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -17,6 +19,11 @@ import kotlin.random.Random
 private const val STATE_KEY = "goonchess.currentState"
 private const val CUSTOM_KEY = "goonchess.customVariants"
 private const val BOT_KEY = "goonchess.botLevel"
+private const val THEME_KEY = "goonchess.themeMode"
+private const val SOUND_KEY = "goonchess.soundEnabled"
+private const val SOUND_PACK_KEY = "goonchess.soundPack"
+private const val CLOCK_MINUTES_KEY = "goonchess.clockMinutes"
+private const val CLOCK_INCREMENT_KEY = "goonchess.clockIncrement"
 
 enum class BotLevel(val label: String) {
     OFF("Two players"),
@@ -28,6 +35,8 @@ enum class BotLevel(val label: String) {
 }
 
 data class CustomVariantEntry(val variant: Variant, val rawJson: String)
+
+data class ClockSnapshot(val times: Map<String, Long>, val lastMoveAt: Long? = null, val running: Boolean = false)
 
 data class GameUiState(
     val loading: Boolean = true,
@@ -45,6 +54,16 @@ data class GameUiState(
     val customVariants: List<CustomVariantEntry> = emptyList(),
     val canUndo: Boolean = false,
     val canRedo: Boolean = false,
+    val turnView: Int = 0,
+    val themeMode: Int = 0,
+    val soundEnabled: Boolean = true,
+    val soundPack: String = "wooden",
+    val clockMinutes: Int = 0,
+    val clockIncrement: Int = 0,
+    val clockTimes: Map<String, Long> = emptyMap(),
+    val clockLastMoveAt: Long? = null,
+    val clockRunning: Boolean = false,
+    val clockNow: Long = 0L,
 )
 
 class GameViewModel(application: Application) : AndroidViewModel(application) {
@@ -54,6 +73,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     val ui: StateFlow<GameUiState> = _ui.asStateFlow()
     private val undoStates = mutableListOf<String>()
     private val redoStates = mutableListOf<String>()
+    private val undoClocks = mutableListOf<ClockSnapshot>()
+    private val redoClocks = mutableListOf<ClockSnapshot>()
     private var botJob: Job? = null
     private var botToken = 0L
 
@@ -61,7 +82,22 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         val savedLevel = prefs.getString(BOT_KEY, null)
             ?.let { runCatching { BotLevel.valueOf(it) }.getOrNull() }
             ?: BotLevel.OFF
-        _ui.update { it.copy(botLevel = savedLevel) }
+        _ui.update {
+            it.copy(
+                botLevel = savedLevel,
+                themeMode = prefs.getInt(THEME_KEY, 0),
+                soundEnabled = prefs.getBoolean(SOUND_KEY, true),
+                soundPack = prefs.getString(SOUND_PACK_KEY, "wooden") ?: "wooden",
+                clockMinutes = prefs.getInt(CLOCK_MINUTES_KEY, 0),
+                clockIncrement = prefs.getInt(CLOCK_INCREMENT_KEY, 0),
+            )
+        }
+        viewModelScope.launch {
+            while (true) {
+                delay(250)
+                tickClock()
+            }
+        }
         viewModelScope.launch {
             runCatching {
                 val templates = engine.templates()
@@ -72,6 +108,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                     val decoded = engine.decodeState(saved)
                     undoStates.clear()
                     undoStates.add(saved)
+                    resetClocks(decoded.variant)
                     _ui.update {
                         it.copy(
                             loading = false,
@@ -98,6 +135,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 undoStates.clear()
                 redoStates.clear()
                 undoStates.add(result.stateJson)
+                resetClocks(result.state.variant)
                 _ui.update {
                     it.copy(
                         loading = false,
@@ -134,6 +172,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 undoStates.clear()
                 redoStates.clear()
                 undoStates.add(result.stateJson)
+                resetClocks(result.state.variant)
                 _ui.update {
                     it.copy(
                         stateJson = result.stateJson,
@@ -260,6 +299,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 if (promotion != null) raw.put("promotionTypeId", promotion)
                 val result = engine.applyMove(stateJson, raw.toString())
                 undoStates.add(result.stateJson)
+                redoStates.clear()
+                redoClocks.clear()
                 _ui.update {
                     it.copy(
                         stateJson = result.stateJson,
@@ -275,6 +316,14 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                         error = null,
                     )
                 }
+                val sound = when {
+                    promotion != null -> "promote"
+                    !raw.isNull("capturedId") -> "capture"
+                    else -> "move"
+                }
+                settleClock(snapshot.state?.turn, System.currentTimeMillis())
+                playSound(sound)
+                if (result.state.winner != null) playSound(if (result.state.winner == "draw") "draw" else "win")
                 persistState(result.stateJson)
                 scheduleBotIfNeeded()
             }.onFailure(::showError)
@@ -298,6 +347,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         redoStates.clear()
         undoStates.clear()
         undoStates.add(initialJson)
+        resetClocks(initial.variant)
         _ui.update {
             it.copy(
                 stateJson = initialJson,
@@ -320,7 +370,9 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         botToken += 1
         val undoneJson = undoStates.removeAt(undoStates.lastIndex)
         redoStates.add(undoneJson)
+        if (undoClocks.isNotEmpty()) redoClocks.add(undoClocks.removeAt(undoClocks.lastIndex))
         val restoredJson = undoStates.last()
+        undoClocks.lastOrNull()?.let(::applyClockSnapshot)
         val restored = engine.decodeState(restoredJson)
         _ui.update {
             it.copy(
@@ -344,6 +396,11 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         val redoJson = redoStates.removeAt(redoStates.lastIndex)
         botToken += 1
         undoStates.add(redoJson)
+        if (redoClocks.isNotEmpty()) {
+            val clock = redoClocks.removeAt(redoClocks.lastIndex)
+            undoClocks.add(clock)
+            applyClockSnapshot(clock)
+        }
         val restored = engine.decodeState(redoJson)
         _ui.update {
             it.copy(
@@ -361,6 +418,117 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         }
         persistState(redoJson)
         scheduleBotIfNeeded()
+    }
+
+
+
+
+    private fun initialClockSnapshot(variant: Variant): ClockSnapshot {
+        val total = _ui.value.clockMinutes * 60_000L
+        return ClockSnapshot(variant.teams.associate { it.id to total })
+    }
+
+    private fun resetClocks(variant: Variant) {
+        val initial = initialClockSnapshot(variant)
+        undoClocks.clear()
+        redoClocks.clear()
+        undoClocks.add(initial)
+        applyClockSnapshot(initial)
+    }
+
+    private fun applyClockSnapshot(snapshot: ClockSnapshot) {
+        _ui.update {
+            it.copy(
+                clockTimes = snapshot.times,
+                clockLastMoveAt = snapshot.lastMoveAt,
+                clockRunning = snapshot.running,
+                clockNow = System.currentTimeMillis(),
+            )
+        }
+    }
+
+    private fun settleClock(mover: String?, now: Long) {
+        if (mover == null) return
+        val ui = _ui.value
+        val times = ui.clockTimes.toMutableMap()
+        if (ui.clockMinutes <= 0 || times.isEmpty()) return
+        if (ui.clockRunning && ui.clockLastMoveAt != null) {
+            times[mover] = ((times[mover] ?: 0L) - (now - ui.clockLastMoveAt)).coerceAtLeast(0L)
+        }
+        times[mover] = (times[mover] ?: 0L) + ui.clockIncrement * 1000L
+        val next = ClockSnapshot(times, now, true)
+        undoClocks.add(next)
+        applyClockSnapshot(next)
+    }
+
+    fun setClock(minutes: Int, increment: Int) {
+        prefs.edit().putInt(CLOCK_MINUTES_KEY, minutes).putInt(CLOCK_INCREMENT_KEY, increment).apply()
+        _ui.update { it.copy(clockMinutes = minutes, clockIncrement = increment) }
+        _ui.value.state?.variant?.let(::resetClocks)
+    }
+
+    private fun tickClock() {
+        val ui = _ui.value
+        val state = ui.state ?: return
+        if (ui.clockMinutes <= 0) return
+        if (!ui.clockRunning || ui.clockLastMoveAt == null || state.winner != null) return
+        val now = System.currentTimeMillis()
+        val turn = state.turn
+        val left = (ui.clockTimes[turn] ?: 0L) - (now - ui.clockLastMoveAt)
+        if (left <= 0L) {
+            val order = state.variant.teams.map { it.id }
+            val winner = order.getOrNull((order.indexOf(turn) + 1) % order.size)
+            val times = ui.clockTimes.toMutableMap()
+            times[turn] = 0L
+            _ui.update {
+                it.copy(
+                    state = state.copy(winner = winner, status = "timeout"),
+                    clockTimes = times,
+                    clockRunning = false,
+                    clockLastMoveAt = null,
+                    clockNow = now,
+                )
+            }
+            playSound("win")
+        } else {
+            _ui.update { it.copy(clockNow = now) }
+        }
+    }
+
+
+    fun toggleSound() {
+        val enabled = !_ui.value.soundEnabled
+        prefs.edit().putBoolean(SOUND_KEY, enabled).apply()
+        _ui.update { it.copy(soundEnabled = enabled) }
+    }
+
+    fun setSoundPack(pack: String) {
+        prefs.edit().putString(SOUND_PACK_KEY, pack).apply()
+        _ui.update { it.copy(soundPack = pack) }
+        playSound("move")
+    }
+
+    private fun playSound(name: String) {
+        if (!_ui.value.soundEnabled) return
+        runCatching {
+            val asset = getApplication<Application>().assets.openFd("sounds/${_ui.value.soundPack}/$name.mp3")
+            val player = MediaPlayer()
+            player.setDataSource(asset.fileDescriptor, asset.startOffset, asset.length)
+            asset.close()
+            player.setOnCompletionListener { it.release() }
+            player.prepare()
+            player.start()
+        }
+    }
+
+    fun cycleThemeMode() {
+        val next = (_ui.value.themeMode + 1) % 3
+        prefs.edit().putInt(THEME_KEY, next).apply()
+        _ui.update { it.copy(themeMode = next) }
+    }
+
+    fun cycleTurnView() {
+        _ui.update { it.copy(turnView = (it.turnView + 1) % 3) }
     }
 
     fun setBotLevel(level: BotLevel) {

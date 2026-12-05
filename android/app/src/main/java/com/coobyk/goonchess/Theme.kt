@@ -85,8 +85,8 @@ private val WebTypography = Typography().run {
 }
 
 @Composable
-fun GoonchessTheme(content: @Composable () -> Unit) {
-    val colors = if (isSystemInDarkTheme()) DarkColors else LightColors
+fun GoonchessTheme(darkTheme: Boolean? = null, content: @Composable () -> Unit) {
+    val colors = if (darkTheme ?: isSystemInDarkTheme()) DarkColors else LightColors
     MaterialTheme(
         colorScheme = colors,
         shapes = WebShapes,
