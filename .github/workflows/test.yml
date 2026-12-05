@@ -66,3 +66,46 @@ jobs:
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
 
+  android-emulator:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Launch app in Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          script: |
+            set -euo pipefail
+            adb wait-for-device
+            cd android
+            ./gradlew :app:installDebug --no-daemon
+            adb shell am start -n com.coobyk.goonchess/.MainActivity
+            sleep 25
+            adb shell pidof com.coobyk.goonchess
+            cd ..
+            adb exec-out screencap -p > android-emulator.png
+            adb logcat -d > android-logcat.txt
+            ! grep -q "FATAL EXCEPTION" android-logcat.txt
+
+      - name: Upload Android emulator evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: goonchess-android-emulator-evidence
+          path: |
+            android-emulator.png
+            android-logcat.txt
+          if-no-files-found: ignore
+
