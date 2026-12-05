@@ -16,6 +16,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        warmPieceCache(applicationContext)
         setContent {
             val model: GameViewModel = viewModel()
             val ui by model.ui.collectAsState()

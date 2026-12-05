@@ -143,10 +143,15 @@ fun WebButton(
         primary || active -> MaterialTheme.colorScheme.onPrimary
         else -> MaterialTheme.colorScheme.onSurface
     }
+    val pressModifier = if (scale != 1f) {
+        Modifier.graphicsLayer { scaleX = scale; scaleY = scale }
+    } else {
+        Modifier
+    }
     Box(
         modifier = modifier
             .height(if (compact) 42.dp else 44.dp)
-            .graphicsLayer { scaleX = scale; scaleY = scale }
+            .then(pressModifier)
             .pixelPanel(bg, pixelEdge(), pixelShadow(), shadowSize = 4.dp)
             .clickable(interactionSource = interaction, indication = null, enabled = enabled, onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 3.dp),

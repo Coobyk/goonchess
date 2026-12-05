@@ -111,5 +111,6 @@ jobs:
             android-ui.xml
             android-logcat.txt
             android-gfxinfo.txt
+            android-processes.txt
           if-no-files-found: ignore
 

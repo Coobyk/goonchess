@@ -7,6 +7,11 @@
         android:label="Goonchess"
         android:supportsRtl="true"
         android:theme="@style/Theme.Goonchess">
+        <service
+            android:name=".GoonEngineService"
+            android:exported="false"
+            android:process=":engine" />
+
         <activity
             android:name=".MainActivity"
             android:exported="true"

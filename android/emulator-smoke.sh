@@ -38,6 +38,8 @@ PYTAP
   sleep 4
 done
 
+adb shell dumpsys gfxinfo com.coobyk.goonchess reset >/dev/null 2>&1 || true
+
 python3 - <<'PY' > board-taps.txt
 import re
 import xml.etree.ElementTree as ET
@@ -71,6 +73,7 @@ adb shell uiautomator dump /sdcard/goonchess-ui.xml
 adb exec-out cat /sdcard/goonchess-ui.xml > android-ui.xml
 adb logcat -d > android-logcat.txt
 adb shell dumpsys gfxinfo com.coobyk.goonchess framestats > android-gfxinfo.txt || true
+adb shell ps -A | grep com.coobyk.goonchess > android-processes.txt || true
 
 python3 - <<'PY'
 import xml.etree.ElementTree as ET

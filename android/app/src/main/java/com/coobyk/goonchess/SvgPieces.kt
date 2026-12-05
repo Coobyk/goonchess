@@ -64,9 +64,16 @@ private val crowns = mapOf(
     "pawn" to doubleArrayOf(0.0, 0.0, 45.0, 24.0),
 )
 
-private fun readAsset(context: Context, path: String): String? = runCatching {
-    context.assets.open(path).bufferedReader().use { it.readText() }
-}.getOrNull()
+private val assetCache = mutableMapOf<String, String?>()
+
+private fun readAsset(context: Context, path: String): String? = synchronized(assetCache) {
+    if (assetCache.containsKey(path)) return@synchronized assetCache[path]
+    val value = runCatching {
+        context.assets.open(path).bufferedReader().use { it.readText() }
+    }.getOrNull()
+    assetCache[path] = value
+    value
+}
 
 private fun innerSvg(document: String): String =
     document.substringAfter("<svg", document)
@@ -174,25 +181,39 @@ private fun bitmapForSvg(svg: String): android.graphics.Bitmap? = runCatching {
 }.getOrNull()
 
 private val pieceBitmapCache = android.util.LruCache<String, Bitmap>(64)
-private val pieceShadowCache = android.util.LruCache<String, Bitmap>(64)
+private val pieceRenderCache = android.util.LruCache<String, Bitmap>(64)
 
 private fun cachedBitmapForSvg(svg: String): Bitmap? =
     pieceBitmapCache.get(svg) ?: bitmapForSvg(svg)?.also { pieceBitmapCache.put(svg, it) }
 
-private fun cachedShadowForSvg(svg: String, bitmap: Bitmap): Bitmap? =
-    pieceShadowCache.get(svg) ?: shadowBitmapFor(bitmap)?.also { pieceShadowCache.put(svg, it) }
+private fun cachedRenderForSvg(svg: String): Bitmap? =
+    pieceRenderCache.get(svg) ?: cachedBitmapForSvg(svg)?.let { bitmap ->
+        compositePieceBitmap(bitmap)?.also { pieceRenderCache.put(svg, it) }
+    }
 
 
-private fun shadowBitmapFor(bitmap: Bitmap): Bitmap? = runCatching {
-    val shadow = Bitmap.createBitmap(bitmap.width, bitmap.height, Bitmap.Config.ARGB_8888)
-    val canvas = android.graphics.Canvas(shadow)
-    val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+private fun compositePieceBitmap(bitmap: Bitmap): Bitmap? = runCatching {
+    val composite = Bitmap.createBitmap(bitmap.width, bitmap.height, Bitmap.Config.ARGB_8888)
+    val canvas = android.graphics.Canvas(composite)
+    val shadowPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
         colorFilter = PorterDuffColorFilter(0x73000000, PorterDuff.Mode.SRC_IN)
         maskFilter = BlurMaskFilter(7f, BlurMaskFilter.Blur.NORMAL)
     }
-    canvas.drawBitmap(bitmap, 0f, 8f, paint)
-    shadow
+    canvas.drawBitmap(bitmap, 0f, 8f, shadowPaint)
+    canvas.drawBitmap(bitmap, 0f, 0f, null)
+    composite
 }.getOrNull()
+
+fun warmPieceCache(context: Context) {
+    Thread {
+        val appContext = context.applicationContext
+        for (code in iconCodes.values) {
+            for (side in listOf("w", "b")) {
+                readAsset(appContext, "pieces/cburnett/$side$code.svg")?.let(::cachedRenderForSvg)
+            }
+        }
+    }.apply { isDaemon = true }.start()
+}
 
 @Composable
 fun GoonPiece(
@@ -205,16 +226,14 @@ fun GoonPiece(
     val context = LocalContext.current
     val svg = remember(context, piece, teamIndex) { pieceSvg(context, piece, teamIndex) }
     if (svg != null) {
-        val bitmap = remember(svg) { cachedBitmapForSvg(svg) }
+        val bitmap = remember(svg) { cachedRenderForSvg(svg) }
         if (bitmap != null) {
             val image = remember(bitmap) { bitmap.asImageBitmap() }
-            val shadow = remember(svg) { cachedShadowForSvg(svg, bitmap)?.asImageBitmap() }
             Canvas(modifier = modifier.size(size)) {
                 val canvasSize = this.size
                 val width = canvasSize.width.roundToInt().coerceAtLeast(1)
                 val height = canvasSize.height.roundToInt().coerceAtLeast(1)
                 val alpha = if (muted) 0.7f else 1f
-                if (shadow != null) drawImage(shadow, dstSize = IntSize(width, height), alpha = alpha)
                 drawImage(image, dstSize = IntSize(width, height), alpha = alpha)
             }
             return
