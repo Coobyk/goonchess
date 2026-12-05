@@ -74,6 +74,7 @@ fun GoonchessApp(model: GameViewModel) {
     val ui by model.ui.collectAsState()
     var tab by remember { mutableStateOf(AppTab.PLAY) }
     var variantsOpen by remember { mutableStateOf(false) }
+    var soundOpen by remember { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
     val clipboard = LocalClipboardManager.current
     val variantName = ui.state?.variant?.name ?: "Classic Chess"
@@ -88,7 +89,7 @@ fun GoonchessApp(model: GameViewModel) {
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
-            WebHeader(variantName, { variantsOpen = true }, model::cycleThemeMode, ui.soundEnabled, model::toggleSound) {
+            WebHeader(variantName, { variantsOpen = true }, model::cycleThemeMode, ui.soundEnabled, { soundOpen = true }) {
                 clipboard.setText(AnnotatedString(ui.stateJson.orEmpty()))
             }
         },
@@ -141,6 +142,42 @@ fun GoonchessApp(model: GameViewModel) {
             val winnerColor = ui.state?.variant?.teams?.firstOrNull { it.id == winner }?.color?.let { parseColor(it, MaterialTheme.colorScheme.primary) }
             WinConfetti(winner, winnerColor)
         }
+    }
+
+    if (soundOpen) {
+        AlertDialog(
+            onDismissRequest = { soundOpen = false },
+            title = { Text("Sound") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    WebButton(if (ui.soundEnabled) "Sounds on" else "Sounds muted", model::toggleSound, Modifier.fillMaxWidth(), WebIconKind.SOUND, active = ui.soundEnabled)
+                    Text("Sound pack", style = MaterialTheme.typography.labelMedium)
+                    listOf(
+                        Triple("wooden", "Wooden", "Real pieces on a real board."),
+                        Triple("eightbit", "8-bit", "Chiptune blips and boops."),
+                        Triple("memes", "Memes", "Dramatic stings and booms."),
+                    ).forEach { (id, label, description) ->
+                        Column(
+                            Modifier
+                                .fillMaxWidth()
+                                .pixelPanel(
+                                    if (ui.soundPack == id) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+                                    pixelEdge(),
+                                    pixelShadow(),
+                                    shadowSize = 3.dp,
+                                )
+                                .clickable { model.setSoundPack(id) }
+                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                        ) {
+                            Text((if (ui.soundPack == id) "✓ " else "") + label, fontFamily = MedeoPixel, fontSize = 12.sp)
+                            Text(description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = { TextButton(onClick = { soundOpen = false }) { Text("Close") } },
+        )
     }
 }
 

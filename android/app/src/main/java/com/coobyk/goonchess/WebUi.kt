@@ -27,6 +27,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -39,6 +40,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.shape.CircleShape
 
 fun Modifier.pixelPanel(
     background: Color,
@@ -184,7 +186,8 @@ fun WebHeader(variantName: String, onOpenVariants: () -> Unit, onCycleTheme: () 
                 Modifier
                     .padding(start = 8.dp)
                     .height(34.dp)
-                    .border(1.dp, pixelEdge())
+                    .clip(CircleShape)
+                    .border(1.dp, pixelEdge(), CircleShape)
                     .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .55f))
                     .clickable(onClick = onOpenVariants)
                     .padding(horizontal = 10.dp),
