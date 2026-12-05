@@ -43,17 +43,17 @@ describe('imported games keep their history', () => {
 
   it('records a forced pass in history and undoes it with the preceding real move', () => {
     const variant = bossFight()
-    const placements: [string, string, number, number][] = [['King', 'white', 4, 1], ['Pawn', 'white', 0, 6], ['Boss', 'black', 4, 0]]
+    const placements: [string, string, number, number][] = [['King', 'white', 0, 7], ['Knight', 'white', 3, 2], ['Pawn', 'white', 0, 6], ['Boss', 'black', 4, 0]]
     variant.setup = placements.map(([name, team, x, y]) => ({
       typeId: variant.pieceTypes.find((p) => p.name === name)!.id, team, x, y,
     }))
     variant.board.tiles = variant.board.tiles.map((row, y) => row.map((tile, x) =>
-      [[4, 0], [4, 1], [4, 2], [0, 6], [0, 5]].some(([tx, ty]) => tx === x && ty === y) ? tile : { terrain: 'wall' },
+      [[4, 0], [0, 7], [0, 6], [0, 5]].some(([tx, ty]) => tx === x && ty === y) ? tile : { terrain: 'wall' },
     ))
     const opening = createInitialState(variant)
     store().setBot({ mode: 'off' })
     store().loadPosition(opening, [opening])
-    store().playMove(getLegalMoves(opening, 4, 1).find((m) => m.capturedId)!)
+    store().playMove(getLegalMoves(opening, 3, 2).find((m) => m.capturedId)!)
     const hit = store().game
     store().playMove(staggerPass(hit)!)
     const passed = store().game
@@ -67,7 +67,7 @@ describe('imported games keep their history', () => {
     expect(store().game).toBe(hit)
     store().jumpToPly(2)
     expect(store().game).toBe(passed)
-    store().playMove(getLegalMoves(passed, 4, 1).find((m) => m.finalTo.y === 2)!)
+    store().playMove(getLegalMoves(passed, 0, 6).find((m) => m.finalTo.y === 5)!)
     store().undo()
     expect(store().game).toBe(passed)
     store().undo()

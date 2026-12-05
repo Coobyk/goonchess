@@ -874,6 +874,12 @@ export function getLegalMoves(state: GameState, x: number, y: number): Move[] {
     const pass = staggerPass(state)
     return pass ? [pass] : []
   }
+  // A piece in limbo is chosen on the square it was struck on, even though
+  // the striker stands on it now.
+  const limbo = displacedPieces(state, controlledTeamId(state.variant, state.turn)).find(
+    (p) => p.displaced!.x === x && p.displaced!.y === y,
+  )
+  if (limbo) return legalReemergence(state, limbo).map((option) => option.move)
   return legalOptions(state, x, y).map((option) => option.move)
 }
 
@@ -1238,6 +1244,39 @@ export function legalMovesForTeam(
 }
 
 /**
+ * The pieces of a team that are off the board in limbo, waiting to re-emerge.
+ */
+export function displacedPieces(state: GameState, teamId: string) {
+  return Object.values(state.pieces).filter((p) => p.team === teamId && p.displaced)
+}
+
+/**
+ * The re-emergence moves of a piece in limbo. It comes back the way it moves,
+ * worked out as if it still stood on the square it was struck on — but it
+ * always lands on a free square: a piece that re-emerges never takes.
+ */
+function reemergenceMoves(state: GameState, inst: GameState['pieces'][string]): Move[] {
+  const at = inst.displaced
+  if (!at) return []
+  const probe = cloneState(state)
+  probe.board[at.y][at.x] = inst.id
+  return movesFor(probe, at.x, at.y).filter(
+    (m) => !m.capturedId && !m.castle && state.board[m.finalTo.y]?.[m.finalTo.x] === null,
+  )
+}
+
+/** The re-emergence moves that leave the position legal. */
+function legalReemergence(state: GameState, inst: GameState['pieces'][string], search = false): MoveOption[] {
+  const options: MoveOption[] = []
+  for (const move of reemergenceMoves(state, inst)) {
+    const next = applyMoveForLegality(state, move, inst.team, search)
+    if (!next) continue
+    options.push({ move, next })
+  }
+  return options
+}
+
+/**
  * The legal moves of a whole team. When the states are wanted, they are built
  * as the moves are found; when they are not, the moves come on their own.
  */
@@ -1250,6 +1289,28 @@ function collectTeamMoves(
 ): { moves: Move[]; states: (GameState | null)[] } {
   const moves: Move[] = []
   const states: (GameState | null)[] = []
+  // A piece in limbo has to re-emerge before anything else may move.
+  let inLimbo: GameState['pieces'][string][] | null = null
+  for (const id in state.pieces) {
+    const p = state.pieces[id]
+    if (p.displaced && p.team === teamId) (inLimbo ??= []).push(p)
+  }
+  if (inLimbo) {
+    for (const inst of inLimbo) {
+      for (const option of legalReemergence(state, inst, search)) {
+        moves.push(option.move)
+        states.push(wantStates ? option.next : null)
+      }
+    }
+    if (!moves.length && includePass) {
+      const pass = staggerPass(state, teamId)
+      if (pass) {
+        moves.push(pass)
+        states.push(wantStates ? applyMove(state, pass, { compute: false, search }) : null)
+      }
+    }
+    return { moves, states }
+  }
   const royals: { id: string; at: Vec }[] = []
   const enemyTeams = new Set(
     state.variant.teams.filter((t) => t.id !== teamId).map((t) => t.id),
@@ -1354,11 +1415,15 @@ export function staggerPass(state: GameState, teamId = state.turn): Move | undef
   if (state.winner || teamId !== state.turn) return
   const staggered = Object.values(state.pieces).filter((p) => p.team === teamId && p.staggered)
   if (!staggered.length || collectTeamMoves(state, teamId, false, false, false).moves.length) return
-  const awake = cloneState(state)
-  for (const inst of staggered) {
-    awake.pieces[inst.id] = { ...inst, staggered: false, staggerRecovered: false }
+  // A piece in limbo has no move but re-emerging, so when even those are gone
+  // the pass stands on its own; anything else is checked awake first.
+  if (!displacedPieces(state, teamId).length) {
+    const awake = cloneState(state)
+    for (const inst of staggered) {
+      awake.pieces[inst.id] = { ...inst, staggered: false, staggerRecovered: false }
+    }
+    if (!collectTeamMoves(awake, teamId, false, false, false).moves.length) return
   }
-  if (!collectTeamMoves(awake, teamId, false, false, false).moves.length) return
   return { pass: true, pieceId: 'stagger-pass', from: PASS_SQUARE, to: PASS_SQUARE, finalTo: PASS_SQUARE, effects: [] }
 }
 
@@ -1379,6 +1444,13 @@ function isRoyalSafeOnSquare(
 }
 
 export function hasAnyLegalMove(state: GameState, teamId: string): boolean {
+  const inLimbo = displacedPieces(state, teamId)
+  if (inLimbo.length) {
+    for (const inst of inLimbo) {
+      if (legalReemergence(state, inst).length) return true
+    }
+    return !!staggerPass(state, teamId)
+  }
   if (collectDrops(state, teamId, false, false).moves.length > 0) return true
   for (let y = 0; y < state.board.length; y++) {
     for (let x = 0; x < state.board[y].length; x++) {
@@ -1512,7 +1584,6 @@ export function applyMove(
     return true
   }
   const hit = !!(move.capturedId && capturedInst && !hasSwap && wound(move.capturedId))
-  const parry = hit && piece.flags.royal
   const pocketBlastVictim = (id: string) => {
     const victim = next.pieces[id]
     if (!next.hands || !victim || victim.team === inst.team) return
@@ -1526,20 +1597,16 @@ export function applyMove(
 
   if (move.capturedId && capturedInst) {
     if (hit) {
-      if (parry) {
-        touch(move.pieceId)
-        next.pieces[move.pieceId].hasMoved = true
-      } else {
-        delete next.pieces[move.pieceId]
-        if (next.board[move.from.y]?.[move.from.x] === move.pieceId) next.board[move.from.y][move.from.x] = null
-        if (!options.search) next.captured.push({ team: inst.team, typeId: inst.typeId, by: capturedInst.team })
-        next.scores[capturedInst.team] = (next.scores[capturedInst.team] ?? 0) + piece.value
-        if (next.hands) {
-          const pocket = next.hands[capturedInst.team] ?? (next.hands[capturedInst.team] = {})
-          const held = inst.promotedFrom ?? inst.typeId
-          pocket[held] = (pocket[held] ?? 0) + 1
-        }
+      // A piece that survives a hit is driven off its square into limbo: the
+      // striker takes the square, and the victim has to re-emerge on a free
+      // square as its next move. Nothing is captured, so nothing is scored
+      // or pocketed.
+      const struckAt = move.capturedAt ?? move.finalTo
+      if (next.board[struckAt.y]?.[struckAt.x] === move.capturedId) {
+        next.board[struckAt.y][struckAt.x] = null
       }
+      touch(move.capturedId)
+      next.pieces[move.capturedId].displaced = { ...struckAt }
     } else if (hasSwap) {
       // Swap positions instead of capturing.
       next.board[fy][fx] = null
@@ -1569,7 +1636,7 @@ export function applyMove(
     }
   }
 
-  if (!hit) {
+  {
     // Remove from origin, place on destination.
     if (next.board[move.from.y]?.[move.from.x] === move.pieceId) {
       next.board[move.from.y][move.from.x] = null
@@ -1595,6 +1662,7 @@ export function applyMove(
     }
     next.board[fy][fx] = move.pieceId
     touch(move.pieceId)
+    delete next.pieces[move.pieceId].displaced
     if (move.drop) {
       // A pawn dropped on its own second rank still has the two-square step in
       // front of it; anything dropped anywhere else has already used its first
@@ -1644,7 +1712,6 @@ export function applyMove(
         if (!inBounds(next.variant.board, ex, ey)) continue
         const occ = next.board[ey][ex]
         if (!occ) continue
-        if (parry && occ === move.pieceId) continue
         const oInst = next.pieces[occ]
         if (!oInst) continue
         const oPiece = next.pieceTypes[oInst.typeId]
@@ -1704,7 +1771,7 @@ export function applyMove(
       blasts.push({ x: fx, y: fy, radius, victims })
     } else if (eff.kind === 'spawn') {
       const spawnPiece = next.pieceTypes[eff.pieceTypeId]
-      if (spawnPiece && !hit) {
+      if (spawnPiece) {
         const sx = move.from.x + eff.offset.x
         const sy = move.from.y + eff.offset.y
         if (inBounds(next.variant.board, sx, sy) && next.board[sy][sx] === null) {
@@ -1726,7 +1793,7 @@ export function applyMove(
 
   // Promotion
   let promotionTypeId: string | undefined
-  if (!hit && piece.promotion && next.pieces[move.pieceId]) {
+  if (piece.promotion && next.pieces[move.pieceId]) {
     const team = teamById(next.variant, inst.team)
     const farRank = team?.forward === 'down' ? next.variant.board.height - 1 : 0
     if (fy === farRank) {
@@ -1888,7 +1955,7 @@ function expireStagger(state: GameState, next: GameState, mover: string, wounded
   const recovered = new Map<string, GameState['pieces'][string]>()
   for (const id of Object.keys(state.pieces)) {
     const previous = state.pieces[id]
-    if (!previous.staggered || !previous.staggerRecovered || previous.team === mover || wounded?.has(id)) continue
+    if (!previous.staggered || !previous.staggerRecovered || previous.displaced || previous.team === mover || wounded?.has(id)) continue
     if (!next.pieces[id]) continue
     recovered.set(id, next.pieces[id])
     next.pieces[id] = { ...next.pieces[id] }

@@ -283,17 +283,19 @@ describe('GCN codec and replay', () => {
     const variant = bossFight()
     variant.pieceTypes.find((piece) => piece.name === 'Boss')!.lives = 3
     const king = pieceId(variant, 'King')
+    const knight = pieceId(variant, 'Knight')
     const pawn = pieceId(variant, 'Pawn')
     const boss = pieceId(variant, 'Boss')
     variant.setup = [
-      { typeId: king, team: 'white', x: 4, y: 1 },
+      { typeId: king, team: 'white', x: 0, y: 7 },
+      { typeId: knight, team: 'white', x: 3, y: 2 },
       { typeId: pawn, team: 'white', x: 0, y: 6 },
       { typeId: boss, team: 'black', x: 4, y: 0 },
     ]
     variant.board.tiles = variant.board.tiles.map((row, y) => row.map((tile, x) =>
-      [[4, 0], [4, 1], [4, 2], [0, 6], [0, 5]].some(([tx, ty]) => tx === x && ty === y) ? tile : { terrain: 'wall' as const },
+      [[4, 0], [0, 7], [0, 6], [0, 5]].some(([tx, ty]) => tx === x && ty === y) ? tile : { terrain: 'wall' as const },
     ))
-    const hit = play(createInitialState(variant), [4, 1], [4, 0])
+    const hit = play(createInitialState(variant), [3, 2], [4, 0])
     const pass = staggerPass(hit)!
     const game = rollRandomPieces(applyMove(hit, pass, { san: true }), pass.pieceId)
     expect(game.moveHistory.at(-1)?.move.pass).toBe(true)

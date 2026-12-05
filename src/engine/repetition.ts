@@ -45,6 +45,12 @@ export function positionKey(state: GameState): string {
   const staggered = state.board.flat().map((id) => id && state.pieces[id].staggered
     ? state.pieces[id].staggerRecovered ? '2' : '1' : '0').join('')
   if (/[12]/.test(staggered)) parts.push(`stagger:${staggered}`)
+  // Pieces in limbo stand on no square, so the rows above say nothing of them.
+  const limbo = Object.values(state.pieces)
+    .filter((p) => p.displaced)
+    .map((p) => `${typeIndex.get(p.typeId) ?? 0},${teamIndex.get(p.team) ?? 0},${p.displaced!.x},${p.displaced!.y},${p.lives ?? 1},${p.staggered ? (p.staggerRecovered ? '2' : '1') : '0'}`)
+    .sort()
+  if (limbo.length) parts.push(`limbo:${limbo.join(';')}`)
   if (variant.rules?.includes('turning')) {
     parts.push(state.board.flat().map((id) => id ? (state.pieces[id].orientation ?? 0).toString(8) : '.').join(''))
   }

@@ -1024,6 +1024,16 @@ export const useAppStore = create<AppState>((set, get) => {
           return
         }
       }
+      // A piece in limbo is chosen on the square it was struck on, even
+      // though the striker stands on it now.
+      const controlled = controlledTeamId(game.variant, game.turn)
+      if (Object.values(game.pieces).some((p) => p.team === controlled && p.displaced?.x === x && p.displaced?.y === y)) {
+        const limboMoves = getLegalMoves(game, x, y)
+        if (limboMoves.length) {
+          set({ selected: { x, y }, legalMoves: limboMoves, pendingPromotion: null })
+          return
+        }
+      }
       const pieceId = game.board[y]?.[x]
       if (pieceId) {
         const inst = game.pieces[pieceId]
