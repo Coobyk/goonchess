@@ -4,10 +4,18 @@ set -euo pipefail
 adb wait-for-device
 ./android/gradlew -p android :app:installDebug --no-daemon
 adb shell am start -n com.coobyk.goonchess/.MainActivity
-sleep 25
+sleep 20
 adb shell pidof com.coobyk.goonchess
-adb shell uiautomator dump /sdcard/goonchess-ui.xml
-adb exec-out cat /sdcard/goonchess-ui.xml > android-ui.xml
+
+for attempt in 1 2 3 4 5 6; do
+  adb shell input keyevent KEYCODE_BACK || true
+  sleep 4
+  adb shell uiautomator dump /sdcard/goonchess-ui.xml
+  adb exec-out cat /sdcard/goonchess-ui.xml > android-ui.xml
+  if grep -q "Play" android-ui.xml; then
+    break
+  fi
+done
 
 python3 - <<'PY' > board-taps.txt
 import re
