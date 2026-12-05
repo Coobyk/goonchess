@@ -1,34 +1,51 @@
 package com.coobyk.goonchess
 
-import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 
 private val LightColors = lightColorScheme(
-    primary = Color(0xFF6950A1),
-    secondary = Color(0xFF8C6F45),
-    tertiary = Color(0xFF4D6A58),
-    surface = Color(0xFFFFFBFF),
-    surfaceVariant = Color(0xFFE9E2F2),
+    primary = Color(0xFFFF9000),
+    onPrimary = Color(0xFF000000),
+    secondary = Color(0xFF8A6330),
+    secondaryContainer = Color(0xFFEAD9B8),
+    onSecondaryContainer = Color(0xFF18130A),
+    tertiary = Color(0xFF6D4F21),
+    background = Color(0xFFF6EDDA),
+    onBackground = Color(0xFF18130A),
+    surface = Color(0xFFFFF8E7),
+    onSurface = Color(0xFF18130A),
+    surfaceVariant = Color(0xFFEADFCA),
+    onSurfaceVariant = Color(0xFF665238),
+    surfaceContainer = Color(0xFFF3E7CF),
+    surfaceContainerHigh = Color(0xFFEAD9B8),
+    outline = Color(0xFF6B5537),
+    outlineVariant = Color(0xFFBCA982),
 )
 
 private val DarkColors = darkColorScheme(
-    primary = Color(0xFFCDBDFF),
+    primary = Color(0xFFFFB35C),
+    onPrimary = Color(0xFF2B1600),
     secondary = Color(0xFFE4C58F),
+    secondaryContainer = Color(0xFF4B3518),
+    onSecondaryContainer = Color(0xFFFFF4DC),
     tertiary = Color(0xFFA8D0B7),
-    background = Color(0xFF131119),
-    surface = Color(0xFF131119),
-    surfaceVariant = Color(0xFF292432),
+    background = Color(0xFF181109),
+    onBackground = Color(0xFFFFF4DC),
+    surface = Color(0xFF261C10),
+    onSurface = Color(0xFFFFF4DC),
+    surfaceVariant = Color(0xFF4A3A26),
+    onSurfaceVariant = Color(0xFFD8C29D),
+    surfaceContainer = Color(0xFF21170D),
+    surfaceContainerHigh = Color(0xFF332414),
+    outline = Color(0xFFA58A62),
+    outlineVariant = Color(0xFF5E492D),
 )
 
 private val ExpressiveShapes = Shapes(
@@ -41,13 +58,7 @@ private val ExpressiveShapes = Shapes(
 
 @Composable
 fun GoonchessTheme(content: @Composable () -> Unit) {
-    val dark = isSystemInDarkTheme()
-    val colors = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-        val context = LocalContext.current
-        if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-    } else {
-        if (dark) DarkColors else LightColors
-    }
+    val colors = if (isSystemInDarkTheme()) DarkColors else LightColors
     MaterialTheme(
         colorScheme = colors,
         shapes = ExpressiveShapes,
