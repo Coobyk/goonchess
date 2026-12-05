@@ -461,6 +461,11 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         applyClockSnapshot(next)
     }
 
+    suspend fun exportGcn(): String? {
+        val stateJson = _ui.value.stateJson ?: return null
+        return runCatching { engine.exportGcn(stateJson) }.getOrNull()
+    }
+
     fun setClock(minutes: Int, increment: Int) {
         prefs.edit().putInt(CLOCK_MINUTES_KEY, minutes).putInt(CLOCK_INCREMENT_KEY, increment).apply()
         _ui.update { it.copy(clockMinutes = minutes, clockIncrement = increment) }

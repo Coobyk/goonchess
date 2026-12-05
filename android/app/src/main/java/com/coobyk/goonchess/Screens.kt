@@ -278,13 +278,14 @@ private fun PlayScreen(model: GameViewModel, ui: GameUiState, padding: PaddingVa
 
     if (exportOpen) {
         val clipboard = LocalClipboardManager.current
+        val scope = rememberCoroutineScope()
         AlertDialog(
             onDismissRequest = { exportOpen = false },
             title = { Text("Export") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Copy the game in a form you can save or send.", style = MaterialTheme.typography.bodySmall)
-                    WebButton("Copy move list", {
+                    WebButton("Copy notation", {
                         val moves = state?.moveHistory.orEmpty().mapIndexed { index, move ->
                             val number = index / 2 + 1
                             if (index % 2 == 0) "$number. ${move.notation}" else "$number… ${move.notation}"
@@ -292,9 +293,11 @@ private fun PlayScreen(model: GameViewModel, ui: GameUiState, padding: PaddingVa
                         clipboard.setText(AnnotatedString(moves.ifEmpty { "No moves yet." }))
                         exportOpen = false
                     }, Modifier.fillMaxWidth(), WebIconKind.EXPORT)
-                    WebButton("Copy game state", {
-                        clipboard.setText(AnnotatedString(ui.stateJson.orEmpty()))
-                        exportOpen = false
+                    WebButton("Copy GCN", {
+                        scope.launch {
+                            clipboard.setText(AnnotatedString(model.exportGcn() ?: ui.stateJson.orEmpty()))
+                            exportOpen = false
+                        }
                     }, Modifier.fillMaxWidth(), WebIconKind.SHARE)
                 }
             },

@@ -77,6 +77,8 @@ class GoonJsEngine(context: Context) {
 
     suspend fun createCustomGame(variantJson: String): EngineGame = gameResult(callString("createCustomGame", variantJson))
 
+    suspend fun exportGcn(stateJson: String): String = callString("exportGcn", stateJson)
+
     suspend fun blankVariant(width: Int, height: Int): String =
         JSONObject(callString("blankVariant", width, height)).toString()
 

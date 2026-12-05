@@ -1,3 +1,4 @@
+import './engine-polyfills.mjs'
 import {
   ALL8,
   DIAG,
@@ -20,10 +21,7 @@ import {
 } from '../src/engine/rules'
 import { DICE_SIDES, intentMatches } from '../src/engine/types'
 import { searchBestMove } from '../src/engine/ai/search'
-
-if (!globalThis.performance) {
-  globalThis.performance = { now: () => Date.now() }
-}
+import { toGcn } from '../src/lib/gcn'
 
 const parse = (json) => JSON.parse(json)
 const out = (value) => JSON.stringify(value)
@@ -123,6 +121,10 @@ globalThis.GoonIOS = {
 
   createCustomGame(variantJson) {
     return out(finish(createInitialState(parse(variantJson))))
+  },
+
+  exportGcn(stateJson) {
+    return toGcn(parse(stateJson))
   },
 
   legalMoves(stateJson, x, y) {
