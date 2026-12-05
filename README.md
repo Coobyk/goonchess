@@ -79,17 +79,20 @@ Deployable to Cloudflare Workers with GitHub Actions.
 - **Built-in variants** — Classic Chess, Mini Chess, **Only Horses** (every
   piece is a horse and every horse jumps), **Boss Fight** (White's full army
   against an animated army fused into a five-life Centaur boss: one king step
-  or one knight jump, never a slide;
-  non-final hits sacrifice non-royal attackers; a king parries safely from its
-  own square instead. Both stagger the boss, silencing its
-  attacks so a hit can escape check. Its recovery move must be non-capturing
-  and cannot give check. Stagger lasts through White's following move and
-  clears once that move finishes; another hit resets it. If clearing stagger
-  would leave no legal move, White may move while the boss stays staggered
-  for another cycle, until normal clearing permits a legal move. A parrying king stays
-  on its original square, even though the move list names the target square.
-  If stagger alone removes every legal move, that side loses its turn with a
-  recorded pass, counting as recovery. Ordinary stalemate remains a draw),
+  or one knight jump, never a slide.
+  A hit the boss survives costs it one life and drives it off its square:
+  the striker keeps the square and lives, while the boss waits in limbo,
+  ghosted on the square it was struck on. Its next move must be its
+  re-emergence — a quiet, non-capturing step or jump from that square onto a
+  free one, never taking the piece that struck it. Only the final hit captures
+  it for good. Every hit staggers the boss, silencing its attacks so a hit
+  can escape check. Stagger lasts through White's following move and clears
+  once that move finishes — but never while the boss is in limbo — and another
+  hit resets it. If clearing stagger would leave no legal move, White may
+  move while the boss stays staggered for another cycle, until normal
+  clearing permits a legal move. If stagger alone removes every legal move,
+  that side loses its turn with a recorded pass, counting as recovery.
+  Ordinary stalemate remains a draw),
   **Bomb Queen** (a queen that steps
   one square in any direction and detonates on every capture), Chaos Lab
   (portals, walls, uncapturable gems and bombers) and blank boards to start

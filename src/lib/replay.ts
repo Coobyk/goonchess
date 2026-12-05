@@ -96,7 +96,12 @@ export function resolveMove(
   if (!request.drop) {
     const inst = pieceId ? game.pieces[pieceId] : undefined
     const pass = from.x === -2 && from.y === -2
-    if (!pass && (!inst || inst.team !== controlled)) return { error: 'illegal_move' }
+    // A piece in limbo is chosen on the square it was struck on, even though
+    // the striker stands on it now.
+    const limbo = Object.values(game.pieces).some(
+      (p) => p.team === controlled && p.displaced?.x === from.x && p.displaced?.y === from.y,
+    )
+    if (!pass && !limbo && (!inst || inst.team !== controlled)) return { error: 'illegal_move' }
   }
   const legal = request.drop
     ? dropOptions(position, controlled).map((option) => option.move)

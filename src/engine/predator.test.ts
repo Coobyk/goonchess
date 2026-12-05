@@ -189,8 +189,9 @@ describe('predator chess', () => {
     expect(next.pieces[kingId]).toBeDefined()
     expect(next.winner).toBe(lives === 1 ? 'white' : null)
     if (lives > 1) {
-      expect(next.board[7][4]).toBe(kingId)
-      expect(next.pieces[predatorId]).toMatchObject({ lives: 1, staggered: true })
+      expect(next.board[7][4]).toBeNull()
+      expect(next.board[6][3]).toBe(kingId)
+      expect(next.pieces[predatorId]).toMatchObject({ lives: 1, staggered: true, displaced: { x: 3, y: 6 } })
     }
     for (const moves of [
       legalMovesForTeam(game, 'white'),

@@ -726,6 +726,10 @@ export function GameBoard() {
               const pieceId = board[y][x]
               const piece = pieceId ? game.pieces[pieceId] : null
               const pieceType = piece ? pieceTypes[piece.typeId] : null
+              // A piece in limbo shows as a ghost on the square it was struck
+              // on — the striker holds the square until it re-emerges.
+              const limbo = Object.values(game.pieces).find((p) => p.displaced?.x === x && p.displaced?.y === y) ?? null
+              const limboType = limbo ? pieceTypes[limbo.typeId] : null
               const isSelected = selected?.x === x && selected?.y === y
               const isLast =
                 !!lastMove &&
@@ -826,6 +830,29 @@ export function GameBoard() {
                     >
                       {piece.lives ?? pieceType.lives} / {pieceType.lives} ♥
                       {piece.staggered && ' · STAGGERED'}
+                    </span>
+                  )}
+
+                  {limbo && limboType && (
+                    <span
+                      className={cn(
+                        'pointer-events-none absolute inset-0 z-[15] flex items-center justify-center opacity-40 saturate-50',
+                        isSelected && 'opacity-70',
+                      )}
+                      aria-hidden
+                    >
+                      <PieceGlyph
+                        piece={limboType}
+                        lives={limbo.lives}
+                        staggered={limbo.staggered}
+                        teamIndex={teamIndex(limbo.team)}
+                        size={Math.round(cell * 0.62)}
+                      />
+                      {(limboType.lives ?? 1) > 1 && (
+                        <span className="absolute bottom-0.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border border-red-400/60 bg-zinc-950/95 px-1.5 py-0.5 font-mono text-[10px] font-bold leading-none text-red-300 shadow-md">
+                          {limbo.lives ?? limboType.lives} / {limboType.lives} ♥
+                        </span>
+                      )}
                     </span>
                   )}
 

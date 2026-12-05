@@ -80,6 +80,8 @@
     if (variant.pieceTypes.some((p) => (p.lives ?? 1) > 1)) parts.push(lives.join(","));
     const staggered = state.board.flat().map((id) => id && state.pieces[id].staggered ? state.pieces[id].staggerRecovered ? "2" : "1" : "0").join("");
     if (/[12]/.test(staggered)) parts.push(`stagger:${staggered}`);
+    const limbo = Object.values(state.pieces).filter((p) => p.displaced).map((p) => `${typeIndex.get(p.typeId) ?? 0},${teamIndex.get(p.team) ?? 0},${p.displaced.x},${p.displaced.y},${p.lives ?? 1},${p.staggered ? p.staggerRecovered ? "2" : "1" : "0"}`).sort();
+    if (limbo.length) parts.push(`limbo:${limbo.join(";")}`);
     if (variant.rules?.includes("turning")) {
       parts.push(state.board.flat().map((id) => id ? (state.pieces[id].orientation ?? 0).toString(8) : ".").join(""));
     }
@@ -729,6 +731,10 @@
       const pass = staggerPass(state);
       return pass ? [pass] : [];
     }
+    const limbo = displacedPieces(state, controlledTeamId(state.variant, state.turn)).find(
+      (p) => p.displaced.x === x && p.displaced.y === y
+    );
+    if (limbo) return legalReemergence(state, limbo).map((option) => option.move);
     return legalOptions(state, x, y).map((option) => option.move);
   }
   function takesPredator(state, move) {
@@ -953,9 +959,47 @@
   function legalMovesForTeam(state, teamId, settings = {}) {
     return collectTeamMoves(state, teamId, false, settings.search ?? false).moves;
   }
+  function displacedPieces(state, teamId) {
+    return Object.values(state.pieces).filter((p) => p.team === teamId && p.displaced);
+  }
+  function reemergenceMoves(state, inst) {
+    const at = inst.displaced;
+    if (!at) return [];
+    const probe = cloneState(state);
+    probe.board[at.y][at.x] = inst.id;
+    return movesFor(probe, at.x, at.y).filter(
+      (m) => !m.capturedId && !m.castle && state.board[m.finalTo.y]?.[m.finalTo.x] === null
+    );
+  }
+  function legalReemergence(state, inst, search = false) {
+    const options = [];
+    for (const move of reemergenceMoves(state, inst)) {
+      const next = applyMoveForLegality(state, move, inst.team, search);
+      if (!next) continue;
+      options.push({ move, next });
+    }
+    return options;
+  }
   function collectTeamMoves(state, teamId, wantStates, search, includePass = true) {
     const moves = [];
     const states = [];
+    const inLimbo = displacedPieces(state, teamId);
+    if (inLimbo.length) {
+      for (const inst of inLimbo) {
+        for (const option of legalReemergence(state, inst, search)) {
+          moves.push(option.move);
+          states.push(wantStates ? option.next : null);
+        }
+      }
+      if (!moves.length && includePass) {
+        const pass = staggerPass(state, teamId);
+        if (pass) {
+          moves.push(pass);
+          states.push(wantStates ? applyMove(state, pass, { compute: false, search }) : null);
+        }
+      }
+      return { moves, states };
+    }
     const royals = [];
     const enemyTeams = new Set(
       state.variant.teams.filter((t) => t.id !== teamId).map((t) => t.id)
@@ -1039,11 +1083,13 @@
     if (state.winner || teamId !== state.turn) return;
     const staggered = Object.values(state.pieces).filter((p) => p.team === teamId && p.staggered);
     if (!staggered.length || collectTeamMoves(state, teamId, false, false, false).moves.length) return;
-    const awake = cloneState(state);
-    for (const inst of staggered) {
-      awake.pieces[inst.id] = { ...inst, staggered: false, staggerRecovered: false };
+    if (!displacedPieces(state, teamId).length) {
+      const awake = cloneState(state);
+      for (const inst of staggered) {
+        awake.pieces[inst.id] = { ...inst, staggered: false, staggerRecovered: false };
+      }
+      if (!collectTeamMoves(awake, teamId, false, false, false).moves.length) return;
     }
-    if (!collectTeamMoves(awake, teamId, false, false, false).moves.length) return;
     return { pass: true, pieceId: "stagger-pass", from: PASS_SQUARE, to: PASS_SQUARE, finalTo: PASS_SQUARE, effects: [] };
   }
   function isRoyalSafeOnSquare(state, royalId, teamId, x, y) {
@@ -1055,6 +1101,13 @@
     return !isInCheck(probe, teamId);
   }
   function hasAnyLegalMove(state, teamId) {
+    const inLimbo = displacedPieces(state, teamId);
+    if (inLimbo.length) {
+      for (const inst of inLimbo) {
+        if (legalReemergence(state, inst).length) return true;
+      }
+      return !!staggerPass(state, teamId);
+    }
     if (collectDrops(state, teamId, false, false).moves.length > 0) return true;
     for (let y = 0; y < state.board.length; y++) {
       for (let x = 0; x < state.board[y].length; x++) {
@@ -1146,7 +1199,6 @@
       return true;
     };
     const hit = !!(move.capturedId && capturedInst && !hasSwap && wound(move.capturedId));
-    const parry = hit && piece.flags.royal;
     const pocketBlastVictim = (id) => {
       const victim = next.pieces[id];
       if (!next.hands || !victim || victim.team === inst.team) return;
@@ -1158,20 +1210,12 @@
     const fy = move.finalTo.y;
     if (move.capturedId && capturedInst) {
       if (hit) {
-        if (parry) {
-          touch(move.pieceId);
-          next.pieces[move.pieceId].hasMoved = true;
-        } else {
-          delete next.pieces[move.pieceId];
-          if (next.board[move.from.y]?.[move.from.x] === move.pieceId) next.board[move.from.y][move.from.x] = null;
-          if (!options.search) next.captured.push({ team: inst.team, typeId: inst.typeId, by: capturedInst.team });
-          next.scores[capturedInst.team] = (next.scores[capturedInst.team] ?? 0) + piece.value;
-          if (next.hands) {
-            const pocket = next.hands[capturedInst.team] ?? (next.hands[capturedInst.team] = {});
-            const held = inst.promotedFrom ?? inst.typeId;
-            pocket[held] = (pocket[held] ?? 0) + 1;
-          }
+        const struckAt = move.capturedAt ?? move.finalTo;
+        if (next.board[struckAt.y]?.[struckAt.x] === move.capturedId) {
+          next.board[struckAt.y][struckAt.x] = null;
         }
+        touch(move.capturedId);
+        next.pieces[move.capturedId].displaced = { ...struckAt };
       } else if (hasSwap) {
         next.board[fy][fx] = null;
         touch(move.capturedId);
@@ -1196,7 +1240,7 @@
         }
       }
     }
-    if (!hit) {
+    {
       if (next.board[move.from.y]?.[move.from.x] === move.pieceId) {
         next.board[move.from.y][move.from.x] = null;
       }
@@ -1219,6 +1263,7 @@
       }
       next.board[fy][fx] = move.pieceId;
       touch(move.pieceId);
+      delete next.pieces[move.pieceId].displaced;
       if (move.drop) {
         const forward = teamById(next.variant, inst.team)?.forward ?? "up";
         const secondRank = forward === "down" ? 1 : next.variant.board.height - 2;
@@ -1255,7 +1300,6 @@
           if (!inBounds(next.variant.board, ex, ey)) continue;
           const occ = next.board[ey][ex];
           if (!occ) continue;
-          if (parry && occ === move.pieceId) continue;
           const oInst = next.pieces[occ];
           if (!oInst) continue;
           const oPiece = next.pieceTypes[oInst.typeId];
@@ -1311,7 +1355,7 @@
         blasts.push({ x: fx, y: fy, radius, victims });
       } else if (eff.kind === "spawn") {
         const spawnPiece = next.pieceTypes[eff.pieceTypeId];
-        if (spawnPiece && !hit) {
+        if (spawnPiece) {
           const sx = move.from.x + eff.offset.x;
           const sy = move.from.y + eff.offset.y;
           if (inBounds(next.variant.board, sx, sy) && next.board[sy][sx] === null) {
@@ -1329,7 +1373,7 @@
       }
     }
     let promotionTypeId;
-    if (!hit && piece.promotion && next.pieces[move.pieceId]) {
+    if (piece.promotion && next.pieces[move.pieceId]) {
       const team = teamById(next.variant, inst.team);
       const farRank = team?.forward === "down" ? next.variant.board.height - 1 : 0;
       if (fy === farRank) {
@@ -1457,7 +1501,7 @@
     const recovered = /* @__PURE__ */ new Map();
     for (const id of Object.keys(state.pieces)) {
       const previous = state.pieces[id];
-      if (!previous.staggered || !previous.staggerRecovered || previous.team === mover || wounded?.has(id)) continue;
+      if (!previous.staggered || !previous.staggerRecovered || previous.displaced || previous.team === mover || wounded?.has(id)) continue;
       if (!next.pieces[id]) continue;
       recovered.set(id, next.pieces[id]);
       next.pieces[id] = { ...next.pieces[id] };
@@ -2747,6 +2791,13 @@
         if (inst.hasMoved) score += sign * 10;
       }
     }
+    for (const inst of Object.values(state.pieces)) {
+      if (!inst.displaced) continue;
+      const piece = state.pieceTypes[inst.typeId];
+      if (!piece) continue;
+      const sign = inst.team === teamId ? 1 : -1;
+      score += sign * piece.value * MATERIAL_SCALE * ((inst.lives ?? piece.lives ?? 1) / (piece.lives ?? 1)) * 0.9;
+    }
     if (state.hands) {
       for (const team of variant.teams) {
         const hand = state.hands[team.id];
@@ -2987,6 +3038,20 @@
       const seed = state.randomSeed ?? variant.randomSeed ?? 1;
       h1 = mix(h1, seed);
       h2 = mix(h2, seed);
+    }
+    for (const inst of Object.values(state.pieces)) {
+      if (!inst.displaced) continue;
+      const type = (indices.types.get(inst.typeId) ?? 0) * 8 + 1;
+      const team = indices.teams.get(inst.team) ?? 0;
+      const lives = inst.lives ?? state.pieceTypes[inst.typeId]?.lives ?? 1;
+      h1 = mix(h1, type + team * 64 + lives * 512);
+      h2 = mix(h2, type * 4 + team + lives);
+      h1 = mix(h1, inst.displaced.x * 256 + inst.displaced.y + 27937);
+      h2 = mix(h2, inst.displaced.x * 64 + inst.displaced.y);
+      if (inst.staggered) {
+        h1 = mix(h1, 1294048167);
+        h2 = mix(h2, 379832671);
+      }
     }
     const turn = indices.teams.get(state.turn) ?? 0;
     h1 = mix(h1, turn + 256);

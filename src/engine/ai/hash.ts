@@ -137,6 +137,23 @@ export function hashPosition(state: GameState, out: Fingerprint): void {
     h2 = mix(h2, seed)
   }
 
+  // Pieces in limbo stand on no square, so the walk above never saw them.
+  for (const id in state.pieces) {
+    const inst = state.pieces[id]
+    if (!inst.displaced) continue
+    const type = (indices.types.get(inst.typeId) ?? 0) * 8 + 1
+    const team = indices.teams.get(inst.team) ?? 0
+    const lives = inst.lives ?? state.pieceTypes[inst.typeId]?.lives ?? 1
+    h1 = mix(h1, type + team * 64 + lives * 512)
+    h2 = mix(h2, type * 4 + team + lives)
+    h1 = mix(h1, inst.displaced.x * 256 + inst.displaced.y + 0x6d21)
+    h2 = mix(h2, inst.displaced.x * 64 + inst.displaced.y)
+    if (inst.staggered) {
+      h1 = mix(h1, 0x4d219ba7)
+      h2 = mix(h2, 0x16a3c95f)
+    }
+  }
+
   // Whose turn it is.
   const turn = indices.teams.get(state.turn) ?? 0
   h1 = mix(h1, turn + 0x100)

@@ -261,6 +261,16 @@ export function evaluate(state: GameState, teamId: string, options: EvalOptions 
     }
   }
 
+  // A piece in limbo stands on no square, but it is still alive material.
+  for (const id in state.pieces) {
+    const inst = state.pieces[id]
+    if (!inst.displaced) continue
+    const piece = state.pieceTypes[inst.typeId]
+    if (!piece) continue
+    const sign = inst.team === teamId ? 1 : -1
+    score += sign * piece.value * MATERIAL_SCALE * ((inst.lives ?? piece.lives ?? 1) / (piece.lives ?? 1)) * 0.9
+  }
+
   // In Crazyhouse the pocket is material too: what a side holds, it can put
   // straight back on the board.
   if (state.hands) {

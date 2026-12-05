@@ -377,6 +377,12 @@ export interface PieceInstance {
   lives?: number
   staggered?: boolean
   staggerRecovered?: boolean
+  /**
+   * The square this piece was struck on, while it is off the board in limbo.
+   * A piece that survives a hit is driven off its square — the striker takes
+   * it — and has to re-emerge on a free square as its next move.
+   */
+  displaced?: Vec
   id: string
   typeId: string
   team: string

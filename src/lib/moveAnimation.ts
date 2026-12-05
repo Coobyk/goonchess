@@ -246,6 +246,19 @@ export function planMove(prev: GameState, game: GameState): Anim | null {
         duration: fade,
         orientation: captured.orientation ?? 0,
       })
+    } else if (game.pieces[move.capturedId]?.displaced) {
+      // A piece that survives the hit is driven into limbo: it fades off the
+      // square the striker takes.
+      const fade = Math.min(DISSOLVE_MS, landing)
+      dissolves.push({
+        key: 'displaced',
+        typeId: captured.typeId,
+        team: captured.team,
+        at: move.capturedAt ?? move.finalTo,
+        delay: Math.max(0, landing - fade),
+        duration: fade,
+        orientation: captured.orientation ?? 0,
+      })
     }
   }
 

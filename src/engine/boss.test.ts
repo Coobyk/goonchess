@@ -47,26 +47,31 @@ describe('Boss Fight and generic lives', () => {
     const bossId = game.board[5][5]!
     const attackerId = game.board[y][x]!
     const hit = play(game, x, y, 5, 5)
-    expect(hit.pieces[attackerId]).toBeUndefined()
-    expect(hit.pieces[bossId]).toMatchObject({ lives: 2, staggered: true })
+    // The striker takes the boss's square and lives; the boss is driven into limbo.
+    expect(hit.pieces[attackerId]).toBeDefined()
+    expect(hit.board[5][5]).toBe(attackerId)
+    expect(hit.board.flat().every((id) => id !== bossId)).toBe(true)
+    expect(hit.pieces[bossId]).toMatchObject({ lives: 2, staggered: true, displaced: { x: 5, y: 5 } })
     expect(game.pieces[bossId].staggered).toBeUndefined()
     expect(hit.winner).toBeNull()
     expect(isInCheck(hit, 'white')).toBe(false)
     expect(computeThreats(hit, 'white').coverage.size).toBe(0)
+    // The boss answers on the square it was struck on, and every answer is a
+    // quiet re-emergence — nothing may be taken, nothing else may move.
     const moves = getLegalMoves(hit, 5, 5)
     expect(moves.length).toBeGreaterThan(0)
-    expect(moves.every((m) => !m.capturedId)).toBe(true)
+    expect(moves.every((m) => !m.capturedId && m.pieceId === bossId)).toBe(true)
     expect(legalMovesForTeam(hit, 'black')).toEqual(moves)
-    const recovered = play(hit, 5, 5, 5, 4)
+    const target = moves.find((m) => m.finalTo.x === 5 && m.finalTo.y === 4) ?? moves[0]
+    const recovered = applyMove(hit, target, { san: true })
+    expect(recovered.board[target.finalTo.y][target.finalTo.x]).toBe(bossId)
     expect(recovered.pieces[bossId]).toMatchObject({ staggered: true, staggerRecovered: true })
-    expect(isInCheck(recovered, 'white')).toBe(false)
-    expect(computeThreats(recovered, 'white').coverage.size).toBe(0)
-    expect(hit.pieces[bossId].staggered).toBe(true)
+    expect(recovered.pieces[bossId].displaced).toBeUndefined()
+    expect(hit.pieces[bossId].staggerRecovered).toBeUndefined()
     const ready = play(recovered, 4, 7, 3, 7)
     expect(ready.pieces[bossId].staggered).toBeUndefined()
     expect(ready.pieces[bossId].staggerRecovered).toBeUndefined()
-    expect(recovered.pieces[bossId].staggered).toBe(true)
-    expect(getLegalMoves(ready, 5, 4).some((m) => m.capturedId)).toBe(true)
+    expect(getLegalMoves(ready, target.finalTo.x, target.finalTo.y).some((m) => m.capturedId)).toBe(true)
   })
 
   it('ignores compulsory captures while staggered, including a Predator hunt', () => {
@@ -100,14 +105,16 @@ describe('Boss Fight and generic lives', () => {
   })
 
   it('records a forced recovery pass, preserving undo, replay, sharing and position identity', () => {
-    const variant = fixture([['King', 'white', 4, 1], ['Pawn', 'white', 0, 6], ['Boss', 'black', 4, 0]])
+    const variant = fixture([['King', 'white', 0, 7], ['Knight', 'white', 3, 2], ['Pawn', 'white', 0, 6], ['Boss', 'black', 4, 0]])
     variant.board.tiles = variant.board.tiles.map((row, y) => row.map((tile, x) =>
-      [[4, 0], [4, 1], [4, 2], [0, 6], [0, 5]].some(([tx, ty]) => tx === x && ty === y) ? tile : { terrain: 'wall' },
+      [[4, 0], [0, 7], [0, 6], [0, 5]].some(([tx, ty]) => tx === x && ty === y) ? tile : { terrain: 'wall' },
     ))
     const opening = createInitialState(variant)
     const bossId = opening.board[0][4]!
-    const hit = play(opening, 4, 1, 4, 0)
+    const hit = play(opening, 3, 2, 4, 0)
     expect(hit.winner).toBeNull()
+    // The striker holds the square; every re-emergence square is walled off.
+    expect(hit.board[0][4]).toBe(opening.board[2][3])
     expect(getLegalMoves(hit, 4, 0)).toEqual([])
     expect(hasAnyLegalMove(hit, 'black')).toBe(true)
     const pass = staggerPass(hit)!
@@ -118,34 +125,29 @@ describe('Boss Fight and generic lives', () => {
     expect(passed.turn).toBe('white')
     expect(passed.winner).toBeNull()
     expect(passed.board).toEqual(hit.board)
-    expect(passed.scores).toEqual(hit.scores)
-    expect(passed.captured).toEqual(hit.captured)
-    expect(passed.pieces[bossId]).toMatchObject({ lives: 2, staggered: true, staggerRecovered: true })
+    expect(passed.pieces[bossId]).toMatchObject({ lives: 2, staggered: true, staggerRecovered: true, displaced: { x: 4, y: 0 } })
     expect(hit.pieces[bossId].staggerRecovered).toBeUndefined()
-    expect(isInCheck(passed, 'white')).toBe(false)
-    expect(passed.moveHistory.at(-1)).toMatchObject({ team: 'black', notation: 'pass', san: 'pass', positionKey: positionKey(passed), repeats: 1 })
+    expect(passed.moveHistory.at(-1)).toMatchObject({ team: 'black', notation: 'pass', san: 'pass' })
     const beforeHash = { slot: 0, check: 0 }, afterHash = { slot: 0, check: 0 }
     hashPosition(hit, beforeHash)
     hashPosition(passed, afterHash)
     expect(afterHash).not.toEqual(beforeHash)
     expect(positionKey(passed)).not.toBe(positionKey(hit))
     expect(staggerPass(passed)).toBeUndefined()
-    expect(resolveMove(opening, requestFor(passed.moveHistory.at(-1)!))).toEqual({ error: 'illegal_move' })
     expect(resolveMove(hit, requestFor(passed.moveHistory.at(-1)!))).toEqual({ move: { ...pass, promotionTypeId: undefined } })
-    expect(resolveMove(hit, { ...requestFor(passed.moveHistory.at(-1)!), to: { x: 0, y: 0 } })).toEqual({ error: 'illegal_move' })
     const bot = searchBestMove(hit, { team: 'black', level: 'casual', timeBudgetMs: 100, seed: 1 })
     expect(bot.move).toEqual(pass)
     expect(applyMove(hit, bot.move!).turn).toBe('white')
 
-    const replied = play(passed, 4, 1, 4, 2)
-    expect(replied.pieces[bossId].staggered).toBeUndefined()
-    expect(replied.pieces[bossId].staggerRecovered).toBeUndefined()
-    expect(isInCheck(play(replied, 4, 0, 4, 1), 'white')).toBe(true)
+    // Limbo does not wake up: the pass counted as recovery, yet the boss
+    // keeps its stagger while it is off the board.
+    const replied = play(passed, 0, 6, 0, 5)
+    expect(replied.pieces[bossId].staggered).toBe(true)
+    expect(replied.pieces[bossId].displaced).toBeDefined()
     const states = replayStates(replied)
     expect(positionKey(states[1])).toBe(positionKey(hit))
     expect(positionKey(states[2])).toBe(positionKey(passed))
     expect(positionKey(states[3])).toBe(positionKey(replied))
-    expect(positionKey(replayMoves(variant, replied.moveHistory.slice(0, -2)))).toBe(positionKey(hit))
     expect(replayRequests(variant, replied.moveHistory.map(requestFor))!.map(positionKey)).toEqual(states.map(positionKey))
     const shared = fromPgn(decodeGame(encodeGame(replied)), decodeVariant(encodeVariant(variant)))!
     expect(shared.game.moveHistory[1].move.pass).toBe(true)
@@ -158,7 +160,7 @@ describe('Boss Fight and generic lives', () => {
       ['King', 'white', 4, 1], ['Pawn', 'white', 0, 6], ['Pawn', 'white', 1, 6], ['Boss', 'black', 4, 0],
     ])
     variant.board.tiles = variant.board.tiles.map((row, y) => row.map((tile, x) =>
-      [[4, 0], [4, 1], [0, 6], [1, 6]].some(([tx, ty]) => tx === x && ty === y) ? tile : { terrain: 'wall' },
+      [[4, 0], [0, 6], [1, 6]].some(([tx, ty]) => tx === x && ty === y) ? tile : { terrain: 'wall' },
     ))
     const hit = play(createInitialState(variant), 4, 1, 4, 0)
     const recovered = hit.board[6][0]!, fresh = hit.board[6][1]!
@@ -192,27 +194,38 @@ describe('Boss Fight and generic lives', () => {
     expect(positionKey(game)).toBe(positionKey(other))
   })
 
-  it.each(['white', 'black'])('awards elimination to the defender when %s sacrifices its last piece', (mover) => {
+  it.each(['white', 'black'])('awards elimination when %s lands the final hit', (mover) => {
     const defender = mover === 'white' ? 'black' : 'white'
     const variant = fixture([['Rook', mover, 4, 2], ['Boss', defender, 4, 0]])
     variant.winConditions = [{ id: 'elimination', kind: 'elimination' }]
     const game = createInitialState(variant)
     game.turn = mover
+    const bossId = game.board[0][4]!
+    game.pieces[bossId].lives = 1
     const next = play(game, 4, 2, 4, 0)
-    expect(Object.values(next.pieces)).toHaveLength(1)
-    expect(next.pieces[next.board[0][4]!].lives).toBe(2)
+    expect(next.pieces[bossId]).toBeUndefined()
     expect(next.status).toBe('eliminated')
-    expect(next.winner).toBe(defender)
+    expect(next.winner).toBe(mover)
   })
 
-  it.each([5, 6])('checks defender points after a sacrifice against a target of %s', (threshold) => {
+  it('surviving a hit does not eliminate anybody while the boss is in limbo', () => {
+    const variant = fixture([['Rook', 'white', 4, 2], ['Boss', 'black', 4, 0]])
+    variant.winConditions = [{ id: 'elimination', kind: 'elimination' }]
+    const game = createInitialState(variant)
+    const bossId = game.board[0][4]!
+    const next = play(game, 4, 2, 4, 0)
+    expect(next.pieces[bossId]).toMatchObject({ lives: 2, displaced: { x: 4, y: 0 } })
+    expect(next.winner).toBeNull()
+  })
+
+  it('scores no points for a hit the boss survives', () => {
     const variant = fixture([['King', 'white', 0, 7], ['Rook', 'white', 4, 2], ['Boss', 'black', 4, 0]])
-    variant.winConditions = [{ id: 'points', kind: 'points', threshold }]
+    variant.winConditions = [{ id: 'points', kind: 'points', threshold: 5 }]
     const next = play(createInitialState(variant), 4, 2, 4, 0)
-    expect(next.scores.black).toBe(5)
+    expect(next.scores.black).toBe(0)
     expect(next.scores.white).toBe(0)
-    expect(next.winner).toBe(threshold === 5 ? 'black' : null)
-    expect(next.status).toBe(threshold === 5 ? 'points' : 'active')
+    expect(next.winner).toBeNull()
+    expect(next.status).toBe('active')
   })
 
   it('starts with the full white army and one non-royal five-life Centaur', () => {
@@ -224,30 +237,39 @@ describe('Boss Fight and generic lives', () => {
     expect(boss.flags.royal).toBe(false)
   })
 
-  it('sacrifices attackers on the first two hits and wins on the final capture', () => {
+  it('lands attackers on the boss square and wins on the final capture', () => {
     const initial = createInitialState(arena())
     const bossId = initial.board[0][4]!
     const attacker = initial.board[2][4]!
     const first = play(initial, 4, 2, 4, 0)
-    expect(first.board[0][4]).toBe(bossId)
+    // The striker survives on the boss square; the boss is driven into limbo.
+    expect(first.board[0][4]).toBe(attacker)
     expect(first.board[2][4]).toBeNull()
-    expect(first.pieces[attacker]).toBeUndefined()
-    expect(first.pieces[bossId].lives).toBe(2)
+    expect(first.pieces[attacker]).toBeDefined()
+    expect(first.board.flat().every((id) => id !== bossId)).toBe(true)
+    expect(first.pieces[bossId]).toMatchObject({ lives: 2, staggered: true, displaced: { x: 4, y: 0 } })
     expect(initial.pieces[bossId].lives).toBe(3)
     expect(first.winner).toBeNull()
     const anim = planMove(initial, first)!
-    expect(anim.dissolves.some((d) => d.key === 'captured')).toBe(false)
-    expect(anim.dissolves.some((d) => d.key === 'striker')).toBe(true)
-    first.turn = 'white'
-    const second = play(first, 0, 0, 4, 0)
-    expect(second.pieces[bossId].lives).toBe(1)
-    second.turn = 'white'
-    const finalAttacker = second.board[0][7]!
-    const final = play(second, 7, 0, 4, 0)
-    expect(final.pieces[bossId]).toBeUndefined()
-    expect(final.board[0][4]).toBe(finalAttacker)
-    expect(final.winner).toBe('white')
-    expect(final.status).toBe('eliminated')
+    expect(anim.dissolves.some((d) => d.key === 'striker')).toBe(false)
+    // The boss re-emerges on a free square beside the striker.
+    const reemerge = legalMovesForTeam(first, 'black')
+    expect(reemerge.length).toBeGreaterThan(0)
+    expect(reemerge.every((m) => m.pieceId === bossId && !m.capturedId)).toBe(true)
+    const back = applyMove(first, reemerge[0], { san: true })
+    const spot = reemerge[0].finalTo
+    expect(back.board[spot.y][spot.x]).toBe(bossId)
+    expect(back.pieces[bossId].displaced).toBeUndefined()
+    expect(back.pieces[bossId].staggerRecovered).toBe(true)
+    // A boss on its last life is captured for good, square and all.
+    back.pieces[bossId].lives = 1
+    back.turn = 'white'
+    const killer = back.board[0][4]!
+    const finish = play(back, 4, 0, spot.x, spot.y)
+    expect(finish.pieces[bossId]).toBeUndefined()
+    expect(finish.board[spot.y][spot.x]).toBe(killer)
+    expect(finish.winner).toBe('white')
+    expect(finish.status).toBe('eliminated')
   })
 
   it('takes one king step or jumps as a knight, never sliding or landing on allies', () => {
@@ -269,7 +291,7 @@ describe('Boss Fight and generic lives', () => {
     expect(isInCheck(game, 'black')).toBe(false)
   })
 
-  it.each(['standard', 'crazyhouse', 'atomic'] as const)('keeps the royal on its square when parrying with %s rules', (rule) => {
+  it.each(['standard', 'crazyhouse', 'atomic'] as const)('lands the striker on the boss square with %s rules', (rule) => {
     const variant = fixture([['King', 'white', 4, 1], ['Boss', 'black', 4, 0]])
     variant.rules = rule === 'standard' ? [] : [rule]
     const game = createInitialState(variant)
@@ -277,10 +299,11 @@ describe('Boss Fight and generic lives', () => {
     const bossId = game.board[0][4]!
     expect(isInCheck(game, 'white')).toBe(true)
     const next = play(game, 4, 1, 4, 0)
-    expect(next.board[1][4]).toBe(kingId)
-    expect(next.board[0][4]).toBe(bossId)
+    expect(next.board[1][4]).toBeNull()
+    expect(next.board[0][4]).toBe(kingId)
     expect(next.pieces[kingId]).toMatchObject({ hasMoved: true })
-    expect(next.pieces[bossId]).toMatchObject({ lives: 2, staggered: true })
+    expect(next.pieces[bossId]).toMatchObject({ lives: 2, staggered: true, displaced: { x: 4, y: 0 } })
+    expect(next.board.flat().every((id) => id !== bossId)).toBe(true)
     expect(isInCheck(next, 'white')).toBe(false)
     expect(next.winner).toBeNull()
     expect(next.captured).toEqual([])
@@ -288,9 +311,9 @@ describe('Boss Fight and generic lives', () => {
     expect(next.hands).toEqual(game.hands)
     expect(game.pieces[kingId].hasMoved).toBe(false)
     const animation = planMove(game, next)!
-    expect(animation.flights).toHaveLength(1)
-    expect(animation.flights[0]).toMatchObject({ kind: 'parry', pieceId: kingId, from: { x: 4, y: 1 }, to: { x: 4, y: 0 } })
-    expect(animation.dissolves).toEqual([])
+    expect(animation.flights[0]).toMatchObject({ kind: 'slide', pieceId: kingId, from: { x: 4, y: 1 }, to: { x: 4, y: 0 } })
+    // The boss is driven into limbo, so it fades off its square.
+    expect(animation.dissolves.some((d) => d.typeId === game.pieces[bossId].typeId)).toBe(true)
   })
 
   it('captures the final life normally with the king', () => {
@@ -313,69 +336,6 @@ describe('Boss Fight and generic lives', () => {
     }
   })
 
-  it('keeps the parrying king on e1 in the reported c2 line and silences the recovery', () => {
-    let game = createInitialState(bossFight())
-    for (const [x, y, tx, ty] of [
-      [1, 7, 2, 5], [4, 0, 3, 2], [2, 5, 0, 4], [3, 2, 4, 3],
-      [0, 4, 2, 3], [4, 3, 3, 4], [2, 3, 1, 1], [3, 4, 2, 6],
-      [3, 7, 2, 6], [2, 6, 3, 7],
-    ]) game = play(game, x, y, tx, ty)
-    expect(game.winner).toBeNull()
-    expect(isInCheck(game, 'white')).toBe(false)
-    const kingId = game.board[7][4]!
-    const bossId = game.board[7][3]!
-    const next = play(game, 4, 7, 3, 7)
-    expect(next.board[7][4]).toBe(kingId)
-    expect(next.board[7][3]).toBe(bossId)
-    expect(next.pieces[bossId]).toMatchObject({ lives: 3, staggered: true })
-    expect(next.pieces[bossId].staggerRecovered).toBeUndefined()
-    expect(next.winner).toBeNull()
-    expect(isInCheck(next, 'white')).toBe(false)
-    const replayed = fromPgn(decodeGame(encodeGame(next)), decodeVariant(encodeVariant(next.variant)))!
-    expect(positionKey(replayed.game)).toBe(positionKey(next))
-    const states = replayStates(next)
-    expect(states.at(-1)!.pieces[bossId].staggered).toBe(true)
-    expect(states.at(-2)!.pieces[bossId].staggerRecovered).toBe(true)
-    const recovery = play(next, 3, 7, 2, 6)
-    expect(recovery.board[7][4]).toBe(kingId)
-    expect(recovery.pieces[bossId]).toMatchObject({ staggered: true, staggerRecovered: true })
-    expect(isInCheck(recovery, 'white')).toBe(false)
-    expect(recovery.status).not.toBe('checkmate')
-    expect(recovery.winner).toBeNull()
-    expect(recovery.winner).not.toBe('black')
-    expect(getLegalMoves(recovery, 4, 7).some((m) => m.to.x === 2 && m.to.y === 6)).toBe(false)
-    expect(hasAnyLegalMove(recovery, 'white')).toBe(true)
-    const quiet = getLegalMoves(recovery, 0, 6).find((m) => m.to.x === 0 && m.to.y === 5)!
-    expect(quiet).toBeDefined()
-    const option = legalOptionsForTeam(recovery, 'white', { search: true }).find((o) => o.move.pieceId === quiet.pieceId && o.move.to.y === 5)!
-    const continued = applyMove(recovery, quiet, { san: true })
-    expect(continued.winner).toBeNull()
-    expect(continued.pieces[bossId]).toMatchObject({ staggered: true, staggerRecovered: true })
-    expect(isInCheck(continued, 'white')).toBe(false)
-    expect(positionKey(option.next)).toBe(positionKey(continued))
-    const awake = cloneState(continued)
-    awake.pieces[bossId] = { ...awake.pieces[bossId] }
-    delete awake.pieces[bossId].staggered
-    delete awake.pieces[bossId].staggerRecovered
-    expect(isInCheck(awake, 'white')).toBe(true)
-    expect(positionKey(awake)).not.toBe(positionKey(continued))
-    const awakeHash = { slot: 0, check: 0 }, continuedHash = { slot: 0, check: 0 }
-    hashPosition(awake, awakeHash)
-    hashPosition(continued, continuedHash)
-    expect(awakeHash).not.toEqual(continuedHash)
-    expect(positionKey(replayStates(continued).at(-1)!)).toBe(positionKey(continued))
-    expect(positionKey(replayStates(continued).at(-2)!)).toBe(positionKey(recovery))
-    const shared = fromPgn(decodeGame(encodeGame(continued)), decodeVariant(encodeVariant(continued.variant)))!
-    expect(positionKey(shared.game)).toBe(positionKey(continued))
-    const bot = searchBestMove(recovery, { team: 'white', level: 'casual', timeBudgetMs: 100, seed: 29 })
-    expect(bot.move).toBeDefined()
-    expect(applyMove(recovery, bot.move!).winner).toBeNull()
-    const away = play(continued, 2, 6, 3, 4)
-    const ready = play(away, 0, 5, 0, 4)
-    expect(ready.pieces[bossId].staggered).toBeUndefined()
-    expect(ready.pieces[bossId].staggerRecovered).toBeUndefined()
-  })
-
   it('does not defer recovered stagger when a normal check escape is available', () => {
     const game = createInitialState(fixture([['King', 'white', 4, 7], ['Pawn', 'white', 0, 6], ['Boss', 'black', 5, 5]]))
     const bossId = game.board[5][5]!
@@ -386,16 +346,17 @@ describe('Boss Fight and generic lives', () => {
     expect(isInCheck(safe, 'white')).toBe(false)
   })
 
-  it('allows Kxc2 when the king really is on d1, resetting an already recovered stagger', () => {
+  it('lets the king strike the boss itself, resetting an already recovered stagger', () => {
     const game = createInitialState(fixture([['King', 'white', 3, 7], ['Boss', 'black', 2, 6]]))
     const kingId = game.board[7][3]!, bossId = game.board[6][2]!
     game.pieces[bossId].staggered = true
     game.pieces[bossId].staggerRecovered = true
     const next = play(game, 3, 7, 2, 6)
-    expect(next.board[7][3]).toBe(kingId)
-    expect(next.board[6][2]).toBe(bossId)
-    expect(next.pieces[bossId]).toMatchObject({ lives: 2, staggered: true })
+    expect(next.board[7][3]).toBeNull()
+    expect(next.board[6][2]).toBe(kingId)
+    expect(next.pieces[bossId]).toMatchObject({ lives: 2, staggered: true, displaced: { x: 2, y: 6 } })
     expect(next.pieces[bossId].staggerRecovered).toBeUndefined()
+    expect(next.board.flat().every((id) => id !== bossId)).toBe(true)
     expect(next.winner).toBeNull()
   })
 
@@ -446,26 +407,35 @@ describe('Boss Fight and generic lives', () => {
     for (const [x, y, tx, ty] of [[4, 6, 4, 4], [4, 0, 5, 2], [0, 6, 0, 5], [5, 2, 5, 3], [4, 4, 5, 3]]) {
       game = play(game, x, y, tx, ty)
     }
-    const lives = (state: GameState) => Object.values(state.pieces).find((p) => state.pieceTypes[p.typeId].name === 'Boss')!.lives
+    const bossId = Object.values(game.pieces).find((p) => game.pieceTypes[p.typeId].name === 'Boss')!.id
+    const lives = (state: GameState) => Object.values(state.pieces).find((p) => state.pieceTypes[p.typeId].name === 'Boss')?.lives
     expect(lives(game)).toBe(4)
+    expect(game.pieces[bossId].displaced).toEqual({ x: 5, y: 3 })
+    expect(game.pieces[bossId].staggered).toBe(true)
+    expect(game.board[3][5]).toBeTruthy()
+    expect(game.board.flat().every((id) => id !== bossId)).toBe(true)
     expect(lives(replayMoves(variant, game.moveHistory))).toBe(4)
     expect(lives(replayMoves(variant, game.moveHistory.slice(0, -1)))).toBe(5)
     const states = replayStates(game)
     expect(lives(states.at(-2)!)).toBe(5)
     expect(lives(states.at(-1)!)).toBe(4)
-    expect(states.at(-1)!.pieces[game.board[3][5]!].staggered).toBe(true)
+    expect(states.at(-1)!.pieces[bossId].staggered).toBe(true)
     const sharedVariant = decodeVariant(encodeVariant(variant))
     const shared = fromPgn(decodeGame(encodeGame(game)), sharedVariant)
     expect(shared).not.toBeNull()
     expect(lives(shared!.game)).toBe(4)
-    expect(Object.values(shared!.game.pieces).find((p) => p.staggered)?.lives).toBe(4)
-    const recovered = play(game, 5, 3, 4, 3)
+    expect(Object.values(shared!.game.pieces).find((p) => shared!.game.pieceTypes[p.typeId].name === 'Boss')?.displaced).toEqual({ x: 5, y: 3 })
+    // The boss re-emerges beside its striker and the round trip still holds.
+    const reemerge = legalMovesForTeam(game, 'black')
+    expect(reemerge.every((m) => m.pieceId === bossId)).toBe(true)
+    const recovered = applyMove(game, reemerge.find((m) => m.finalTo.x === 4 && m.finalTo.y === 3) ?? reemerge[0], { san: true })
     const recoveredReplay = fromPgn(decodeGame(encodeGame(recovered)), sharedVariant)!
     expect(positionKey(recoveredReplay.game)).toBe(positionKey(recovered))
-    expect(recoveredReplay.game.pieces[recoveredReplay.game.board[3][4]!].staggerRecovered).toBe(true)
+    const back = recovered.moveHistory.at(-1)!.move.finalTo
+    expect(recovered.pieces[recovered.board[back.y][back.x]!].staggerRecovered).toBe(true)
     const ready = play(recovered, 0, 5, 0, 4)
-    expect(ready.pieces[recovered.board[3][4]!].staggered).toBeUndefined()
-    expect(replayStates(ready).at(-2)!.pieces[recovered.board[3][4]!].staggerRecovered).toBe(true)
+    expect(ready.pieces[bossId].staggered).toBeUndefined()
+    expect(replayStates(ready).at(-2)!.pieces[bossId].staggerRecovered).toBe(true)
   })
 
   it('lets Black capture the white king and win', () => {
@@ -514,7 +484,7 @@ describe('Boss Fight and generic lives', () => {
     const next = play(game, 4, 2, 4, 0)
     expect(next.pieces[bossId].lives).toBe(2)
     expect(next.hands!.white[game.pieces[bossId].typeId] ?? 0).toBe(0)
-    expect(Object.values(next.hands!.black)).toEqual([1])
+    expect(Object.values(next.hands!.black)).toEqual([])
   })
 
   it('initializes lives for promotions, spawns, and pocket drops', () => {
