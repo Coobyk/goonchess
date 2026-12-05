@@ -14,7 +14,26 @@ for attempt in 1 2 3 4 5 6; do
     break
   fi
   if grep -q "Pixel Launcher isn't responding" android-ui.xml; then
-    adb shell input keyevent KEYCODE_BACK || true
+    wait_tap=$(python3 - <<'PYTAP'
+import re
+import xml.etree.ElementTree as ET
+
+try:
+    root = ET.parse("android-ui.xml").getroot()
+except Exception:
+    raise SystemExit
+for node in root.iter("node"):
+    if node.attrib.get("text") == "Wait":
+        bounds = re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", node.attrib.get("bounds", ""))
+        if bounds:
+            x1, y1, x2, y2 = map(int, bounds.groups())
+            print((x1 + x2) // 2, (y1 + y2) // 2)
+        break
+PYTAP
+)
+    if [ -n "$wait_tap" ]; then
+      echo "$wait_tap" | xargs adb shell input tap || true
+    fi
   fi
   sleep 4
 done

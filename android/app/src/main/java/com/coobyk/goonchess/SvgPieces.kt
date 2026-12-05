@@ -2,7 +2,11 @@ package com.coobyk.goonchess
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BlurMaskFilter
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffColorFilter
 import android.util.Base64
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
@@ -12,7 +16,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -175,15 +184,33 @@ fun GoonPiece(
     val context = LocalContext.current
     val svg = remember(context, piece, teamIndex) { pieceSvg(context, piece, teamIndex) }
     if (svg != null) {
-        val bitmap = remember(svg) { bitmapForSvg(svg)?.asImageBitmap() }
+        val bitmap = remember(svg) { bitmapForSvg(svg) }
         if (bitmap != null) {
-            Image(
-                bitmap = bitmap,
-                contentDescription = piece.name,
-                modifier = modifier.size(size),
-                contentScale = ContentScale.Fit,
-                alpha = if (muted) 0.7f else 1f,
-            )
+            val image = remember(bitmap) { bitmap.asImageBitmap() }
+            val shadowPaint = remember {
+                android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                    colorFilter = PorterDuffColorFilter(0x73000000, PorterDuff.Mode.SRC_IN)
+                    maskFilter = BlurMaskFilter(7f, BlurMaskFilter.Blur.NORMAL)
+                }
+            }
+            Canvas(
+                modifier = modifier
+                    .size(size)
+                    .graphicsLayer { alpha = if (muted) 0.7f else 1f },
+            ) {
+                val canvasSize = this.size
+                val width = canvasSize.width.roundToInt().coerceAtLeast(1)
+                val height = canvasSize.height.roundToInt().coerceAtLeast(1)
+                val source = android.graphics.Rect(0, 0, bitmap.width, bitmap.height)
+                val target = android.graphics.RectF(0f, 0f, width.toFloat(), height.toFloat())
+                drawIntoCanvas { canvas ->
+                    canvas.nativeCanvas.save()
+                    canvas.nativeCanvas.translate(0f, 2.dp.toPx())
+                    canvas.nativeCanvas.drawBitmap(bitmap, source, target, shadowPaint)
+                    canvas.nativeCanvas.restore()
+                }
+                drawImage(image, dstSize = IntSize(width, height))
+            }
             return
         }
     }
