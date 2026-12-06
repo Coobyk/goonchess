@@ -7,5 +7,6 @@ mkdir -p ios/Generated
   --bundle \
   --format=iife \
   --platform=neutral \
+  --alias:@=./src \
   --target=es2020 \
   --outfile=ios/Generated/goonchess-engine.js
