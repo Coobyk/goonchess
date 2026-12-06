@@ -1,5 +1,6 @@
 package com.coobyk.goonchess
 
+import android.content.res.Configuration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -53,6 +54,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -184,6 +186,8 @@ fun GoonchessApp(model: GameViewModel) {
 @Composable
 private fun PlayScreen(model: GameViewModel, ui: GameUiState, padding: PaddingValues) {
     val state = ui.state
+    val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val playScrollState = rememberScrollState()
     var opponentOpen by remember { mutableStateOf(false) }
     var clockOpen by remember { mutableStateOf(false) }
     var exportOpen by remember { mutableStateOf(false) }
@@ -192,6 +196,7 @@ private fun PlayScreen(model: GameViewModel, ui: GameUiState, padding: PaddingVa
         modifier = Modifier
             .fillMaxSize()
             .padding(padding)
+            .then(if (landscape) Modifier.verticalScroll(playScrollState) else Modifier)
             .padding(horizontal = 10.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -697,6 +702,7 @@ private fun MakerScreen(model: GameViewModel, padding: PaddingValues, onPlay: ()
     var placementPiece by remember { mutableStateOf("pawn") }
     var editorMode by remember { mutableStateOf("placement") }
     val placements = remember { mutableStateMapOf<Pair<Int, Int>, Pair<String, String>>() }
+    var initializedPlacements by remember { mutableStateOf(false) }
     var placementTeam by remember { mutableStateOf("white") }
 
     fun resetPlacements() {
@@ -717,7 +723,12 @@ private fun MakerScreen(model: GameViewModel, padding: PaddingValues, onPlay: ()
         }
     }
 
-    LaunchedEffect(width, height) { resetPlacements() }
+    LaunchedEffect(width, height) {
+        if (!initializedPlacements) {
+            resetPlacements()
+            initializedPlacements = true
+        }
+    }
 
     Column(
         modifier = Modifier
