@@ -17,6 +17,7 @@ import org.json.JSONObject
 import kotlin.random.Random
 
 private const val STATE_KEY = "goonchess.currentState"
+private const val INITIAL_STATE_KEY = "goonchess.initialState"
 private const val CUSTOM_KEY = "goonchess.customVariants"
 private const val BOT_KEY = "goonchess.botLevel"
 private const val THEME_KEY = "goonchess.themeMode"
@@ -115,6 +116,13 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                         undoClocks.add(snapshot)
                         applyClockSnapshot(snapshot, resumeFromNow = false)
                     } ?: resetClocks(decoded.variant)
+                    if (prefs.getString(INITIAL_STATE_KEY, null) == null) {
+                        templates.firstOrNull { template -> template.id == decoded.variant.id }?.let { template ->
+                            runCatching { engine.createGame(template.id) }.getOrNull()?.let { initial ->
+                                prefs.edit().putString(INITIAL_STATE_KEY, initial.stateJson).apply()
+                            }
+                        }
+                    }
                     _ui.update {
                         it.copy(
                             loading = false,
@@ -157,6 +165,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                         error = null,
                     )
                 }
+                prefs.edit().putString(INITIAL_STATE_KEY, result.stateJson).apply()
                 persistState(result.stateJson)
                 scheduleBotIfNeeded()
             }.onFailure(::showError)
@@ -193,6 +202,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                         error = null,
                     )
                 }
+                prefs.edit().putString(INITIAL_STATE_KEY, result.stateJson).apply()
                 persistState(result.stateJson)
                 scheduleBotIfNeeded()
             }.onFailure(::showError)
@@ -414,7 +424,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun restart() {
-        val initialJson = undoStates.firstOrNull() ?: return
+        val initialJson = prefs.getString(INITIAL_STATE_KEY, null) ?: undoStates.firstOrNull() ?: return
         botToken += 1
         val initial = engine.decodeState(initialJson)
         redoStates.clear()
