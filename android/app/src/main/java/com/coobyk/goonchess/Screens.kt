@@ -703,6 +703,7 @@ private fun MakerScreen(model: GameViewModel, padding: PaddingValues, onPlay: ()
     var editorMode by remember { mutableStateOf("placement") }
     val placements = remember { mutableStateMapOf<Pair<Int, Int>, Pair<String, String>>() }
     var initializedPlacements by remember { mutableStateOf(false) }
+    var placementsEdited by remember { mutableStateOf(false) }
     var placementTeam by remember { mutableStateOf("white") }
 
     fun resetPlacements() {
@@ -724,7 +725,7 @@ private fun MakerScreen(model: GameViewModel, padding: PaddingValues, onPlay: ()
     }
 
     LaunchedEffect(width, height) {
-        if (!initializedPlacements) {
+        if (!initializedPlacements || !placementsEdited) {
             resetPlacements()
             initializedPlacements = true
         }
@@ -789,7 +790,10 @@ private fun MakerScreen(model: GameViewModel, padding: PaddingValues, onPlay: ()
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             PixelChoice(label = "White", selected = placementTeam == "white" && editorMode == "placement", onClick = { placementTeam = "white"; editorMode = "placement" })
             PixelChoice(label = "Black", selected = placementTeam == "black" && editorMode == "placement", onClick = { placementTeam = "black"; editorMode = "placement" })
-            TextButton(onClick = { resetPlacements() }) { Text("Reset army") }
+            TextButton(onClick = {
+                resetPlacements()
+                placementsEdited = false
+            }) { Text("Reset army") }
         }
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
@@ -811,6 +815,7 @@ private fun MakerScreen(model: GameViewModel, padding: PaddingValues, onPlay: ()
             placementPiece = placementPiece,
             terrainMode = terrainMode,
             editorMode = editorMode,
+            onPlacementEdit = { placementsEdited = true },
         )
 
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
@@ -909,6 +914,7 @@ private fun MakerBoardEditor(
     placementPiece: String,
     terrainMode: String,
     editorMode: String,
+    onPlacementEdit: () -> Unit,
 ) {
     Column(
         modifier = Modifier
@@ -933,11 +939,15 @@ private fun MakerBoardEditor(
                             .clickable {
                                 if (placement != null && editorMode == "placement") {
                                     placements.remove(key)
+                                    onPlacementEdit()
                                 } else {
                                     when (editorMode) {
                                         "erase" -> terrain.remove(key)
                                         "terrain" -> terrain[key] = terrainMode
-                                        else -> placements[key] = placementPiece to placementTeam
+                                        else -> {
+                                            placements[key] = placementPiece to placementTeam
+                                            onPlacementEdit()
+                                        }
                                     }
                                 }
                             },
