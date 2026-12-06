@@ -244,6 +244,59 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+
+    fun dropPiece(fromX: Int, fromY: Int, toX: Int, toY: Int) {
+        val snapshot = _ui.value
+        val state = snapshot.state ?: return
+        val stateJson = snapshot.stateJson ?: return
+        if (state.winner != null || snapshot.botThinking) return
+        viewModelScope.launch {
+            runCatching {
+                val origin = Vec(fromX, fromY)
+                val target = Vec(toX, toY)
+                val pieceId = state.board.getOrNull(fromY)?.getOrNull(fromX)
+                val instance = pieceId?.let(state.pieces::get)
+                if (pieceId == null || instance == null || instance.team != controlledTeamId(state)) {
+                    clearSelection()
+                    return@runCatching
+                }
+
+                var workingJson = stateJson
+                var workingState = state
+                var rolledDice = false
+                val pieceType = workingState.pieceTypes[instance.typeId]
+                if (pieceType?.flags?.dice == true) {
+                    val rolled = engine.rollDice(workingJson, pieceId)
+                    workingJson = rolled.stateJson
+                    workingState = rolled.state
+                    rolledDice = true
+                    _ui.update { it.copy(stateJson = workingJson, state = workingState) }
+                    persistState(workingJson)
+                }
+
+                val moves = if (!rolledDice && snapshot.selected == origin) {
+                    snapshot.legalMoves
+                } else {
+                    engine.legalMoves(workingJson, fromX, fromY)
+                }
+                val move = moves.firstOrNull { it.move.finalTo == target }
+                if (move != null) {
+                    perform(move)
+                } else {
+                    _ui.update {
+                        it.copy(
+                            selected = origin,
+                            legalMoves = moves,
+                            selectedPocketType = null,
+                            pendingPromotion = null,
+                            error = null,
+                        )
+                    }
+                }
+            }.onFailure(::showError)
+        }
+    }
+
     fun selectPocket(typeId: String) {
         val snapshot = _ui.value
         val state = snapshot.state ?: return

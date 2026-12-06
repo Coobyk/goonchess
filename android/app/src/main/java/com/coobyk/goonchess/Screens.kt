@@ -243,6 +243,7 @@ private fun PlayScreen(model: GameViewModel, ui: GameUiState, padding: PaddingVa
             selected = ui.selected,
             legalMoves = ui.legalMoves,
             onSquareClick = model::selectSquare,
+            onSquareDrop = model::dropPiece,
             turnView = ui.turnView,
         )
 
@@ -1097,7 +1098,14 @@ private fun LearnScreen(padding: PaddingValues, model: GameViewModel, ui: GameUi
                     "${index + 1}. ${team.name} — moves ${team.forward}, ${state.variant.setup.count { it.team == team.id }} pieces"
                 }.joinToString("\n"))
                 Text("Starting position", fontFamily = MedeoPixel, fontSize = 15.sp)
-                GoonBoard(state = state, selected = ui.selected, legalMoves = ui.legalMoves, onSquareClick = model::selectSquare, turnView = ui.turnView)
+                GoonBoard(
+                    state = state,
+                    selected = ui.selected,
+                    legalMoves = ui.legalMoves,
+                    onSquareClick = model::selectSquare,
+                    onSquareDrop = model::dropPiece,
+                    turnView = ui.turnView,
+                )
                 val rules = state.variant.rules.orEmpty()
                 if (rules.isNotEmpty()) LearnPanel("Special rules", rules.joinToString("\n") { ruleCopy(it) })
                 val terrain = state.variant.board.tiles.flatten().groupingBy { it.terrain }.eachCount().filterKeys { it != "normal" }
@@ -1128,7 +1136,14 @@ private fun LearnScreen(padding: PaddingValues, model: GameViewModel, ui: GameUi
             }
             "tactics" -> {
                 LearnPanel("Tactics trainer", "Use the current board as a tactical sandbox: look for checks, captures, terrain escapes, pocket drops and alternate win-condition threats. The fully scored puzzle trainer from the website is not reproduced here yet.")
-                GoonBoard(state = state, selected = ui.selected, legalMoves = ui.legalMoves, onSquareClick = model::selectSquare, turnView = ui.turnView)
+                GoonBoard(
+                    state = state,
+                    selected = ui.selected,
+                    legalMoves = ui.legalMoves,
+                    onSquareClick = model::selectSquare,
+                    onSquareDrop = model::dropPiece,
+                    turnView = ui.turnView,
+                )
             }
             else -> {
                 ui.templates.forEach { template ->

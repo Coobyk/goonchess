@@ -62,9 +62,7 @@ PY
 
 cat board-taps.txt
 if [ "$(wc -l < board-taps.txt | tr -d ' ')" = "3" ]; then
-  sed -n '2p' board-taps.txt | xargs adb shell input tap
-  sleep 1
-  sed -n '3p' board-taps.txt | xargs adb shell input tap
+  adb shell input swipe $(sed -n '2p' board-taps.txt) $(sed -n '3p' board-taps.txt) 350
   sleep 3
 fi
 
