@@ -947,10 +947,7 @@ private fun MakerBoardEditor(
                                 } else {
                                     when (editorMode) {
                                         "erase" -> terrain.remove(key)
-                                        "terrain" -> {
-                                            terrain[key] = terrainMode
-                                            if (terrainMode == "wall" || terrainMode == "void") placements.remove(key)
-                                        }
+                                        "terrain" -> terrain[key] = terrainMode
                                         else -> if (terrain[key] != "wall" && terrain[key] != "void") {
                                             placements[key] = placementPiece to placementTeam
                                             onPlacementEdit()
