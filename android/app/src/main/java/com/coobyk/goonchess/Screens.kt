@@ -707,20 +707,24 @@ private fun MakerScreen(model: GameViewModel, padding: PaddingValues, onPlay: ()
     var placementTeam by remember { mutableStateOf("white") }
 
     fun resetPlacements() {
+        fun playable(x: Int, y: Int) = terrain[x to y] != "wall" && terrain[x to y] != "void"
+        fun place(x: Int, y: Int, piece: String, team: String) {
+            if (playable(x, y)) placements[x to y] = piece to team
+        }
         placements.clear()
         val back = listOf("rook", "knight", "bishop", "queen", "king", "bishop", "knight", "rook")
         if (width >= 8 && height >= 2) {
             back.take(width).forEachIndexed { x, id ->
-                placements[x to 0] = id to "black"
-                placements[x to height - 1] = id to "white"
+                place(x, 0, id, "black")
+                place(x, height - 1, id, "white")
             }
             for (x in 0 until width) {
-                placements[x to 1] = "pawn" to "black"
-                placements[x to height - 2] = "pawn" to "white"
+                place(x, 1, "pawn", "black")
+                place(x, height - 2, "pawn", "white")
             }
         } else {
-            placements[width / 2 to 0] = "king" to "black"
-            placements[width / 2 to height - 1] = "king" to "white"
+            place(width / 2, 0, "king", "black")
+            place(width / 2, height - 1, "king", "white")
         }
     }
 
@@ -943,8 +947,11 @@ private fun MakerBoardEditor(
                                 } else {
                                     when (editorMode) {
                                         "erase" -> terrain.remove(key)
-                                        "terrain" -> terrain[key] = terrainMode
-                                        else -> {
+                                        "terrain" -> {
+                                            terrain[key] = terrainMode
+                                            if (terrainMode == "wall" || terrainMode == "void") placements.remove(key)
+                                        }
+                                        else -> if (terrain[key] != "wall" && terrain[key] != "void") {
                                             placements[key] = placementPiece to placementTeam
                                             onPlacementEdit()
                                         }
@@ -1058,7 +1065,8 @@ private suspend fun buildVariantJson(
     placements.forEach { (position, piece) ->
         val (x, y) = position
         val (typeId, team) = piece
-        if (x in 0 until width && y in 0 until height && enabledPieces[typeId] == true) {
+        val blocked = terrain[position] == "wall" || terrain[position] == "void"
+        if (x in 0 until width && y in 0 until height && enabledPieces[typeId] == true && !blocked) {
             setup.put(JSONObject().put("typeId", typeId).put("team", team).put("x", x).put("y", y))
         }
     }
