@@ -24,6 +24,7 @@ private const val SOUND_KEY = "goonchess.soundEnabled"
 private const val SOUND_PACK_KEY = "goonchess.soundPack"
 private const val CLOCK_MINUTES_KEY = "goonchess.clockMinutes"
 private const val CLOCK_INCREMENT_KEY = "goonchess.clockIncrement"
+private const val CLOCK_STATE_KEY = "goonchess.clockState"
 
 enum class BotLevel(val label: String) {
     OFF("Two players"),
@@ -108,7 +109,12 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                     val decoded = engine.decodeState(saved)
                     undoStates.clear()
                     undoStates.add(saved)
-                    resetClocks(decoded.variant)
+                    loadClockSnapshot(decoded.variant)?.let { snapshot ->
+                        undoClocks.clear()
+                        redoClocks.clear()
+                        undoClocks.add(snapshot)
+                        applyClockSnapshot(snapshot, resumeFromNow = false)
+                    } ?: resetClocks(decoded.variant)
                     _ui.update {
                         it.copy(
                             loading = false,
@@ -353,10 +359,18 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             runCatching {
                 botToken += 1
+                if (clockExpired(snapshot, System.currentTimeMillis())) {
+                    tickClock()
+                    return@runCatching
+                }
                 val raw = JSONObject(move.rawJson)
                 val promotion = promotionTypeId ?: choices.firstOrNull()
                 if (promotion != null) raw.put("promotionTypeId", promotion)
                 val result = engine.applyMove(stateJson, raw.toString())
+                if (clockExpired(snapshot, System.currentTimeMillis())) {
+                    tickClock()
+                    return@runCatching
+                }
                 undoStates.add(result.stateJson)
                 redoStates.clear()
                 redoClocks.clear()
@@ -495,15 +509,51 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         applyClockSnapshot(initial)
     }
 
-    private fun applyClockSnapshot(snapshot: ClockSnapshot) {
+    private fun applyClockSnapshot(snapshot: ClockSnapshot, resumeFromNow: Boolean = true) {
+        val now = System.currentTimeMillis()
+        val effective = if (resumeFromNow && snapshot.running) snapshot.copy(lastMoveAt = now) else snapshot
         _ui.update {
             it.copy(
-                clockTimes = snapshot.times,
-                clockLastMoveAt = snapshot.lastMoveAt,
-                clockRunning = snapshot.running,
-                clockNow = System.currentTimeMillis(),
+                clockTimes = effective.times,
+                clockLastMoveAt = effective.lastMoveAt,
+                clockRunning = effective.running,
+                clockNow = now,
             )
         }
+        persistClockSnapshot(effective)
+    }
+
+    private fun persistClockSnapshot(snapshot: ClockSnapshot) {
+        val times = JSONObject()
+        snapshot.times.forEach { (team, time) -> times.put(team, time) }
+        val raw = JSONObject()
+            .put("times", times)
+            .put("lastMoveAt", snapshot.lastMoveAt ?: JSONObject.NULL)
+            .put("running", snapshot.running)
+            .toString()
+        prefs.edit().putString(CLOCK_STATE_KEY, raw).apply()
+    }
+
+    private fun loadClockSnapshot(variant: Variant): ClockSnapshot? {
+        val raw = prefs.getString(CLOCK_STATE_KEY, null) ?: return null
+        return runCatching {
+            val data = JSONObject(raw)
+            val savedTimes = data.getJSONObject("times")
+            val times = variant.teams.associate { team -> team.id to savedTimes.optLong(team.id, 0L) }
+            ClockSnapshot(
+                times = times,
+                lastMoveAt = if (data.isNull("lastMoveAt")) null else data.getLong("lastMoveAt"),
+                running = data.optBoolean("running", false),
+            )
+        }.getOrNull()
+    }
+
+    private fun clockExpired(snapshot: GameUiState, now: Long): Boolean {
+        val state = snapshot.state ?: return false
+        val lastMoveAt = snapshot.clockLastMoveAt ?: return false
+        if (snapshot.clockMinutes <= 0 || !snapshot.clockRunning || state.winner != null) return false
+        val remaining = (snapshot.clockTimes[state.turn] ?: 0L) - (now - lastMoveAt)
+        return remaining <= 0L
     }
 
     private fun settleClock(mover: String?, now: Long) {
@@ -544,8 +594,16 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             val winner = order.getOrNull((order.indexOf(turn) + 1) % order.size)
             val times = ui.clockTimes.toMutableMap()
             times[turn] = 0L
+            applyClockSnapshot(ClockSnapshot(times, null, false))
+            val finishedJson = ui.stateJson?.let { raw ->
+                JSONObject(raw)
+                    .put("winner", winner ?: JSONObject.NULL)
+                    .put("status", "timeout")
+                    .toString()
+            }
             _ui.update {
                 it.copy(
+                    stateJson = finishedJson ?: it.stateJson,
                     state = state.copy(winner = winner, status = "timeout"),
                     clockTimes = times,
                     clockRunning = false,
@@ -553,6 +611,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                     clockNow = now,
                 )
             }
+            finishedJson?.let(::persistState)
             playSound("win")
         } else {
             _ui.update { it.copy(clockNow = now) }
