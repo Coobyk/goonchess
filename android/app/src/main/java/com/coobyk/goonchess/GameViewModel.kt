@@ -129,9 +129,10 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                             stateJson = saved,
                             state = decoded,
                             canUndo = false,
-                        canRedo = false,
+                            canRedo = false,
                         )
                     }
+                    scheduleBotIfNeeded()
                 } else {
                     newGame(templates.firstOrNull { template -> template.id == "classic" }?.id ?: templates.first().id)
                 }
