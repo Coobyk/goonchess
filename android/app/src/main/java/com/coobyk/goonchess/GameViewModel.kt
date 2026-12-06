@@ -20,6 +20,7 @@ private const val STATE_KEY = "goonchess.currentState"
 private const val INITIAL_STATE_KEY = "goonchess.initialState"
 private const val CUSTOM_KEY = "goonchess.customVariants"
 private const val BOT_KEY = "goonchess.botLevel"
+private const val BOT_SUSPENDED_KEY = "goonchess.botSuspended"
 private const val THEME_KEY = "goonchess.themeMode"
 private const val SOUND_KEY = "goonchess.soundEnabled"
 private const val SOUND_PACK_KEY = "goonchess.soundPack"
@@ -132,7 +133,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                             canRedo = false,
                         )
                     }
-                    scheduleBotIfNeeded()
+                    if (!prefs.getBoolean(BOT_SUSPENDED_KEY, false)) scheduleBotIfNeeded()
                 } else {
                     newGame(templates.firstOrNull { template -> template.id == "classic" }?.id ?: templates.first().id)
                 }
@@ -166,7 +167,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                         error = null,
                     )
                 }
-                prefs.edit().putString(INITIAL_STATE_KEY, result.stateJson).apply()
+                prefs.edit().putString(INITIAL_STATE_KEY, result.stateJson).putBoolean(BOT_SUSPENDED_KEY, false).apply()
                 persistState(result.stateJson)
                 scheduleBotIfNeeded()
             }.onFailure(::showError)
@@ -203,7 +204,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                         error = null,
                     )
                 }
-                prefs.edit().putString(INITIAL_STATE_KEY, result.stateJson).apply()
+                prefs.edit().putString(INITIAL_STATE_KEY, result.stateJson).putBoolean(BOT_SUSPENDED_KEY, false).apply()
                 persistState(result.stateJson)
                 scheduleBotIfNeeded()
             }.onFailure(::showError)
@@ -408,6 +409,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 settleClock(snapshot.state?.turn, System.currentTimeMillis())
                 playSound(sound)
                 if (result.state.winner != null) playSound(if (result.state.winner == "draw") "draw" else "win")
+                prefs.edit().putBoolean(BOT_SUSPENDED_KEY, false).apply()
                 persistState(result.stateJson)
                 scheduleBotIfNeeded()
             }.onFailure(::showError)
@@ -446,6 +448,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 canRedo = false,
             )
         }
+        prefs.edit().putBoolean(BOT_SUSPENDED_KEY, false).apply()
         persistState(initialJson)
     }
 
@@ -458,6 +461,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         val restoredJson = undoStates.last()
         undoClocks.lastOrNull()?.let(::applyClockSnapshot)
         val restored = engine.decodeState(restoredJson)
+        val suspended = _ui.value.botLevel != BotLevel.OFF && botTeamId(restored) == restored.turn
+        prefs.edit().putBoolean(BOT_SUSPENDED_KEY, suspended).apply()
         _ui.update {
             it.copy(
                 stateJson = restoredJson,
@@ -500,6 +505,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 canRedo = redoStates.isNotEmpty(),
             )
         }
+        prefs.edit().putBoolean(BOT_SUSPENDED_KEY, false).apply()
         persistState(redoJson)
         scheduleBotIfNeeded()
     }
@@ -666,7 +672,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun setBotLevel(level: BotLevel) {
-        prefs.edit().putString(BOT_KEY, level.name).apply()
+        prefs.edit().putString(BOT_KEY, level.name).putBoolean(BOT_SUSPENDED_KEY, false).apply()
         _ui.update { it.copy(botLevel = level) }
         scheduleBotIfNeeded()
     }
