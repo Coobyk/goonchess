@@ -215,15 +215,18 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 val pieceId = state.board.getOrNull(y)?.getOrNull(x)
                 val instance = pieceId?.let(state.pieces::get)
-                if (pieceId == null || instance == null || instance.team != controlledTeamId(state)) {
+                val controlled = controlledTeamId(state)
+                val controlsOccupant = pieceId != null && instance != null && instance.team == controlled
+                val limbo = state.pieces.values.firstOrNull { it.team == controlled && it.displaced == target }
+                if (!controlsOccupant && limbo == null) {
                     clearSelection()
                     return@runCatching
                 }
 
                 var workingJson = stateJson
                 var workingState = state
-                val pieceType = workingState.pieceTypes[instance.typeId]
-                if (pieceType?.flags?.dice == true) {
+                val pieceType = workingState.pieceTypes[instance?.typeId]
+                if (controlsOccupant && pieceType?.flags?.dice == true) {
                     val rolled = engine.rollDice(workingJson, pieceId)
                     workingJson = rolled.stateJson
                     workingState = rolled.state
@@ -256,7 +259,10 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 val target = Vec(toX, toY)
                 val pieceId = state.board.getOrNull(fromY)?.getOrNull(fromX)
                 val instance = pieceId?.let(state.pieces::get)
-                if (pieceId == null || instance == null || instance.team != controlledTeamId(state)) {
+                val controlled = controlledTeamId(state)
+                val controlsOccupant = pieceId != null && instance != null && instance.team == controlled
+                val limbo = state.pieces.values.firstOrNull { it.team == controlled && it.displaced == origin }
+                if (!controlsOccupant && limbo == null) {
                     clearSelection()
                     return@runCatching
                 }
@@ -264,8 +270,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 var workingJson = stateJson
                 var workingState = state
                 var rolledDice = false
-                val pieceType = workingState.pieceTypes[instance.typeId]
-                if (pieceType?.flags?.dice == true) {
+                val pieceType = workingState.pieceTypes[instance?.typeId]
+                if (controlsOccupant && pieceType?.flags?.dice == true) {
                     val rolled = engine.rollDice(workingJson, pieceId)
                     workingJson = rolled.stateJson
                     workingState = rolled.state

@@ -8089,9 +8089,14 @@
   function legalMoveFor(state, wanted) {
     const controlled = controlledTeamId(state.variant, state.turn);
     if (!wanted.drop) {
-      const id = state.board[wanted.from.y]?.[wanted.from.x];
-      const inst = id ? state.pieces[id] : void 0;
-      if (!inst || inst.team !== controlled) return null;
+      const limbo = Object.values(state.pieces).find(
+        (piece) => piece.team === controlled && piece.displaced?.x === wanted.from.x && piece.displaced?.y === wanted.from.y
+      );
+      if (!limbo) {
+        const id = state.board[wanted.from.y]?.[wanted.from.x];
+        const inst = id ? state.pieces[id] : void 0;
+        if (!inst || inst.team !== controlled) return null;
+      }
     }
     const pool = wanted.drop ? dropOptions(state, controlled).map((option) => option.move) : getLegalMoves(state, wanted.from.x, wanted.from.y);
     return pool.find((move) => intentMatches(move, wanted)) ?? null;

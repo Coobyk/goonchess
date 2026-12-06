@@ -106,6 +106,7 @@ data class PieceInstance(
     val orientation: Int? = null,
     val lives: Int? = null,
     val staggered: Boolean? = null,
+    val displaced: Vec? = null,
     val promotedFrom: String? = null,
 )
 
