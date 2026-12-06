@@ -117,8 +117,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                         applyClockSnapshot(snapshot, resumeFromNow = false)
                     } ?: resetClocks(decoded.variant)
                     if (prefs.getString(INITIAL_STATE_KEY, null) == null) {
-                        templates.firstOrNull { template -> template.id == decoded.variant.id }?.let { template ->
-                            runCatching { engine.createGame(template.id) }.getOrNull()?.let { initial ->
+                        runCatching { JSONObject(saved).getJSONObject("variant").toString() }.getOrNull()?.let { variantJson ->
+                            runCatching { engine.createCustomGame(variantJson) }.getOrNull()?.let { initial ->
                                 prefs.edit().putString(INITIAL_STATE_KEY, initial.stateJson).apply()
                             }
                         }
