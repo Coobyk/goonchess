@@ -1,6 +1,5 @@
 package com.coobyk.goonchess
 
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -32,6 +31,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.ImageShader
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.asImageBitmap
@@ -48,6 +48,24 @@ import androidx.compose.foundation.shape.CircleShape
 
 
 private val grainBrushes = mutableMapOf<String, ShaderBrush>()
+
+private fun stripeBrush(cellPx: Int, grain: Color): ShaderBrush = grainBrushes.getOrPut("stripe:$cellPx:${grain.value}") {
+    val bitmap = android.graphics.Bitmap.createBitmap(1, cellPx + 1, android.graphics.Bitmap.Config.ARGB_8888)
+    bitmap.setPixel(
+        0,
+        cellPx,
+        android.graphics.Color.argb(
+            (grain.alpha * 255).toInt(),
+            (grain.red * 255).toInt(),
+            (grain.green * 255).toInt(),
+            (grain.blue * 255).toInt(),
+        ),
+    )
+    object : ShaderBrush() {
+        override fun createShader(size: androidx.compose.ui.geometry.Size): android.graphics.Shader =
+            ImageShader(bitmap.asImageBitmap(), TileMode.Repeated, TileMode.Repeated)
+    }
+}
 
 private fun grainBrush(cellPx: Int, grain: Color): ShaderBrush = grainBrushes.getOrPut("$cellPx:${grain.value}") {
     val side = (cellPx * 2).coerceAtLeast(2)
@@ -75,6 +93,7 @@ fun Modifier.pixelPanel(
     shadow: Color,
     shadowSize: Dp = 5.dp,
     grain: Color = edge.copy(alpha = 0.045f),
+    striped: Boolean = false,
 ): Modifier = this
     .drawBehind {
         val shadowPx = shadowSize.toPx()
@@ -82,7 +101,7 @@ fun Modifier.pixelPanel(
         drawRect(background)
         if (background != Color.Transparent) {
             val cell = 2.dp.toPx().toInt().coerceAtLeast(1)
-            drawRect(brush = grainBrush(cell, grain))
+            drawRect(brush = if (striped) stripeBrush(cell, grain) else grainBrush(cell, grain))
         }
     }
     .border(2.dp, edge)
@@ -91,9 +110,9 @@ fun Modifier.pixelPanel(
 fun pixelEdge(): Color = MaterialTheme.colorScheme.onBackground
 
 @Composable
-fun pixelShadow(): Color = if (androidx.compose.foundation.isSystemInDarkTheme()) Color(0x5CFF9000) else Color(0xD118130A)
+fun pixelShadow(): Color = if (MaterialTheme.colorScheme.background.luminance() < 0.5f) Color(0x5CFF9000) else Color(0xD118130A)
 
-enum class WebIconKind { PLAY, VARIANTS, MAKER, LEARN, UNDO, RESTART, BOT, CLOCK, TURN, EXPORT, SHARE, SOUND, THEME, CHEVRON_LEFT, CHEVRON_RIGHT, CHEVRON_DOWN }
+enum class WebIconKind { PLAY, VARIANTS, MAKER, LEARN, UNDO, RESTART, BOT, CLOCK, TURN, EXPORT, SHARE, SOUND, SOUND_OFF, THEME, MOON, CHEVRON_LEFT, CHEVRON_RIGHT, CHEVRON_DOWN }
 
 @Composable
 fun WebIcon(kind: WebIconKind, color: Color, modifier: Modifier = Modifier) {
@@ -105,12 +124,14 @@ fun WebIcon(kind: WebIconKind, color: Color, modifier: Modifier = Modifier) {
         WebIconKind.UNDO -> R.drawable.ic_undo
         WebIconKind.RESTART -> R.drawable.ic_restart
         WebIconKind.BOT -> R.drawable.ic_bot
-        WebIconKind.CLOCK -> R.drawable.ic_clock
-        WebIconKind.TURN -> R.drawable.ic_repeat
+        WebIconKind.CLOCK -> R.drawable.ic_timer
+        WebIconKind.TURN -> R.drawable.ic_flip_horizontal
         WebIconKind.EXPORT -> R.drawable.ic_download
         WebIconKind.SHARE -> R.drawable.ic_file_braces
         WebIconKind.SOUND -> R.drawable.ic_volume
+        WebIconKind.SOUND_OFF -> R.drawable.ic_volume_x
         WebIconKind.THEME -> R.drawable.ic_sun
+        WebIconKind.MOON -> R.drawable.ic_moon
         WebIconKind.CHEVRON_LEFT -> R.drawable.ic_chevron_left
         WebIconKind.CHEVRON_RIGHT -> R.drawable.ic_chevron_right
         WebIconKind.CHEVRON_DOWN -> R.drawable.ic_chevron_down
@@ -136,7 +157,6 @@ fun WebButton(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (pressed && enabled) 0.95f else 1f, label = "press")
     val bg = when {
         !enabled -> MaterialTheme.colorScheme.surfaceVariant
         primary || active -> MaterialTheme.colorScheme.primary
@@ -147,16 +167,15 @@ fun WebButton(
         primary || active -> MaterialTheme.colorScheme.onPrimary
         else -> MaterialTheme.colorScheme.onSurface
     }
-    val pressModifier = if (scale != 1f) {
-        Modifier.graphicsLayer { scaleX = scale; scaleY = scale }
-    } else {
-        Modifier
+    val pressModifier = Modifier.graphicsLayer {
+        translationX = if (pressed && enabled) 2.dp.toPx() else 0f
+        translationY = if (pressed && enabled) 2.dp.toPx() else 0f
     }
     Box(
         modifier = modifier
             .height(if (compact) 42.dp else 44.dp)
             .then(pressModifier)
-            .pixelPanel(bg, pixelEdge(), pixelShadow(), shadowSize = 4.dp)
+            .pixelPanel(bg, pixelEdge(), pixelShadow(), shadowSize = if (pressed && enabled) 1.dp else 3.dp, striped = true)
             .clickable(interactionSource = interaction, indication = null, enabled = enabled, onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 3.dp),
         contentAlignment = Alignment.Center,
@@ -206,27 +225,54 @@ fun WebHeader(variantName: String, onOpenVariants: () -> Unit, onCycleTheme: () 
     ) {
         Row(Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             GoonLogo()
+            val variantInteraction = remember { MutableInteractionSource() }
+            val variantPressed by variantInteraction.collectIsPressedAsState()
             Row(
                 Modifier
                     .padding(start = 8.dp)
-                    .height(34.dp)
+                    .height(44.dp)
+                    .graphicsLayer {
+                        val scale = if (variantPressed) 0.95f else 1f
+                        scaleX = scale
+                        scaleY = scale
+                    }
                     .clip(CircleShape)
                     .border(1.dp, pixelEdge(), CircleShape)
                     .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .55f))
-                    .clickable(onClick = onOpenVariants)
+                    .clickable(interactionSource = variantInteraction, indication = null, onClick = onOpenVariants)
                     .padding(horizontal = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(variantName, fontFamily = MedeoPixel, fontSize = 11.sp, maxLines = 1)
+                Text(variantName, fontFamily = MedeoPixel, fontSize = 12.sp, maxLines = 1)
                 WebIcon(WebIconKind.CHEVRON_DOWN, MaterialTheme.colorScheme.onSurfaceVariant, Modifier.padding(start = 4.dp).size(12.dp))
             }
             Box(Modifier.weight(1f))
-            Box(Modifier.clickable(onClick = onShare).padding(4.dp)) { WebIcon(WebIconKind.SHARE, MaterialTheme.colorScheme.onBackground) }
-            Box(Modifier.clickable(onClick = onToggleSound).padding(4.dp)) { WebIcon(WebIconKind.SOUND, if (soundEnabled) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .45f)) }
-            Box(Modifier.clickable(onClick = onCycleTheme).padding(4.dp)) { WebIcon(WebIconKind.THEME, MaterialTheme.colorScheme.onBackground) }
+            WebHeaderAction(onClick = onShare) { WebIcon(WebIconKind.SHARE, MaterialTheme.colorScheme.onBackground) }
+            val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+            WebHeaderAction(onClick = onToggleSound) { WebIcon(if (soundEnabled) WebIconKind.SOUND else WebIconKind.SOUND_OFF, if (soundEnabled) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .45f)) }
+            WebHeaderAction(onClick = onCycleTheme) { WebIcon(if (dark) WebIconKind.THEME else WebIconKind.MOON, MaterialTheme.colorScheme.onBackground) }
         }
         DitherStrip()
         Box(Modifier.fillMaxWidth().height(2.dp).background(pixelEdge()))
+    }
+}
+
+@Composable
+private fun WebHeaderAction(onClick: () -> Unit, content: @Composable () -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    Box(
+        Modifier
+            .size(40.dp)
+            .graphicsLayer {
+                val scale = if (pressed) 0.95f else 1f
+                scaleX = scale
+                scaleY = scale
+            }
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        content()
     }
 }
 
@@ -246,8 +292,17 @@ fun WebBottomNav(tab: AppTab, variantsOpen: Boolean, onTab: (AppTab) -> Unit, on
 @Composable
 private fun WebNavItem(label: String, icon: WebIconKind, active: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val color = if (active) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.onSurfaceVariant
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
     Column(
-        modifier.fillMaxHeight().clickable(onClick = onClick),
+        modifier
+            .fillMaxHeight()
+            .graphicsLayer {
+                val scale = if (pressed) 0.95f else 1f
+                scaleX = scale
+                scaleY = scale
+            }
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {

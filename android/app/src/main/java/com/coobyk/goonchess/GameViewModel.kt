@@ -57,6 +57,7 @@ data class GameUiState(
     val customVariants: List<CustomVariantEntry> = emptyList(),
     val canUndo: Boolean = false,
     val canRedo: Boolean = false,
+    val fullMoveHistory: List<MoveRecord> = emptyList(),
     val turnView: Int = 0,
     val themeMode: Int = 0,
     val soundEnabled: Boolean = true,
@@ -88,7 +89,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         _ui.update {
             it.copy(
                 botLevel = savedLevel,
-                themeMode = prefs.getInt(THEME_KEY, 0),
+                themeMode = prefs.getInt(THEME_KEY, 2),
                 soundEnabled = prefs.getBoolean(SOUND_KEY, true),
                 soundPack = prefs.getString(SOUND_PACK_KEY, "wooden") ?: "wooden",
                 clockMinutes = prefs.getInt(CLOCK_MINUTES_KEY, 0),
@@ -129,6 +130,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                             loading = false,
                             stateJson = saved,
                             state = decoded,
+                            fullMoveHistory = decoded.moveHistory,
                             canUndo = false,
                             canRedo = false,
                         )
@@ -157,6 +159,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                         loading = false,
                         stateJson = result.stateJson,
                         state = result.state,
+                        fullMoveHistory = result.state.moveHistory,
                         check = result.check,
                         selected = null,
                         legalMoves = emptyList(),
@@ -194,6 +197,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                     it.copy(
                         stateJson = result.stateJson,
                         state = result.state,
+                        fullMoveHistory = result.state.moveHistory,
                         check = result.check,
                         selected = null,
                         legalMoves = emptyList(),
@@ -390,6 +394,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                     it.copy(
                         stateJson = result.stateJson,
                         state = result.state,
+                        fullMoveHistory = result.state.moveHistory,
                         check = result.check,
                         selected = null,
                         legalMoves = emptyList(),
@@ -438,6 +443,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             it.copy(
                 stateJson = initialJson,
                 state = initial,
+                fullMoveHistory = initial.moveHistory,
                 check = false,
                 selected = null,
                 legalMoves = emptyList(),
@@ -467,6 +473,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             it.copy(
                 stateJson = restoredJson,
                 state = restored,
+                fullMoveHistory = fullHistoryFor(restored),
                 check = false,
                 selected = null,
                 legalMoves = emptyList(),
@@ -495,6 +502,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             it.copy(
                 stateJson = redoJson,
                 state = restored,
+                fullMoveHistory = fullHistoryFor(restored),
                 check = false,
                 selected = null,
                 legalMoves = emptyList(),
@@ -511,7 +519,60 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     }
 
 
+    fun jumpToPly(ply: Int) {
+        if (undoStates.isEmpty()) return
+        val futureStates = redoStates.asReversed().toList()
+        val fullStates = undoStates.toList() + futureStates
+        if (ply !in fullStates.indices || ply == undoStates.size - 1) return
 
+        botToken += 1
+        val futureClocks = redoClocks.asReversed().toList()
+        val fullClocks = undoClocks.toList() + futureClocks
+        val clocksAligned = fullClocks.size == fullStates.size
+
+        undoStates.clear()
+        undoStates.addAll(fullStates.take(ply + 1))
+        redoStates.clear()
+        redoStates.addAll(fullStates.drop(ply + 1).asReversed())
+        if (clocksAligned) {
+            undoClocks.clear()
+            undoClocks.addAll(fullClocks.take(ply + 1))
+            redoClocks.clear()
+            redoClocks.addAll(fullClocks.drop(ply + 1).asReversed())
+            undoClocks.lastOrNull()?.let(::applyClockSnapshot)
+        }
+
+        val restoredJson = undoStates.last()
+        val restored = engine.decodeState(restoredJson)
+        val latest = runCatching { engine.decodeState(fullStates.last()).moveHistory }.getOrElse { restored.moveHistory }
+        val suspended = _ui.value.botLevel != BotLevel.OFF && botTeamId(restored) == restored.turn
+        prefs.edit().putBoolean(BOT_SUSPENDED_KEY, suspended).apply()
+        _ui.update {
+            it.copy(
+                stateJson = restoredJson,
+                state = restored,
+                fullMoveHistory = latest,
+                check = false,
+                selected = null,
+                legalMoves = emptyList(),
+                selectedPocketType = null,
+                pendingPromotion = null,
+                botThinking = false,
+                canUndo = ply > 0,
+                canRedo = ply < fullStates.lastIndex,
+            )
+        }
+        persistState(restoredJson)
+        if (ply == fullStates.lastIndex) {
+            prefs.edit().putBoolean(BOT_SUSPENDED_KEY, false).apply()
+            scheduleBotIfNeeded()
+        }
+    }
+
+    private fun fullHistoryFor(fallback: GameState): List<MoveRecord> {
+        val latestJson = redoStates.firstOrNull() ?: return fallback.moveHistory
+        return runCatching { engine.decodeState(latestJson).moveHistory }.getOrElse { fallback.moveHistory }
+    }
 
     private fun initialClockSnapshot(variant: Variant): ClockSnapshot {
         val total = _ui.value.clockMinutes * 60_000L
@@ -662,7 +723,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun cycleThemeMode() {
-        val next = (_ui.value.themeMode + 1) % 3
+        val next = if (_ui.value.themeMode == 2) 1 else 2
         prefs.edit().putInt(THEME_KEY, next).apply()
         _ui.update { it.copy(themeMode = next) }
     }

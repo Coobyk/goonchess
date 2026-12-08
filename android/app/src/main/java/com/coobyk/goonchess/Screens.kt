@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -262,13 +264,18 @@ private fun PlayScreen(model: GameViewModel, ui: GameUiState, padding: PaddingVa
             clockText = clockText(ui, state, bottomTeam.id),
         )
 
-        MoveTicker(state, ui.canUndo, ui.canRedo, model::undo, model::redo)
+        MoveTicker(state, ui.fullMoveHistory, ui.canUndo, ui.canRedo, model::undo, model::redo, model::jumpToPly)
 
         Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                 WebButton("Undo", model::undo, Modifier.weight(1f), WebIconKind.UNDO, enabled = ui.canUndo)
                 WebButton("Restart", model::restart, Modifier.weight(1f), WebIconKind.RESTART)
-                WebButton(if (ui.botThinking) "Bot…" else "Opponent", { opponentOpen = true }, Modifier.weight(1f), WebIconKind.BOT, active = ui.botLevel != BotLevel.OFF)
+                val opponentLabel = when {
+                    ui.botThinking -> "Bot…"
+                    ui.botLevel == BotLevel.OFF -> "Opponent"
+                    else -> "Bot · ${state.variant.teams.getOrNull(1)?.name ?: "bot"}"
+                }
+                WebButton(opponentLabel, { opponentOpen = true }, Modifier.weight(1f), WebIconKind.BOT, active = ui.botLevel != BotLevel.OFF)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                 WebButton("Clock", { clockOpen = true }, Modifier.weight(1f), WebIconKind.CLOCK, active = ui.clockMinutes > 0)
@@ -514,7 +521,7 @@ private fun TeamPlate(
         }
         if (advantage != 0.0) {
             Text(
-                text = (if (advantage > 0) "+" else "") + if (advantage % 1.0 == 0.0) advantage.toInt().toString() else advantage.toString(),
+                text = (if (advantage > 0) "+" else "") + (if (advantage % 1.0 == 0.0) advantage.toInt().toString() else advantage.toString()) + " pts",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -525,10 +532,12 @@ private fun TeamPlate(
 @Composable
 private fun MoveTicker(
     state: GameState,
+    fullMoves: List<MoveRecord>,
     canUndo: Boolean,
     canRedo: Boolean,
     onUndo: () -> Unit,
     onRedo: () -> Unit,
+    onJump: (Int) -> Unit,
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -539,19 +548,19 @@ private fun MoveTicker(
         Row(
             modifier = Modifier
                 .weight(1f)
-                .height(44.dp)
+                .height(48.dp)
                 .pixelPanel(MaterialTheme.colorScheme.surface, pixelEdge(), pixelShadow(), shadowSize = 4.dp)
                 .horizontalScroll(rememberScrollState())
                 .padding(horizontal = 7.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (state.moveHistory.isEmpty()) {
+            if (fullMoves.isEmpty()) {
                 Text("No moves yet.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontFamily = MedeoSans, fontSize = 12.sp)
             } else {
-                Text("Start", color = MaterialTheme.colorScheme.onSurfaceVariant, fontFamily = JetBrainsMono, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 6.dp))
-                state.moveHistory.forEachIndexed { index, move ->
-                    val label = if (index % 2 == 0) "${index / 2 + 1}. ${move.san ?: move.notation}" else (move.san ?: move.notation)
+                Text("Start", color = MaterialTheme.colorScheme.onSurfaceVariant, fontFamily = JetBrainsMono, fontSize = 11.sp, fontWeight = if (state.moveHistory.isEmpty()) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.height(40.dp).background(if (state.moveHistory.isEmpty()) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent).wrapContentHeight(Alignment.CenterVertically).clickable(indication = null, interactionSource = remember { MutableInteractionSource() }) { onJump(0) }.padding(horizontal = 6.dp))
+                fullMoves.forEachIndexed { index, move ->
+                    val label = move.san ?: move.notation
                     val current = index == state.moveHistory.lastIndex
                     Text(
                         label,
@@ -560,8 +569,11 @@ private fun MoveTicker(
                         color = if (current) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
                         fontWeight = if (current) FontWeight.Bold else FontWeight.Normal,
                         modifier = Modifier
+                            .height(40.dp)
                             .background(if (current) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
-                            .padding(horizontal = 6.dp, vertical = 5.dp),
+                            .wrapContentHeight(Alignment.CenterVertically)
+                            .clickable(indication = null, interactionSource = remember { MutableInteractionSource() }) { onJump(index + 1) }
+                            .padding(horizontal = 6.dp),
                     )
                 }
             }

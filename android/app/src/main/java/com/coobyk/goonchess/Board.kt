@@ -40,6 +40,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -217,7 +218,8 @@ fun GoonBoard(
                     }
                 }
             }
-            .pixelPanel(Color.Transparent, pixelEdge(), pixelShadow(), shadowSize = 4.dp),
+            .shadow(14.dp, RoundedCornerShape(4.dp), clip = false)
+            .clip(RoundedCornerShape(4.dp)),
     ) {
         val cell = maxWidth / width
         Column(Modifier.fillMaxSize()) {
@@ -313,6 +315,19 @@ fun GoonBoard(
                                             .padding(horizontal = 6.dp, vertical = 2.dp),
                                     )
                                 }
+                            }
+
+                            val limbo = state.pieces.values.firstOrNull { it.displaced == target }
+                            val limboType = limbo?.typeId?.let(state.pieceTypes::get)
+                            if (limbo != null && limboType != null) {
+                                val limboTeamIndex = state.variant.teams.indexOfFirst { it.id == limbo.team }.coerceAtLeast(0)
+                                GoonPiece(
+                                    piece = limboType,
+                                    teamIndex = limboTeamIndex,
+                                    size = cell * 0.62f,
+                                    muted = true,
+                                    modifier = Modifier.graphicsLayer { alpha = if (isSelected) 0.7f else 0.4f },
+                                )
                             }
 
                             if (legal != null) {
