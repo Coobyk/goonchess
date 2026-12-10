@@ -31,3 +31,9 @@ dist-ssr
 
 # Native iOS build products
 ios/build/
+
+# Native Android build products and local SDK configuration
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties

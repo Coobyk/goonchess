@@ -1,3 +1,4 @@
+import './engine-polyfills.mjs'
 import {
   ALL8,
   DIAG,
@@ -20,10 +21,7 @@ import {
 } from '../src/engine/rules'
 import { DICE_SIDES, intentMatches } from '../src/engine/types'
 import { searchBestMove } from '../src/engine/ai/search'
-
-if (!globalThis.performance) {
-  globalThis.performance = { now: () => Date.now() }
-}
+import { toGcn } from '../src/lib/gcn'
 
 const parse = (json) => JSON.parse(json)
 const out = (value) => JSON.stringify(value)
@@ -35,9 +33,14 @@ function templateById(id) {
 function legalMoveFor(state, wanted) {
   const controlled = controlledTeamId(state.variant, state.turn)
   if (!wanted.drop) {
-    const id = state.board[wanted.from.y]?.[wanted.from.x]
-    const inst = id ? state.pieces[id] : undefined
-    if (!inst || inst.team !== controlled) return null
+    const limbo = Object.values(state.pieces).find((piece) =>
+      piece.team === controlled && piece.displaced?.x === wanted.from.x && piece.displaced?.y === wanted.from.y,
+    )
+    if (!limbo) {
+      const id = state.board[wanted.from.y]?.[wanted.from.x]
+      const inst = id ? state.pieces[id] : undefined
+      if (!inst || inst.team !== controlled) return null
+    }
   }
   const pool = wanted.drop
     ? dropOptions(state, controlled).map((option) => option.move)
@@ -123,6 +126,10 @@ globalThis.GoonIOS = {
 
   createCustomGame(variantJson) {
     return out(finish(createInitialState(parse(variantJson))))
+  },
+
+  exportGcn(stateJson) {
+    return toGcn(parse(stateJson))
   },
 
   legalMoves(stateJson, x, y) {
