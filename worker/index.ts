@@ -28,7 +28,7 @@ const allowArchive = rateLimiter(20)
 const MAX_BODY = 192 * 1024
 
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url)
     const path = url.pathname
 
@@ -67,7 +67,7 @@ export default {
 
     if (path === '/api/stats/moves' || path === '/api/stats/summary') {
       if (request.method !== 'GET') return json({ error: 'method_not_allowed' }, 405)
-      return stats(url, env)
+      return stats(url, env, ctx)
     }
 
     const room = path.match(/^\/api\/games\/([^/]+)(\/ws)?$/)
@@ -235,8 +235,11 @@ function vec(value: unknown): { x: number; y: number } | null {
   return { x: x as number, y: y as number }
 }
 
+/** A summary this old is fine: the numbers only move when a game ends. */
+const STATS_SUMMARY_TTL_S = 300
+
 /** The move statistics, read from the archive. */
-async function stats(url: URL, env: Env): Promise<Response> {
+async function stats(url: URL, env: Env, ctx: ExecutionContext): Promise<Response> {
   const variant = url.searchParams.get('variant')
   const position = url.searchParams.get('position')
   const moves = url.pathname === '/api/stats/moves'
@@ -248,9 +251,35 @@ async function stats(url: URL, env: Env): Promise<Response> {
   const query = new URLSearchParams()
   if (variant) query.set('variant', variant)
   if (moves && position) query.set('position', position)
-  const answer = await archiveStub(env).fetch(
-    `https://archive.internal/${moves ? 'moves' : 'summary'}?${query}`,
-  )
+  const target = `https://archive.internal/${moves ? 'moves' : 'summary'}?${query}`
+
+  // The summary scans the recent games on every call, which is what burned
+  // through the daily Durable Objects rows budget, so it is cached for a few
+  // minutes. The explorer answers from a few tally rows and stays uncached.
+  if (!moves) {
+    const cacheKey = new Request(`https://stats-cache.internal/summary?${query}`)
+    const hit = await caches.default.match(cacheKey)
+    if (hit) {
+      return new Response(hit.body, {
+        headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
+      })
+    }
+    const answer = await archiveStub(env).fetch(target)
+    if (!answer.ok) return json({ error: 'stats_failed' }, 502)
+    const body = await answer.text()
+    const stored = new Response(body, {
+      headers: {
+        'content-type': 'application/json; charset=utf-8',
+        'cache-control': `public, max-age=${STATS_SUMMARY_TTL_S}`,
+      },
+    })
+    ctx.waitUntil(caches.default.put(cacheKey, stored))
+    return new Response(body, {
+      headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
+    })
+  }
+
+  const answer = await archiveStub(env).fetch(target)
   if (!answer.ok) return json({ error: 'stats_failed' }, 502)
   return json(await answer.json(), 200, { 'cache-control': 'no-store' })
 }
