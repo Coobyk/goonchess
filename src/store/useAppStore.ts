@@ -34,7 +34,6 @@ import {
   loadClockSettings,
   loadLibrary,
   loadSoundEnabled,
-  loadSoundPack,
   loadTheme,
   loadThreatSettings,
   loadTurnView,
@@ -43,7 +42,6 @@ import {
   saveBotSettings,
   saveClockSettings,
   saveLibrary,
-  saveSoundPack,
   saveTheme,
   saveThreatSettings,
   saveTurnView,
@@ -55,7 +53,6 @@ import {
   preloadSounds,
   playSound,
   setSoundEnabled as applySoundEnabled,
-  setSoundPack as applySoundPack,
 } from '@/lib/sound'
 import {
   clockIsOn,
@@ -120,7 +117,6 @@ interface AppState {
   makerTab: MakerTab
   theme: Theme
   soundEnabled: boolean
-  soundPack: string
   analysis: AnalysisSettings
   threats: ThreatSettings
   turnView: TurnView
@@ -167,7 +163,6 @@ interface AppState {
   loadSharedGame: (id: string) => Promise<void>
   setTheme: (theme: Theme) => void
   setSoundEnabled: (enabled: boolean) => void
-  setSoundPack: (pack: string) => void
   setAnalysis: (patch: Partial<AnalysisSettings>) => void
   setThreats: (patch: Partial<ThreatSettings>) => void
   setTurnView: (view: TurnView) => void
@@ -367,9 +362,6 @@ export const useAppStore = create<AppState>((set, get) => {
 
   const initialBot = { ...DEFAULT_BOT_SETTINGS, ...loadBotSettings() }
   const initialClock = loadClockSettings()
-  const initialPack = loadSoundPack()
-  // The sound module keeps the pack it plays from, so it has to start there.
-  applySoundPack(initialPack)
   // Download every sound right away: the first move must play instantly even
   // in a fresh session with an empty cache.
   preloadSounds()
@@ -661,7 +653,6 @@ export const useAppStore = create<AppState>((set, get) => {
     makerTab: initialRoute.makerTab,
     theme: loadTheme(),
     soundEnabled: loadSoundEnabled(),
-    soundPack: initialPack,
     analysis: { ...DEFAULT_ANALYSIS_SETTINGS, ...loadAnalysisSettings() },
     threats: loadThreatSettings(),
     turnView: loadTurnView(),
@@ -779,12 +770,6 @@ export const useAppStore = create<AppState>((set, get) => {
       if (enabled) preloadSounds()
       set({ soundEnabled: enabled })
     },
-    setSoundPack: (pack) => {
-      saveSoundPack(pack)
-      applySoundPack(pack)
-      set({ soundPack: pack })
-    },
-
     setAnalysis: (patch) => {
       const analysis = { ...get().analysis, ...patch }
       saveAnalysisSettings(analysis)

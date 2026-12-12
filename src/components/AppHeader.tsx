@@ -15,11 +15,8 @@ import {
 import { TEMPLATES, blankVariant } from '@/engine/templates'
 import type { SavedVariant } from '@/lib/persist'
 import { useAppStore } from '@/store/useAppStore'
-import { SOUND_PACKS, findPack } from '@/lib/soundPacks'
-import { playSound } from '@/lib/sound'
 import { Button } from './ui/button'
 import { ResponsivePanel } from './ui/bottom-sheet'
-import { Separator } from './ui/separator'
 import { Switch } from './ui/switch'
 import { cn } from '@/lib/utils'
 import {
@@ -133,8 +130,6 @@ function LibraryMenuItems({
 function SoundSettings() {
   const soundEnabled = useAppStore((s) => s.soundEnabled)
   const setSoundEnabled = useAppStore((s) => s.setSoundEnabled)
-  const soundPack = useAppStore((s) => s.soundPack)
-  const setSoundPack = useAppStore((s) => s.setSoundPack)
 
   return (
     <div className="space-y-3">
@@ -153,28 +148,6 @@ function SoundSettings() {
           onCheckedChange={setSoundEnabled}
         />
       </label>
-      <Separator />
-      <div className="space-y-2">
-        <p className="text-sm font-medium">Sound pack</p>
-        {SOUND_PACKS.map((pack) => (
-          <button
-            key={pack.id}
-            type="button"
-            onClick={() => {
-              setSoundPack(pack.id)
-              playSound('move')
-            }}
-            className={cn(
-              'flex min-h-11 w-full flex-col items-start justify-center gap-0.5 rounded-lg border px-3 py-2 text-left transition-all active:scale-[0.98]',
-              soundPack === pack.id ? 'border-primary bg-primary/10' : 'hover:bg-muted',
-            )}
-          >
-            <span className="text-sm font-medium">{pack.name}</span>
-            <span className="text-muted-foreground text-xs">{pack.description}</span>
-          </button>
-        ))}
-        <p className="text-muted-foreground pt-1 text-[11px]">{findPack(soundPack).credit}</p>
-      </div>
     </div>
   )
 }
@@ -196,7 +169,7 @@ function SoundPanel() {
         </Button>
       }
       title="Sound settings"
-      description="Turn move sounds on or off and choose the sound pack."
+      description="Turn game sounds on or off."
       popoverAlign="end"
       popoverClassName="w-72"
       sheetClassName="max-h-[78dvh]"

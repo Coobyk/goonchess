@@ -435,7 +435,6 @@ export function PlayView() {
   const opponentOpen = useAppStore((s) => s.opponentOpen)
   const setOpponentOpen = useAppStore((s) => s.setOpponentOpen)
   const undoStack = useAppStore((s) => s.undoStack)
-  const soundPack = useAppStore((s) => s.soundPack)
   const [exportOpen, setExportOpen] = useState(false)
   /** Fraction of the game video already rendered, while it records. */
   const [rendering, setRendering] = useState<number | null>(null)
@@ -749,7 +748,6 @@ export function PlayView() {
                     try {
                       const { exportGameVideo } = await import('@/lib/videoExport')
                       const blob = await exportGameVideo(states, {
-                        packId: soundPack,
                         onProgress: setRendering,
                       })
                       const ext = blob.type === 'video/mp4' ? 'mp4' : 'webm'

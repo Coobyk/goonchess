@@ -1,7 +1,12 @@
-Chess piece SVGs (Cburnett / default Lichess piece set)
+Chess piece SVGs (Cburnett / Lichess)
 
 Author: Colin M. L. Burnett
-License: Creative Commons Attribution-ShareAlike 3.0 (CC BY-SA 3.0)
 Source: https://github.com/lichess-org/lila/tree/master/public/piece/cburnett
+Upstream license notice: https://github.com/lichess-org/lila/blob/master/COPYING.md
 
-These SVGs are bundled locally for the chessboard and captured-piece display.
+These twelve SVGs are unmodified copies of the Lichess files. They remain
+separately licensed under the GNU General Public License, version 2 or later,
+as listed by Lichess. See ../../licenses/cburnett-gpl-2.0.txt for the license.
+The SVGs themselves are included in source form. The original Wikimedia works
+are available under alternative licenses; the project MIT license does not
+apply to these graphics.

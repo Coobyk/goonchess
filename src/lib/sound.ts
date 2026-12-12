@@ -1,5 +1,4 @@
 import { loadSoundEnabled, saveSoundEnabled } from './persist'
-import { DEFAULT_PACK, findPack, SOUND_PACKS } from './soundPacks'
 
 export type SoundName =
   | 'move'
@@ -28,47 +27,32 @@ interface SoundPool {
 }
 
 let enabled = loadSoundEnabled()
-let packId = DEFAULT_PACK
-/** Keyed by pack and sound, so every pack stays downloaded across a switch. */
-const pools = new Map<string, SoundPool>()
+const pools = new Map<SoundName, SoundPool>()
 
-function createElement(pack: string, name: SoundName) {
+export function soundUrl(name: SoundName) {
+  return `/sounds/default/${name}.mp3`
+}
+
+function createElement(name: SoundName) {
   const audio = new Audio()
   audio.preload = 'auto'
-  audio.src = `${findPack(pack).dir}/${name}.mp3`
+  audio.src = soundUrl(name)
   return audio
 }
 
-function poolFor(pack: string, name: SoundName) {
-  const key = `${pack}/${name}`
-  let pool = pools.get(key)
+function poolFor(name: SoundName) {
+  let pool = pools.get(name)
   if (!pool) {
-    pool = { nodes: [createElement(pack, name)], next: 0 }
-    pools.set(key, pool)
+    pool = { nodes: [createElement(name)], next: 0 }
+    pools.set(name, pool)
   }
   return pool
 }
 
-function elementFor(pack: string, name: SoundName) {
-  return poolFor(pack, name).nodes[0]
-}
-
-/** Swaps the sound pack. Every pack is already downloaded, so this is instant. */
-export function setSoundPack(id: string) {
-  if (id === packId) return
-  packId = id
-  preloadSounds()
-}
-
-/**
- * Download every sound of every pack. Called once when the app opens, so a
- * fresh session with an empty cache still plays the very first move at once.
- */
+/** Load the default sounds so the first move can play right away. */
 export function preloadSounds() {
   if (typeof window === 'undefined') return
-  for (const pack of SOUND_PACKS) {
-    for (const name of Object.keys(VOLUME) as SoundName[]) elementFor(pack.id, name)
-  }
+  for (const name of Object.keys(VOLUME) as SoundName[]) poolFor(name)
 }
 
 export function setSoundEnabled(value: boolean) {
@@ -84,7 +68,7 @@ export function setSoundEnabled(value: boolean) {
 export function playSound(name: SoundName) {
   if (!enabled || typeof window === 'undefined') return
   try {
-    const pool = poolFor(packId, name)
+    const pool = poolFor(name)
     let index = -1
     for (let i = 0; i < pool.nodes.length; i++) {
       const candidate = (pool.next + i) % pool.nodes.length
@@ -94,7 +78,7 @@ export function playSound(name: SoundName) {
       }
     }
     if (index < 0 && pool.nodes.length < POOL_SIZE) {
-      pool.nodes.push(createElement(packId, name))
+      pool.nodes.push(createElement(name))
       index = pool.nodes.length - 1
     }
     if (index < 0) index = pool.next

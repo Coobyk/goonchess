@@ -9,8 +9,7 @@ import { controlledTeamId, isInCheck } from '@/engine/rules'
 import { BLAST_STAGGER, parryTravel, planMove, POP_MS, TURN_MS, turnDelta, type Anim } from './moveAnimation'
 import { boardColors, portalRgba } from './palette'
 import { artToUri, rainbowUri, SHAPE_OF_ICON } from './pieceArt'
-import { findPack } from './soundPacks'
-import { VOLUME, type SoundName } from './sound'
+import { soundUrl, VOLUME, type SoundName } from './sound'
 import { Muxer, ArrayBufferTarget } from 'webm-muxer'
 import { Muxer as Mp4Muxer, ArrayBufferTarget as Mp4Target } from 'mp4-muxer'
 
@@ -18,7 +17,7 @@ import { Muxer as Mp4Muxer, ArrayBufferTarget as Mp4Target } from 'mp4-muxer'
  * Turns a finished game's history into a video. The frames are drawn on an
  * offscreen canvas with the same pieces and colours the board uses, the moves
  * glide the way `planMove` plans them, blasts replay their shockwave, and the
- * sound pack is mixed in through WebAudio. The whole thing is captured by
+ * default audio is mixed in through WebAudio. The whole thing is captured by
  * MediaRecorder, so it renders in real time: one second of game is one second
  * of waiting.
  */
@@ -122,14 +121,13 @@ async function loadImage(src: string): Promise<HTMLImageElement | null> {
   }
 }
 
-/** Decode every sound of the pack into buffers for the mix. */
-async function loadBuffers(ctx: BaseAudioContext, packId: string) {
-  const dir = findPack(packId).dir
+/** Decode the default sounds into buffers for the mix. */
+async function loadBuffers(ctx: BaseAudioContext) {
   const buffers = new Map<SoundName, AudioBuffer>()
   await Promise.all(
     SOUND_NAMES.map(async (name) => {
       try {
-        const res = await fetch(`${dir}/${name}.mp3`)
+        const res = await fetch(soundUrl(name))
         buffers.set(name, await ctx.decodeAudioData(await res.arrayBuffer()))
       } catch {
         /* A missing sound just stays silent in the video. */
@@ -157,8 +155,6 @@ function roundRectPath(
 }
 
 export interface VideoExportOptions {
-  /** Which sound pack the video's moves play. */
-  packId: string
   /** Reports 0..1 as frames are captured. */
   onProgress?: (fraction: number) => void
 }
@@ -655,7 +651,7 @@ export async function exportGameVideo(
   // ---------- encode (WebCodecs) ----------
   // When the browser offers WebCodecs, frames are stamped exactly 1/60s
   // apart — a true 60 fps no matter how long a frame takes to draw — the
-  // encoder prefers the GPU ('prefer-hardware'), and the sound pack is
+  // encoder prefers the GPU ('prefer-hardware'), and the default audio is
   // mixed offline and encoded alongside, all muxed into one file. As a
   // bonus the render no longer runs in real time: it finishes as fast as
   // it can. MP4 (H.264 + AAC) is what people expect to share, so it's
@@ -790,7 +786,7 @@ export async function exportGameVideo(
             Math.ceil((48_000 * (total + 1_000)) / 1000),
             48_000,
           )
-          const buffers = await loadBuffers(offline, options.packId)
+          const buffers = await loadBuffers(offline)
           for (const { at, name } of sounds) {
             const buffer = buffers.get(name)
             if (!buffer) continue
@@ -847,7 +843,7 @@ export async function exportGameVideo(
   // Without WebCodecs the game records the old way: the canvas streams into
   // MediaRecorder in real time, with the sounds scheduled on the live context.
   if (audio && dest) {
-    const buffers = await loadBuffers(audio, options.packId)
+    const buffers = await loadBuffers(audio)
     const t0 = audio.currentTime + 0.08
     for (const { at, name } of sounds) {
       const buffer = buffers.get(name)

@@ -1,0 +1,15 @@
+{
+  "revision": "440300901dfe9275fd84e0b7763af1f8443ae62e",
+  "files": {
+    "boom": "Percussion/BDrumNewhit_v5_rr1_Sum.wav",
+    "clave": "Percussion/Claves1_Hit_v2_rr1_Sum.wav",
+    "clave2": "Percussion/Claves1_Hit_v3_rr2_Sum.wav",
+    "license": "LICENSE"
+  },
+  "blobs": {
+    "boom": "6a3b5a0fdc56be45b6188c026b2221c31ba8ecb4",
+    "clave": "64d31c2fa742947d83a431c266b7a18644e8d3e1",
+    "clave2": "c2fff7edd6d9741509bae74e59b3300fceadb4c2",
+    "license": "670154e3538863b2d9891fd5483160fbdfc89164"
+  }
+}

@@ -56,9 +56,8 @@ Deployable to Cloudflare Workers with GitHub Actions.
   looks at the position on the board and says what it thinks: a score for the
   first army, with a bar to the left of the board showing the same thing. And
   **Computer**, which looks at the whole game and draws a graph of how it
-  went, in dithered pixels — the graph is drawn by the
-  [Dither Kit](https://tripwire.sh/dither-kit), the same engine behind its
-  area charts and sparklines. The threat visualiser lives in the same card.
+  went, with the area between the score and a level game filled in. The
+  threat visualiser lives in the same card.
 - **Puzzles** — positions taken from games the bot played against itself, each
   with a capture that cannot be taken back. The panel counts the ones you solve
   and lives in the Learn page, next to the guide to the rules.
@@ -114,11 +113,9 @@ Deployable to Cloudflare Workers with GitHub Actions.
   and **Puppet Chess** (each side moves the opposing army, while every piece
   keeps its own allegiance). They are in the Library menu and the New game menu like any other variant,
   they search with the same engine, and a share link carries the whole ruleset.
-- **Sound** — a bundled CC0 sound set for moves, captures, checks, promotions,
-  explosions and game endings, with a mute toggle. It comes in **packs**: real
-  wooden pieces, chiptune **8-bit** blips, and a **meme** pack with vine booms
-  and exclamation stings. The speaker button in the header switches packs —
-  adding your own is a folder of files and one line of code.
+- **Sound**: recorded chessboard and percussion cues for moves, captures,
+  checks, promotions, explosions and game endings. The speaker button opens
+  the on/off setting.
 - **Threat visualizer** — an optional overlay with arrows from each attacker to
   the piece it can capture, plus attacked-square coverage and rings for hanging
   or defended pieces, for the side to move or both armies at once.
@@ -203,3 +200,10 @@ no names or addresses — and players can switch sharing off in the
 To query the raw data, open the `GameArchive` object in the Cloudflare
 dashboard's Durable Objects data studio; the tables are `games`, `variants`
 and `position_moves`. The workflow can also be started manually from the Actions tab.
+
+### License
+
+Project-owned code and assets in this version are available under the [MIT
+License](LICENSE). Third-party material retains its own licenses and credits;
+see [Third-party notices](THIRD_PARTY_NOTICES.md). This does not change the
+licensing of earlier commits or branches.

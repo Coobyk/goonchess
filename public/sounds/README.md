@@ -1,56 +1,20 @@
-# Sound packs
+# Default game sounds
 
-Every sound in goonchess belongs to a **pack**: a folder here with one file
-per sound (`move`, `capture`, `check`, `promote`, `explosion`, `win`, `draw`).
-The header's speaker button opens the picker, where you can switch packs and
-hear the difference.
+Goonchess uses a single set of seven recorded cues: move, capture, check,
+promote, explosion, win, and draw. They use chessboard taps, wooden claves,
+and bass drum. No bell, tuned percussion, synth, or Lichess recordings are used.
 
-All of these sounds are dedicated to the public domain under
-[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). You may use
-them for anything, with no attribution required.
+## Credits and reuse
 
-## `wooden`
+- Wooden move and capture (and the double-tap check): [Chess Pieces Move (Close)](https://freesound.org/people/JJTaynos/sounds/733927/) by JJTaynos, CC0 1.0. Also used as layers in explosion and draw. The move and capture use the cuts at 30.121–30.254 and 24.401–24.559 seconds.
+- Bass drum and claves: [VS Chamber Orchestra 2: Community Edition](https://versilian-studios.com/vsco-community/), by Versilian Studios, CC0 1.0. Recordings by Sam Gossner and Simon Dalzell; sample cutting by Elan Hickler / Soundemote. Exact library revision, files and hashes are in [`scripts/sound-sources.json`](../../scripts/sound-sources.json).
 
-Real pieces on a real board. Cut from CC0 recordings on Freesound:
+The sounds were trimmed, filtered, faded, level-matched, and in some cues
+layered. The source recordings retain [CC0 1.0](../licenses/vsco-cc0.txt).
 
-- move, capture — **“Chess Pieces Move (Close)”** by
-  [JJTaynos](https://freesound.org/people/JJTaynos/sounds/733927/)
-- check — **“Notification Correct”** by
-  [TheBuilder15](https://freesound.org/people/TheBuilder15/sounds/415762/)
-- win — **“Game Success Fanfare”** by
-  [el_boss](https://freesound.org/people/el_boss/sounds/677859/)
-
-The rest is synthesised.
-
-## `eightbit`
-
-Chiptune blips and boops, synthesised from square waves by
-[`scripts/generate-sounds.py`](../../scripts/generate-sounds.py).
-
-## `memes`
-
-The good stuff. CC0 recordings from Freesound, trimmed to their best moment:
-
-| Sound | Recording |
-| --- | --- |
-| move | **“Retro, Coin 07”** by [LilMati](https://freesound.org/people/LilMati/sounds/515738/) |
-| capture | **“Rimshot 1”** by [Sorinious_Genious](https://freesound.org/people/Sorinious_Genious/sounds/573259/) |
-| check | **“Public Domain Exclamation Point”** by [SmeckoGeck](https://freesound.org/people/SmeckoGeck/sounds/717009/) — the Metal Gear Solid “!” sting |
-| promote | **“Industrial Air Horn”** by [mcpable](https://freesound.org/people/mcpable/sounds/131930/) |
-| explosion | **“Drama Boom”** by [modusmogulus](https://freesound.org/people/modusmogulus/sounds/785925/) — made in the spirit of the vine boom |
-| win | **“Crowd Cheer 5”** by [Krizin](https://freesound.org/people/Krizin/sounds/651646/) |
-| draw | **“Fail Jingle (layer 1)”** by [unfa](https://freesound.org/people/unfa/sounds/181354/) |
-
-## Building them
-
-```bash
-python3 scripts/generate-sounds.py
-```
-
-The script needs numpy and ffmpeg. It downloads the CC0 recordings (cached in
-your temp directory), cuts and synthesises the sounds, and encodes 128 kbps mono
-MP3s. Keep the `.mp3` files in these folders; `src/lib/sound.ts` loads
-`/sounds/<pack>/<name>.mp3`.
-
-Adding a pack of your own is a folder plus a line in
-`src/lib/soundPacks.ts` — nothing else has to change.
+To rebuild, download the [Freesound preview](https://cdn.freesound.org/previews/733/733927_15803939-lq.mp3)
+as `chess-original.mp3` into a local directory. Download the pinned VSCO samples
+listed in `scripts/sound-sources.json` from the [source repository](https://github.com/sgossner/VSCO-2-CE)
+into that same directory, naming each sample after its key plus `.wav`. Run
+`python3 scripts/generate-sounds.py /path/to/recordings` with NumPy and FFmpeg
+(libmp3lame) installed. The script verifies all recording hashes before editing.
