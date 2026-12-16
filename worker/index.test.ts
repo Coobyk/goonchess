@@ -1,4 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { createInitialState } from '../src/engine/rules'
+import { chess960 } from '../src/engine/templates'
+import type { Variant } from '../src/engine/types'
+import { GameRoom } from './game-room'
 import worker from './index'
 
 const VARIANT = '760cf7ec4eefb48ef2821e6512e34427'
@@ -111,5 +115,44 @@ describe('stats summary cache', () => {
     await get(path, env, ctx.ctx)
     await ctx.drain()
     expect(archive.calls).toBe(2)
+  })
+})
+
+
+describe('online Chess960', () => {
+  it('deals one different opening on room creation and one shared opening on rematch', async () => {
+    const input = chess960()
+    const stored = new Map<string, unknown>()
+    const socket = (seat: number) => ({ deserializeAttachment: () => ({ seat }), send: vi.fn() })
+    const white = socket(0)
+    const black = socket(1)
+    const ctx = {
+      storage: {
+        get: async (key: string) => structuredClone(stored.get(key)),
+        put: async (key: string, value: unknown) => { stored.set(key, structuredClone(value)) },
+        setAlarm: async () => {},
+      },
+      getWebSockets: () => [white, black],
+    } as unknown as DurableObjectState
+    const env = {} as Env
+    const room = new GameRoom(ctx, env)
+    const created = await room.create({ code: 'abcdefghjk', token: 'test-token', variant: input })
+    expect(created.status).toBe(201)
+    const meta = stored.get('meta') as { variant: Variant; startedAt: number | null }
+    const opening = createInitialState(meta.variant)
+    expect(opening.startKey).not.toBe(createInitialState(input).startKey)
+
+    // Emulate a persisted room that finished before either player moved.
+    stored.set('meta', { ...meta, startedAt: Date.now() - 1000 })
+    stored.set('game', { game: { ...opening, winner: 'black', status: 'resign' }, clock: null })
+    const reloaded = new GameRoom(ctx, env)
+    await reloaded.webSocketMessage(white as unknown as WebSocket, JSON.stringify({ t: 'offer', kind: 'rematch' }))
+    await reloaded.webSocketMessage(black as unknown as WebSocket, JSON.stringify({ t: 'offer-response', kind: 'rematch', accept: true }))
+    const states = (peer: typeof white) => peer.send.mock.calls.map(([raw]) => JSON.parse(raw)).filter((message) => message.t === 'state')
+    const [rematch] = states(white)
+    expect(states(black)).toEqual([rematch])
+    expect(rematch.game.startKey).not.toBe(opening.startKey)
+    expect(rematch.game.variant).toEqual((stored.get('meta') as { variant: Variant }).variant)
+    expect(rematch.game.winner).toBeNull()
   })
 })

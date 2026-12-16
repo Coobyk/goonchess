@@ -12,6 +12,7 @@
  * written is the tightest part of the free plan.
  */
 import { applyMove, createInitialState, rollRandomPieces } from '../src/engine/rules'
+import { reshuffleChess960 } from '../src/engine/templates'
 import type { GameState, Variant, Vec } from '../src/engine/types'
 import {
   clockIsOn,
@@ -156,7 +157,7 @@ export class GameRoom {
     seats[creatorSeat] = await hashToken(body.token)
     const meta: Meta = {
       code: body.code,
-      variant: body.variant,
+      variant: body.variant.id === 'chess960' ? reshuffleChess960(body.variant) : body.variant,
       createdAt: Date.now(),
       seats,
       startedAt: null,
@@ -433,6 +434,9 @@ export class GameRoom {
         ws.serializeAttachment({ seat } satisfies Attachment)
         send(ws, { t: 'seat', seat })
       }
+    }
+    if (meta.variant.id === 'chess960') {
+      meta.variant = reshuffleChess960(meta.variant)
     }
     if (meta.variant.rules?.includes('turning')) {
       meta.variant = { ...meta.variant, randomSeed: Math.floor(Math.random() * 2 ** 31) }
