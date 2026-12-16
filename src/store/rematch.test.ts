@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ServerMessage, SocketHandlers } from '@/lib/online'
 import { createInitialState } from '@/engine/rules'
+import { chess960, reshuffleChess960 } from '@/engine/templates'
 
 vi.hoisted(() => { vi.stubGlobal('document', { documentElement: { classList: { toggle() {} }, style: {} } }) })
 
@@ -50,6 +51,15 @@ describe('Play again in online games', () => {
     expect(store().game.moveHistory).toHaveLength(0)
     expect(store().online?.status).toBe('playing')
     expect(store().online?.offer).toBeNull()
+  })
+  it('uses the server’s new Chess960 setup and clears history even after a zero-move resignation', () => {
+    store().playVariant(chess960())
+    const finished = finish()
+    const fresh = createInitialState(reshuffleChess960(finished.variant))
+    expect(fresh.startKey).not.toBe(finished.startKey)
+    receive({ t: 'state', game: fresh, clockState: null })
+    expect(store().variant).toBe(fresh.variant)
+    expect(store().undoStack).toEqual([fresh])
   })
   it('takes the seat the room deals on a random-side rematch', () => {
     finish(0)

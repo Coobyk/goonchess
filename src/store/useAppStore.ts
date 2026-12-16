@@ -16,7 +16,7 @@ import {
   type Vec,
 } from '@/engine/types'
 import { applyMove, controlledTeamId, createInitialState, dropOptions, getLegalMoves, rollRandomPieces, uid } from '@/engine/rules'
-import { defaultVariant, TEMPLATES } from '@/engine/templates'
+import { defaultVariant, reshuffleChess960, TEMPLATES } from '@/engine/templates'
 import type { ThreatSettings } from '@/engine/threats'
 import {
   DEFAULT_BOT_SETTINGS,
@@ -65,7 +65,7 @@ import {
   type ClockSettings,
   type ClockState,
 } from '@/lib/clock'
-import { pushRoute, routeFromLocation, type MakerTab, type View } from '@/lib/router'
+import { pushRoute, routeFromLocation, type MakerTab, type Route, type View } from '@/lib/router'
 import { fromPgn } from '@/lib/pgn'
 import { undoPly } from '@/lib/replay'
 import { fetchShare } from '@/lib/shares'
@@ -293,7 +293,7 @@ function localVariant(input: unknown): Variant | null {
   return validation.ok ? validation.value : null
 }
 
-function initialSetup(): {
+function initialSetup(route: Route): {
   variant: Variant
   game: GameState
   stack: GameState[]
@@ -338,14 +338,20 @@ function initialSetup(): {
     return { variant: imported.game.variant, game: imported.game, stack: imported.states, gameStartedAt: startedNow, moveClocks: [] }
   }
   if (fromHash || pgn || gcn) clearHash()
+  // Refreshing ordinary Play starts a new game. A Maker view or a shared
+  // position must keep the setup saved in it.
+  if (route.view === 'play' && !route.gameCode && !route.shareId && !fromHash && !pgn && !gcn && variant.id === 'chess960') {
+    variant = reshuffleChess960(variant)
+    saveVariant(variant)
+  }
   const game = createInitialState(variant)
   return { variant, game, stack: [game], gameStartedAt: startedNow, moveClocks: [] }
 }
 
 export const useAppStore = create<AppState>((set, get) => {
-  const setup = initialSetup()
-  const initial = setup.variant
   const initialRoute = routeFromLocation()
+  const setup = initialSetup(initialRoute)
+  const initial = setup.variant
   applyThemeToDom(loadTheme())
 
   /** The live socket, kept out of the store because it is not renderable. */
@@ -610,6 +616,9 @@ export const useAppStore = create<AppState>((set, get) => {
 
     const fresh = next.moveHistory.length > local.moveHistory.length
     const shrank = next.moveHistory.length < local.moveHistory.length
+    // A player can resign before moving, so ply count alone cannot detect
+    // the transition to a new opening.
+    const rematched = !!local.winner && !next.winner && next.moveHistory.length === 0
     const last = next.moveHistory[next.moveHistory.length - 1]
     if (fresh && last) playSound(last.move.capturedId ? 'capture' : 'move')
 
@@ -619,6 +628,7 @@ export const useAppStore = create<AppState>((set, get) => {
     }
 
     set({
+      ...(rematched ? { variant: next.variant } : {}),
       game: next,
       moveClocks: nextClocks,
       ...(serverStartedAt
@@ -630,7 +640,7 @@ export const useAppStore = create<AppState>((set, get) => {
       // what the room holds, and the take-backs start from there.
       undoStack: fresh
         ? pushHistory(local, next)
-        : shrank
+        : shrank || rematched
           ? [next]
           : get().undoStack,
       selected: null,
@@ -1208,12 +1218,10 @@ export const useAppStore = create<AppState>((set, get) => {
       const puzzle = get().puzzleStart
       // A game that is dealt afresh every time — Chess960 — gets a new board
       // when it is played again, and keeps everything else about the variant.
-      const dealt =
-        puzzle || !TEMPLATES.some((t) => t.id === current.id && t.freshSetup)
-          ? current
-          : TEMPLATES.find((t) => t.id === current.id)!.freshSetup!(current)
-      const variant = dealt
+      const freshSetup = TEMPLATES.find((t) => t.id === current.id)?.freshSetup
+      const variant = puzzle ? current : freshSetup?.(current) ?? current
       const start = puzzle ?? createInitialState(variant)
+      if (variant !== current && current.id === 'chess960') saveVariant(variant)
       set({
         variant,
         game: start,
