@@ -656,7 +656,7 @@ export function randomChess(seed = Math.floor(Math.random() * 2 ** 31)): Variant
 
 /* -------------------------------------------------------------- chess960 */
 
-/** A plain shuffle, so every game is dealt a different back rank. */
+/** Shuffle the candidate files without biasing the knight pair. */
 function shuffle<T>(list: T[]): T[] {
   const out = list.slice()
   for (let i = out.length - 1; i > 0; i--) {
@@ -696,7 +696,7 @@ function randomBackRank(): string[] {
  * losing anything else about it. Black is set up on the same files as White,
  * which is how Chess960 puts the two armies opposite each other.
  */
-export function reshuffleChess960(variant: Variant): Variant {
+export function reshuffleChess960(variant: Variant, avoidRepeat = true): Variant {
   const names: Record<string, string> = {
     K: 'King',
     Q: 'Queen',
@@ -704,19 +704,38 @@ export function reshuffleChess960(variant: Variant): Variant {
     B: 'Bishop',
     N: 'Knight',
   }
-  const ids = new Map(variant.pieceTypes.map((p) => [p.name.toLowerCase(), p.id]))
-  const order = randomBackRank()
-  const wanted = order.map((letter) => ids.get(names[letter].toLowerCase()))
-  // A variant whose pieces have been renamed or removed cannot be dealt again.
-  if (wanted.some((id) => !id)) return variant
+  const { width, height, tiles } = variant.board
+  if (width !== 8 || height !== 8 || variant.teams.length !== 2) return variant
+  if (tiles[0].some((tile) => tile.terrain !== 'normal') || tiles[7].some((tile) => tile.terrain !== 'normal')) return variant
 
-  const height = variant.board.height
-  const home = (team: string) => (team === variant.teams[0]?.id ? height - 1 : 0)
+  const ids = new Map(variant.pieceTypes.map((p) => [p.name.toLowerCase(), p.id]))
+  if (Object.values(names).some((name) => !ids.has(name.toLowerCase()))) return variant
+  const home = (team: string) => (team === variant.teams[0].id ? height - 1 : 0)
+  const rankFor = (team: string) => variant.setup
+    .filter((piece) => piece.y === home(team))
+    .sort((a, b) => a.x - b.x)
+  const ranks = variant.teams.map((team) => rankFor(team.id))
+  const original = ranks[0].map((piece) => piece.typeId)
+  const typeIds = (rank: string[]) => rank.map((letter) => ids.get(names[letter].toLowerCase())!)
+  // Leave custom back ranks from the Maker alone.
+  if (ranks.some((rank, index) => rank.length !== 8 || rank.some((piece, x) =>
+    piece.x !== x || piece.team !== variant.teams[index].id || piece.typeId !== original[x]
+  ))) return variant
+  const backRankPieces = typeIds(['B', 'B', 'K', 'N', 'N', 'Q', 'R', 'R']).sort()
+  if ([...original].sort().some((id, index) => id !== backRankPieces[index])) return variant
+
+  // Draw a different legal rank rather than immediately repeating the one
+  // the players have just seen. Each of the remaining ranks is equally likely.
+  let wanted: string[]
+  do {
+    wanted = typeIds(randomBackRank())
+  } while (avoidRepeat && wanted.every((id, x) => id === original[x]))
+
   const setup = variant.setup.filter((s) => s.y !== home(s.team))
   for (const team of variant.teams) {
     const y = home(team.id)
     wanted.forEach((typeId, x) => {
-      if (typeId) setup.push({ typeId, team: team.id, x, y })
+      setup.push({ typeId, team: team.id, x, y })
     })
   }
   return { ...variant, setup }
@@ -724,7 +743,7 @@ export function reshuffleChess960(variant: Variant): Variant {
 
 export function chess960(): Variant {
   const base = classicChess()
-  const dealt = reshuffleChess960(base)
+  const dealt = reshuffleChess960(base, false)
   return {
     ...base,
     id: 'chess960',
