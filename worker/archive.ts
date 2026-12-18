@@ -34,6 +34,8 @@ export function archiveStub(env: Env): DurableObjectStub {
 }
 
 const LIST_LIMIT = 12
+/** Rescan games into the tally at most this often, in case the counters drift. */
+const SUMMARY_REBUILD_MS = 24 * 60 * 60 * 1000
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS games (
@@ -83,7 +85,8 @@ CREATE TABLE IF NOT EXISTS variant_summary (
   variant_key TEXT PRIMARY KEY,
   top_moves TEXT NOT NULL,
   first_moves TEXT NOT NULL,
-  endings TEXT NOT NULL
+  endings TEXT NOT NULL,
+  rebuilt_at INTEGER NOT NULL DEFAULT 0
 ) WITHOUT ROWID;
 `
 
@@ -124,6 +127,12 @@ export class GameArchive {
     this.ctx = ctx
     this.sql = ctx.storage.sql
     this.sql.exec(SCHEMA)
+    // Older archives created the table without rebuilt_at; ignore if it is already there.
+    try {
+      this.sql.exec('ALTER TABLE variant_summary ADD COLUMN rebuilt_at INTEGER NOT NULL DEFAULT 0')
+    } catch {
+      /* column exists */
+    }
   }
 
   async fetch(request: Request): Promise<Response> {
@@ -169,7 +178,7 @@ export class GameArchive {
     const won1 = entry.winner === 1 ? 1 : 0
     const drawn = entry.winner === -1 ? 1 : 0
     this.ctx.storage.transactionSync(() => {
-      const summary = this.summaryCounts(entry.variantKey)
+      const { counts: summary, rebuiltAt } = this.summaryCounts(entry.variantKey)
       for (const move of entry.moves) bump(summary.topMoves, move)
       if (entry.moves.length) bump(summary.firstMoves, entry.moves[0])
       bump(summary.endings, entry.status)
@@ -203,7 +212,8 @@ export class GameArchive {
         entry.moves.length,
         now,
       )
-      this.saveSummaryCounts(entry.variantKey, summary)
+      // Keep the rebuild clock: a normal game must not push the daily rescan out forever.
+      this.saveSummaryCounts(entry.variantKey, summary, rebuiltAt)
       const opening = Math.min(entry.positions.length, entry.moves.length, EXPLORER_DEPTH)
       for (let ply = 0; ply < opening; ply++) {
         this.sql.exec(
@@ -248,18 +258,32 @@ export class GameArchive {
     }
   }
 
-  /** Read the tally row, rebuilding it once from old games if it predates the table. */
-  private summaryCounts(variant: string): SummaryCounts {
+  /**
+   * Read the tally row. Rebuild from `games` when missing or older than a day,
+   * so a drifted counter heals itself without scanning on every page load.
+   */
+  private summaryCounts(variant: string): { counts: SummaryCounts; rebuiltAt: number } {
     const row = this.sql
-      .exec<Row>('SELECT top_moves, first_moves, endings FROM variant_summary WHERE variant_key = ?', variant)
+      .exec<Row>(
+        'SELECT top_moves, first_moves, endings, rebuilt_at FROM variant_summary WHERE variant_key = ?',
+        variant,
+      )
       .toArray()[0]
-    if (row) {
+    const rebuiltAt = Number(row?.rebuilt_at ?? 0)
+    if (row && rebuiltAt > Date.now() - SUMMARY_REBUILD_MS) {
       return {
-        topMoves: parseCounts(row.top_moves),
-        firstMoves: parseCounts(row.first_moves),
-        endings: parseCounts(row.endings),
+        counts: {
+          topMoves: parseCounts(row.top_moves),
+          firstMoves: parseCounts(row.first_moves),
+          endings: parseCounts(row.endings),
+        },
+        rebuiltAt,
       }
     }
+    return this.rebuildSummaryCounts(variant)
+  }
+
+  private rebuildSummaryCounts(variant: string): { counts: SummaryCounts; rebuiltAt: number } {
     const counts: SummaryCounts = { topMoves: {}, firstMoves: {}, endings: {} }
     const games = this.sql
       .exec<Row>('SELECT moves, status FROM games WHERE variant_key = ? ORDER BY id', variant)
@@ -278,22 +302,25 @@ export class GameArchive {
       if (typeof moves[0] === 'string') bump(counts.firstMoves, moves[0])
       bump(counts.endings, String(game.status))
     }
-    this.saveSummaryCounts(variant, counts)
-    return counts
+    const rebuiltAt = Date.now()
+    this.saveSummaryCounts(variant, counts, rebuiltAt)
+    return { counts, rebuiltAt }
   }
 
-  private saveSummaryCounts(variant: string, counts: SummaryCounts) {
+  private saveSummaryCounts(variant: string, counts: SummaryCounts, rebuiltAt: number) {
     this.sql.exec(
-      `INSERT INTO variant_summary (variant_key, top_moves, first_moves, endings)
-       VALUES (?, ?, ?, ?)
+      `INSERT INTO variant_summary (variant_key, top_moves, first_moves, endings, rebuilt_at)
+       VALUES (?, ?, ?, ?, ?)
        ON CONFLICT (variant_key) DO UPDATE SET
          top_moves = excluded.top_moves,
          first_moves = excluded.first_moves,
-         endings = excluded.endings`,
+         endings = excluded.endings,
+         rebuilt_at = excluded.rebuilt_at`,
       variant,
       JSON.stringify(counts.topMoves),
       JSON.stringify(counts.firstMoves),
       JSON.stringify(counts.endings),
+      rebuiltAt,
     )
   }
 
@@ -302,7 +329,7 @@ export class GameArchive {
       .exec<Row>('SELECT name, games, wins0, wins1, draws, plies FROM variants WHERE variant_key = ?', variant)
       .toArray()[0]
     const games = Number(row?.games ?? 0)
-    const counts = row ? this.summaryCounts(variant) : { topMoves: {}, firstMoves: {}, endings: {} }
+    const counts = row ? this.summaryCounts(variant).counts : { topMoves: {}, firstMoves: {}, endings: {} }
     return {
       variantKey: variant,
       name: String(row?.name ?? ''),

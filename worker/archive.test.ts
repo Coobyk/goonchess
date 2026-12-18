@@ -1,5 +1,5 @@
 import { DatabaseSync } from 'node:sqlite'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ArchiveEntry } from '../src/lib/archive'
 import { GameArchive } from './archive'
 
@@ -272,4 +272,54 @@ describe('GameArchive tallies', () => {
       ],
     })
   })
+
+  it('rescans games once a day when the tally is stale or wrong', async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-12-19T12:00:00Z'))
+
+    const archive = makeArchive()
+    const variant = 'dddddddddddddddddddddddddddddddd'
+    await record(
+      archive,
+      entry({
+        variantKey: variant,
+        moves: ['e4', 'e5'],
+        status: 'checkmate',
+        winner: 0,
+      }),
+    )
+
+    // Corrupt the running counters the way a bug or partial write might.
+    privateSql(archive).exec(
+      `UPDATE variant_summary
+       SET top_moves = ?, first_moves = ?, endings = ?
+       WHERE variant_key = ?`,
+      JSON.stringify({ z9: 99 }),
+      JSON.stringify({ z9: 99 }),
+      JSON.stringify({ bogon: 99 }),
+      variant,
+    )
+
+    // Still inside the day: keep serving the (wrong) cached tally.
+    const stale = await summary(archive, variant)
+    expect(stale.topMoves).toEqual([{ move: 'z9', count: 99 }])
+    expect(stale.endings).toEqual([{ status: 'bogon', count: 99 }])
+
+    // After a day, the next read rebuilds from the games table.
+    vi.setSystemTime(new Date('2026-12-20T12:00:01Z'))
+    const fixed = await summary(archive, variant)
+    expect(fixed).toMatchObject({
+      games: 1,
+      topMoves: [
+        { move: 'e4', count: 1 },
+        { move: 'e5', count: 1 },
+      ],
+      firstMoves: [{ move: 'e4', count: 1 }],
+      endings: [{ status: 'checkmate', count: 1 }],
+    })
+  })
+})
+
+afterEach(() => {
+  vi.useRealTimers()
 })
