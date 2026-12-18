@@ -2,13 +2,14 @@
  * The game archive: one Durable Object for the whole site, with a SQLite
  * database inside it.
  *
- * Three tables. `games` keeps every finished game — its moves as a JSON list
- * and how it ended. `variants` keeps a running tally per ruleset, so the
- * summary never has to count. `position_moves` is the opening explorer: for
+ * Three tables feed the statistics. `games` keeps every finished game — its
+ * moves as a JSON list and how it ended. `variants` and `variant_summary`
+ * keep running tallies per ruleset, so the summary reads a couple of rows
+ * instead of recounting games. `position_moves` is the opening explorer: for
  * the first few moves of every game, which move was played from which
  * position, and how those games ended. A game writes one row to each of the
- * first two and one per opening move to the last, which keeps it well inside
- * the free plan's daily row budget.
+ * tallies and one per opening move, which keeps it well inside the free
+ * plan's daily row budget.
  *
  * It is a SQLite-backed object like the rooms, so the migration in
  * wrangler.toml creates it on the first deploy and there is nothing to set up.
@@ -32,8 +33,6 @@ export function archiveStub(env: Env): DurableObjectStub {
   return env.ARCHIVE.get(env.ARCHIVE.idFromName(ARCHIVE_NAME))
 }
 
-/** The summary looks at the latest games only, so it costs the same when the archive is big. */
-const SUMMARY_WINDOW = 2000
 const LIST_LIMIT = 12
 
 const SCHEMA = `
@@ -80,9 +79,42 @@ CREATE TABLE IF NOT EXISTS position_moves (
   draws INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (variant_key, position, move)
 ) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS variant_summary (
+  variant_key TEXT PRIMARY KEY,
+  top_moves TEXT NOT NULL,
+  first_moves TEXT NOT NULL,
+  endings TEXT NOT NULL
+) WITHOUT ROWID;
 `
 
 type Row = Record<string, SqlStorageValue>
+type CountMap = Record<string, number>
+
+interface SummaryCounts {
+  topMoves: CountMap
+  firstMoves: CountMap
+  endings: CountMap
+}
+
+function parseCounts(value: SqlStorageValue): CountMap {
+  try {
+    const parsed = JSON.parse(String(value)) as unknown
+    return parsed && typeof parsed === 'object' ? (parsed as CountMap) : {}
+  } catch {
+    return {}
+  }
+}
+
+function bump(counts: CountMap, key: string) {
+  counts[key] = (counts[key] ?? 0) + 1
+}
+
+function ranked(counts: CountMap, limit?: number): { key: string; count: number }[] {
+  const entries = Object.entries(counts)
+    .map(([key, count]) => ({ key, count }))
+    .sort((a, b) => b.count - a.count || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))
+  return limit === undefined ? entries : entries.slice(0, limit)
+}
 
 export class GameArchive {
   private ctx: DurableObjectState
@@ -137,6 +169,10 @@ export class GameArchive {
     const won1 = entry.winner === 1 ? 1 : 0
     const drawn = entry.winner === -1 ? 1 : 0
     this.ctx.storage.transactionSync(() => {
+      const summary = this.summaryCounts(entry.variantKey)
+      for (const move of entry.moves) bump(summary.topMoves, move)
+      if (entry.moves.length) bump(summary.firstMoves, entry.moves[0])
+      bump(summary.endings, entry.status)
       this.sql.exec(
         `INSERT INTO games (variant_key, source, winner, status, plies, moves, created_at)
          VALUES (?, ?, ?, ?, ?, ?, ?)`,
@@ -167,6 +203,7 @@ export class GameArchive {
         entry.moves.length,
         now,
       )
+      this.saveSummaryCounts(entry.variantKey, summary)
       const opening = Math.min(entry.positions.length, entry.moves.length, EXPLORER_DEPTH)
       for (let ply = 0; ply < opening; ply++) {
         this.sql.exec(
@@ -191,7 +228,8 @@ export class GameArchive {
   private moves(variant: string, position: string): { games: number; moves: ExplorerMove[] } {
     const rows = this.sql
       .exec<Row>(
-        `SELECT move, games, wins0, wins1, draws FROM position_moves
+        `SELECT move, games, wins0, wins1, draws, SUM(games) OVER () AS total
+         FROM position_moves
          WHERE variant_key = ? AND position = ?
          ORDER BY games DESC, move LIMIT ?`,
         variant,
@@ -199,15 +237,8 @@ export class GameArchive {
         LIST_LIMIT,
       )
       .toArray()
-    const total = this.sql
-      .exec<Row>(
-        'SELECT COALESCE(SUM(games), 0) AS games FROM position_moves WHERE variant_key = ? AND position = ?',
-        variant,
-        position,
-      )
-      .one()
     return {
-      games: Number(total.games),
+      games: Number(rows[0]?.total ?? 0),
       moves: rows.map((row) => ({
         move: String(row.move),
         games: Number(row.games),
@@ -217,29 +248,61 @@ export class GameArchive {
     }
   }
 
+  /** Read the tally row, rebuilding it once from old games if it predates the table. */
+  private summaryCounts(variant: string): SummaryCounts {
+    const row = this.sql
+      .exec<Row>('SELECT top_moves, first_moves, endings FROM variant_summary WHERE variant_key = ?', variant)
+      .toArray()[0]
+    if (row) {
+      return {
+        topMoves: parseCounts(row.top_moves),
+        firstMoves: parseCounts(row.first_moves),
+        endings: parseCounts(row.endings),
+      }
+    }
+    const counts: SummaryCounts = { topMoves: {}, firstMoves: {}, endings: {} }
+    const games = this.sql
+      .exec<Row>('SELECT moves, status FROM games WHERE variant_key = ? ORDER BY id', variant)
+      .toArray()
+    for (const game of games) {
+      let moves: unknown
+      try {
+        moves = JSON.parse(String(game.moves))
+      } catch {
+        continue
+      }
+      if (!Array.isArray(moves)) continue
+      for (const move of moves) {
+        if (typeof move === 'string') bump(counts.topMoves, move)
+      }
+      if (typeof moves[0] === 'string') bump(counts.firstMoves, moves[0])
+      bump(counts.endings, String(game.status))
+    }
+    this.saveSummaryCounts(variant, counts)
+    return counts
+  }
+
+  private saveSummaryCounts(variant: string, counts: SummaryCounts) {
+    this.sql.exec(
+      `INSERT INTO variant_summary (variant_key, top_moves, first_moves, endings)
+       VALUES (?, ?, ?, ?)
+       ON CONFLICT (variant_key) DO UPDATE SET
+         top_moves = excluded.top_moves,
+         first_moves = excluded.first_moves,
+         endings = excluded.endings`,
+      variant,
+      JSON.stringify(counts.topMoves),
+      JSON.stringify(counts.firstMoves),
+      JSON.stringify(counts.endings),
+    )
+  }
+
   private variantSummary(variant: string): VariantSummary {
     const row = this.sql
       .exec<Row>('SELECT name, games, wins0, wins1, draws, plies FROM variants WHERE variant_key = ?', variant)
       .toArray()[0]
     const games = Number(row?.games ?? 0)
-    const recent = `SELECT moves, status FROM games WHERE variant_key = ? ORDER BY id DESC LIMIT ${SUMMARY_WINDOW}`
-    const counted = (query: string) =>
-      this.sql
-        .exec<Row>(query, variant)
-        .toArray()
-        .map((r) => ({ key: String(r.key), count: Number(r.count) }))
-    const topMoves = counted(
-      `SELECT j.value AS key, COUNT(*) AS count FROM (${recent}) AS g, json_each(g.moves) AS j
-       GROUP BY j.value ORDER BY count DESC, key LIMIT ${LIST_LIMIT}`,
-    )
-    const firstMoves = counted(
-      `SELECT json_extract(g.moves, '$[0]') AS key, COUNT(*) AS count FROM (${recent}) AS g
-       GROUP BY key ORDER BY count DESC, key LIMIT ${LIST_LIMIT}`,
-    )
-    const endings = counted(
-      `SELECT g.status AS key, COUNT(*) AS count FROM (${recent}) AS g
-       GROUP BY key ORDER BY count DESC, key`,
-    )
+    const counts = row ? this.summaryCounts(variant) : { topMoves: {}, firstMoves: {}, endings: {} }
     return {
       variantKey: variant,
       name: String(row?.name ?? ''),
@@ -247,9 +310,9 @@ export class GameArchive {
       wins: [Number(row?.wins0 ?? 0), Number(row?.wins1 ?? 0)],
       draws: Number(row?.draws ?? 0),
       averagePlies: games ? Math.round((Number(row?.plies ?? 0) / games) * 10) / 10 : 0,
-      topMoves: topMoves.map(({ key, count }) => ({ move: key, count })),
-      firstMoves: firstMoves.map(({ key, count }) => ({ move: key, count })),
-      endings: endings.map(({ key, count }) => ({ status: key, count })),
+      topMoves: ranked(counts.topMoves, LIST_LIMIT).map(({ key, count }) => ({ move: key, count })),
+      firstMoves: ranked(counts.firstMoves, LIST_LIMIT).map(({ key, count }) => ({ move: key, count })),
+      endings: ranked(counts.endings).map(({ key, count }) => ({ status: key, count })),
     }
   }
 

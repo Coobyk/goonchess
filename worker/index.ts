@@ -253,9 +253,9 @@ async function stats(url: URL, env: Env, ctx: ExecutionContext): Promise<Respons
   if (moves && position) query.set('position', position)
   const target = `https://archive.internal/${moves ? 'moves' : 'summary'}?${query}`
 
-  // The summary scans the recent games on every call, which is what burned
-  // through the daily Durable Objects rows budget, so it is cached for a few
-  // minutes. The explorer answers from a few tally rows and stays uncached.
+  // The summary reads precomputed tally rows, so it is cheap; cache it for a
+  // few minutes anyway to keep page loads off the archive. The explorer
+  // answers from a few tally rows and stays uncached.
   if (!moves) {
     const cacheKey = new Request(`https://stats-cache.internal/summary?${query}`)
     const hit = await caches.default.match(cacheKey)
